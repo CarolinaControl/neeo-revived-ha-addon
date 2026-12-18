@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import { ha } from './ha.js';
 import { ROOM, MATRIX, TVS, MAIN_TV, ACTIVITIES, LIGHTS, LIGHT_LEVELS, ALL_OFF, SCENES, BLINDS, CLIMATE, PURIFIER } from './room-config.js';
 
-export const GUI_LAYOUT = 101; // room layout 1 (ui.js counts its own from 1; a different number marks a new layout)
+export const GUI_LAYOUT = 102; // room layout 1 (ui.js counts its own from 1; a different number marks a new layout)
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this room never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -117,6 +117,7 @@ const tvKeys = (k) => ({
   RIGHT: { p: TA(`zzk.${k}.KEY_RIGHT`), lr: TA(`zzk.${k}.KEY_RIGHT`) },
   OK: { p: TA(`zzk.${k}.KEY_ENTER`) },
   MENU: { p: TA(`zzk.${k}.KEY_HOME`) },
+  BACK: { p: TA(`zzk.${k}.KEY_RETURN`) },
   CHUP: { p: TA(`zzk.${k}.KEY_CHUP`) },
   CHDOWN: { p: TA(`zzk.${k}.KEY_CHDOWN`) }
 });
@@ -127,13 +128,10 @@ const SCREENS = {
     keys: { ...volKeys(MAIN_TV), MENU: { p: GO('zlights', 1) } },
     body() {
       const out = [];
-      out.push(text(P, 6, W - 2 * P, 24, `${TVS.tv65.name}: ${tvSummary(TVS.tv65)}`));
-      out.push(text(P, 30, W - 2 * P, 24, `${TVS.tv43.name}: ${tvSummary(TVS.tv43)}`));
       const lit = LIGHTS.filter((l) => isOn(l.id)).length;
-      out.push(text(P, 54, W - 2 * P, 24, `${lit ? `${lit} light${lit > 1 ? 's' : ''} on` : 'Lights off'} - shade ${shadeText(BLINDS[0].id)} - ${climateLine()}`));
-      out.push(label(92, 'Activities'));
-      ACTIVITIES.forEach((a, i) => out.push(btn(P + (i % 2) * (COL2 + G), 118 + Math.floor(i / 2) * 82, COL2, 72, a.name, TA(`zzs.${i}`), { on: isOn(a.id) })));
-      out.push(label(290, 'Room'));
+      out.push(label(6, 'Activities'));
+      ACTIVITIES.forEach((a, i) => out.push(btn(P + (i % 2) * (COL2 + G), 32 + Math.floor(i / 2) * 84, COL2, 76, a.name, TA(`zzs.${i}`), { on: isOn(a.id) })));
+      out.push(label(208, 'Room'));
       const tiles = [
         ['tv', TVS.tv65.name, GO('ztv65', 1), st(TVS.tv65.media) === 'on'],
         ['tv', TVS.tv43.name, GO('ztv43', 1), st(TVS.tv43.media) === 'on'],
@@ -142,8 +140,8 @@ const SCREENS = {
         ['thermostat', 'Climate', GO('zclimate', 1), false],
         ['refresh', `${PURIFIER.name} ${isOn(PURIFIER.id) ? 'on' : 'off'}`, TA('zzpur'), isOn(PURIFIER.id)]
       ];
-      tiles.forEach(([icon, name, click, on], i) => out.push(tile(P + (i % 2) * (COL2 + G), 316 + Math.floor(i / 2) * 108, COL2, 100, icon, name, click, { on })));
-      out.push(btn(P, 640, W - 2 * P, 52, 'All lights off', TA('zzlt.alloff'), { font: 'small' }));
+      tiles.forEach(([icon, name, click, on], i) => out.push(tile(P + (i % 2) * (COL2 + G), 234 + Math.floor(i / 2) * 124, COL2, 116, icon, name, click, { on })));
+      out.push(btn(P, 618, W - 2 * P, 60, 'All lights off', TA('zzlt.alloff'), { font: 'small' }));
       return out.join('');
     }
   },
@@ -235,7 +233,7 @@ function tvBody(key) {
     { label: 'Back', click: TA(`zzk.${key}.KEY_RETURN`), font: 'small' },
     { label: 'Mute', click: TA(`zzk.${key}.KEY_MUTE`), font: 'small' }
   ]));
-  out.push(text(P, 604, W - 2 * P, 24, 'Arrows, OK, VOL, CH and MENU control this TV', { color: c.ink2 }));
+  out.push(text(P, 604, W - 2 * P, 24, 'Arrows, OK, BACK, MENU, VOL, CH: this TV. HOME: room', { color: c.ink2 }));
   return out.join('');
 }
 export const screenNames = () => Object.keys(SCREENS);
