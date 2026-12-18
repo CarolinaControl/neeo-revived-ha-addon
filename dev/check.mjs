@@ -1,0 +1,131 @@
+// Local check of the Kevin's Bedroom interface (not part of the add-on image).
+// Builds gui_xml through brain.js (patched to room.js, as the Dockerfile does) on a minimal brain file, renders every
+// screen's live content from a state snapshot, checks the firmware rules, dry-runs every action, and writes
+// dev/preview.html. Usage: node dev/check.mjs <app dir with node_modules>
+import { cpSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync, existsSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const app = join(here, '../neeo_revived/app');
+const nm = process.argv[2] ? join(process.argv[2], 'node_modules') : join(app, 'node_modules');
+const tmp = '/tmp/neeo-room-check';
+rmSync(tmp, { recursive: true, force: true });
+mkdirSync(join(tmp, 'data/brain'), { recursive: true });
+for (const d of ['src', 'tools']) cpSync(join(app, d), join(tmp, d), { recursive: true });
+cpSync(join(app, 'package.json'), join(tmp, 'package.json'));
+if (!existsSync(nm)) throw new Error(`no node_modules at ${nm}`);
+symlinkSync(nm, join(tmp, 'node_modules'));
+// the same patch as the Dockerfile
+const bp = join(tmp, 'src/brain.js');
+const b = readFileSync(bp, 'utf8');
+if (!b.includes("from './ui.js'")) throw new Error('brain.js no longer imports ui.js');
+writeFileSync(bp, b.replace("from './ui.js'", "from './room.js'"));
+process.env.NEEO_DRYRUN = '1';
+
+const { ha } = await import(pathToFileURL(join(tmp, 'src/ha.js')));
+const snap = JSON.parse(readFileSync(join(here, 'states.json'), 'utf8'));
+for (const [id, s] of Object.entries(snap)) if (!id.startsWith('_')) ha.states.set(id, { entity_id: id, ...s });
+const room = await import(pathToFileURL(join(tmp, 'src/room.js')));
+const logs = [];
+room.setUiLog((l) => logs.push(l));
+const missing = room.WATCH.filter((id) => !ha.states.has(id));
+const brain = await import(pathToFileURL(join(tmp, 'src/brain.js')));
+room.setUiLog((l) => logs.push(l));
+
+const problems = [];
+const fail = (s) => problems.push(s);
+
+// ── gui_xml through brain.js on a minimal brain file ──
+const FAKE = `<doc><keypadMapping longPressDelay="2000"></keypadMapping><header height="30"></header>
+<guiConfig dotYPos="780" startScreenId="6232364723518570496" backgroundGradientColorTop="#FF1d1d1d" backgroundGradientColorBottom="#FF000000"/>
+<appConfig projectId="1"/><font-styles><font-style name="small" file="fontlight.ttf" size="16"/></font-styles>
+<popupStyle id="PowerOffConfirm"></popupStyle><popupStyle id="charging_screen"></popupStyle>
+<screen id="loading" type="Custom"></screen><screen id="0" type="Custom"><button onClick="ChangeScreen('6232364723518570496',1)"/></screen>
+<screen id="settings" type="Custom"><button onClick="ChangeScreen('0',-1)"/></screen><screen id="6232364723518570496" type="Custom"></screen></doc>`;
+let gui = '';
+try { gui = brain.buildOursGui(FAKE); } catch (e) { fail(`buildOursGui: ${e.message}`); }
+
+// ── well-formedness: tags balance, attributes quoted ──
+function wellFormed(xml, what) {
+  const stack = [];
+  for (const m of xml.matchAll(/<(\/?)([A-Za-z][\w-]*)((?:\s+[\w-]+="[^"]*")*)\s*(\/?)>/g)) {
+    if (m[1]) { const top = stack.pop(); if (top !== m[2]) fail(`${what}: </${m[2]}> closes <${top}>`); }
+    else if (!m[4]) stack.push(m[2]);
+  }
+  if (stack.length) fail(`${what}: unclosed ${stack.join(',')}`);
+  const stripped = xml.replace(/<(\/?)([A-Za-z][\w-]*)((?:\s+[\w-]+="[^"]*")*)\s*(\/?)>/g, '').replace(/<!--[\s\S]*?-->/g, '');
+  if (/[<>]/.test(stripped)) fail(`${what}: stray < or > (bad tag): ${stripped.match(/.{0,40}[<>].{0,40}/)?.[0]}`);
+}
+const attrs = (tag) => Object.fromEntries([...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map((m) => [m[1], m[2]]));
+wellFormed(gui, 'gui_xml');
+for (const m of gui.matchAll(/\stext="([^"]*)"/g)) if (/[^\x20-\x7E]/.test(m[1])) fail(`gui_xml non-ASCII text ${m[1]}`);
+
+// ── every screen's live content ──
+const contents = {};
+for (const name of room.screenNames()) {
+  const x = room.screenContent(name);
+  contents[name] = x;
+  wellFormed(x, name);
+  if (x.length > 12_000) fail(`${name}: ${x.length} B (over 12 kB)`);
+  for (const m of x.matchAll(/<(button|textView|progressBar)\b[^>]*>/g)) {
+    const a = attrs(m[0]), xx = +a.x, y = +a.y, w = +a.width, h = +a.height;
+    if (![xx, y, w, h].every(Number.isFinite)) fail(`${name}: element without geometry ${m[0].slice(0, 80)}`);
+    if (xx < 0 || y < 0 || xx + w > 480 || y + h > 700) fail(`${name}: out of bounds ${xx},${y} ${w}x${h} ${a.text ?? ''}`);
+    if (a.text && /[^\x20-\x7E]/.test(a.text)) fail(`${name}: non-ASCII text ${a.text}`);
+    if (/image=/.test(m[0])) fail(`${name}: image button (needs placeholderText)`);
+  }
+  for (const m of x.matchAll(/ChangeScreen\('([^']+)'/g)) if (!gui.includes(`id="${m[1]}"`)) fail(`${name}: ChangeScreen to unknown ${m[1]}`);
+}
+
+// ── actions, dry ──
+const ids = new Set();
+for (const x of [gui, ...Object.values(contents)]) for (const m of x.matchAll(/TriggerAction\('([^']+)'\)/g)) ids.add(m[1]);
+logs.length = 0;
+for (const id of ids) room.uiAction(id);
+await new Promise((r) => setTimeout(r, 50));
+const unknown = logs.filter((l) => /unknown action|failed/.test(l));
+for (const l of unknown) fail(`action: ${l}`);
+
+// ── guidata send policy ──
+room.uiReset();
+room.uiAction('zzon.lights');
+const g1 = room.uiGuidata(), g2 = room.uiGuidata();
+if (!g1.includes('zlights_live')) fail('guidata: lights not sent after zzon.lights');
+if (g2) fail('guidata: unchanged content sent twice');
+
+// ── preview ──
+const fontPx = { small: 16, normal: 23, normallight: 23, large: 32, largelight: 32, xlargelight: 54, symbol: 58, smallsymbol: 30 };
+const col = (v) => (v && v.length === 9 ? '#' + v.slice(3) : v);
+const ICON = { e00d: 'TV', e071: 'LIGHT', e032: 'TEMP', e08a: 'OPEN', e069: 'FAN', e034: '<' };
+function draw(x) {
+  return [...x.matchAll(/<(button|textView|progressBar)\b[^>]*>/g)].map((m) => {
+    const a = attrs(m[0]);
+    const box = `left:${a.x}px;top:${a.y}px;width:${a.width}px;height:${a.height}px;`;
+    const t = (a.text ?? '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<');
+    const fs = `font-size:${fontPx[a.font] ?? 16}px;font-weight:${/light/.test(a.font ?? '') || a.font === 'small' ? 300 : 600};`;
+    const al = a.alignment === 'Center' ? 'center' : a.alignment === 'Right' ? 'right' : 'left';
+    if (m[1] === 'progressBar') return `<div class="e" style="${box}background:${col(a.backgroundColor)}"><div style="height:100%;width:${a.value}%;background:${col(a.progressBarColor)}"></div></div>`;
+    if (m[1] === 'textView') return `<div class="e t" style="${box}${fs}color:${col(a.textColor)};text-align:${al}">${t}</div>`;
+    const ico = a.icoChar ? `<div class="ico" style="color:${col(a.icoColor)}">${ICON[a.icoChar.slice(1)] ?? a.icoChar}</div>` : '';
+    return `<div class="e b" title="${(a.onClick ?? '').replace(/"/g, '')}" style="${box}${fs}background:${col(a.backgroundColor) ?? 'transparent'};border-radius:${a.edgeRadius ?? 0}px;color:${col(a.textColor)};flex-direction:column">${ico}<span>${t}</span></div>`;
+  }).join('');
+}
+const titles = Object.fromEntries([...gui.matchAll(/<screen type="Custom" id="z(\w+)"[\s\S]*?<header height="70"><textView[^>]*text="([^"]*)"/g)].map((m) => [m[1], m[2]]));
+const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Kevin's Room on the NEEO remote</title><style>
+body{background:#111;color:#ddd;font-family:system-ui,sans-serif;margin:24px}h1{font-weight:500;font-size:20px}p{color:#999;max-width:900px}
+.wrap{display:flex;flex-wrap:wrap;gap:28px}.rem{width:480px;height:800px;position:relative;border-radius:28px;overflow:hidden;background:linear-gradient(#1d1d1d,#000);box-shadow:0 0 0 10px #333}
+.sb{height:30px;background:#1d1d1d}.hd{height:70px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:23px;color:#fff;position:relative}.hd .bk{position:absolute;left:30px;font-size:26px}
+.live{position:absolute;top:100px;left:0;width:480px;height:700px}.e{position:absolute;box-sizing:border-box;overflow:hidden}.t{white-space:nowrap;line-height:1.1}
+.b{display:flex;align-items:center;justify-content:center;text-align:center}.ico{font-size:13px;letter-spacing:1px;opacity:.85;margin-bottom:4px;font-weight:700}
+.cap{font-size:13px;color:#888;margin-top:14px;text-align:center}</style></head><body>
+<h1>Kevin's Room: the remote's screens, rendered from the add-on's own output</h1>
+<p>Each panel is 480x800, the remote's screen. Fonts are stand-ins for the remote's built-in ones, and icon glyphs are shown as words. Live state is a Home Assistant snapshot from 18 Dec, 17:50.</p>
+<div class="wrap">${room.screenNames().map((n) => `<div><div class="rem"><div class="sb"></div><div class="hd">${n === 'home' ? '' : '<span class="bk">&lsaquo;</span>'}${titles[n] ?? n}</div><div class="live">${draw(contents[n])}</div></div><div class="cap">z${n}</div></div>`).join('')}</div></body></html>`;
+writeFileSync(join(here, 'preview.html'), html);
+
+console.log(`gui_xml ${gui.length} B; screens ${room.screenNames().join(', ')}; content sizes ${Object.entries(contents).map(([n, x]) => `${n} ${x.length}`).join(', ')}`);
+console.log(`actions ${ids.size}; entities missing from snapshot: ${missing.join(', ') || 'none'}`);
+console.log(`dry-run calls:\n  ${logs.filter((l) => l.startsWith('dryrun')).map((l) => l.slice(7)).join('\n  ')}`);
+console.log(problems.length ? `PROBLEMS:\n  ${problems.join('\n  ')}` : 'all checks passed');
+process.exit(problems.length ? 1 : 0);
