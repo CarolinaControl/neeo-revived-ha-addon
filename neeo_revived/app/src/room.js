@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import { ha } from './ha.js';
 import { ROOM, MATRIX, TVS, MAIN_TV, ACTIVITIES, LIGHTS, LIGHT_LEVELS, ALL_OFF, SCENES, BLINDS, CLIMATE, PURIFIER } from './room-config.js';
 
-export const GUI_LAYOUT = 102; // room layout 1 (ui.js counts its own from 1; a different number marks a new layout)
+export const GUI_LAYOUT = 103; // room layout 1 (ui.js counts its own from 1; a different number marks a new layout)
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this room never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -125,7 +125,8 @@ const tvKeys = (k) => ({
 const SCREENS = {
   home: {
     title: ROOM.name,
-    keys: { ...volKeys(MAIN_TV), MENU: { p: GO('zlights', 1) } },
+    // while developing: hold MENU for the remote's own Settings screen (Reload is there); Settings' back returns here
+    keys: { ...volKeys(MAIN_TV), MENU: { lp: GO('settings', 1) } },
     body() {
       const out = [];
       const lit = LIGHTS.filter((l) => isOn(l.id)).length;
