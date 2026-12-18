@@ -61,10 +61,10 @@ export const BLINDS = [
   { id: 'cover.shade_kevin_bathroom', name: 'Bathroom shade' }
 ];
 
-export const CLIMATE = {
-  id: 'climate.nest_learning_thermostat_4th_gen', name: 'Nest',
-  humidity: 'sensor.nest_learning_thermostat_4th_gen_humidity',
-  step: 1, unit: 'F'
-};
+// The Climate screen, top to bottom. UP / DOWN change the first one's setting, CH+ / CH- the second's.
+export const CLIMATES = [
+  { id: 'climate.nest_learning_thermostat_4th_gen', name: 'NEST', humidity: 'sensor.nest_learning_thermostat_4th_gen_humidity', step: 1, unit: 'F' },
+  { id: 'climate.downstairs_space_heater', name: 'Downstairs Space Heater', step: 1, unit: 'F' }
+];
 
 export const PURIFIER = { id: 'fan.kevin_bedroom', name: 'Purifier' };

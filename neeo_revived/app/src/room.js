@@ -11,9 +11,9 @@
 
 import { readFileSync } from 'node:fs';
 import { ha } from './ha.js';
-import { ROOM, MATRIX, TVS, MAIN_TV, ACTIVITIES, LIGHTS, LIGHT_LEVELS, ALL_OFF, SCENES, BLINDS, CLIMATE, PURIFIER } from './room-config.js';
+import { ROOM, MATRIX, TVS, MAIN_TV, ACTIVITIES, LIGHTS, LIGHT_LEVELS, ALL_OFF, SCENES, BLINDS, CLIMATES, PURIFIER } from './room-config.js';
 
-export const GUI_LAYOUT = 103; // room layout 1 (ui.js counts its own from 1; a different number marks a new layout)
+export const GUI_LAYOUT = 104; // room layout 1 (ui.js counts its own from 1; a different number marks a new layout)
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this room never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -87,14 +87,6 @@ function tvSummary(tv) {
   const named = tv.inputs.find(([k]) => k === src)?.[1];
   const m = src === tv.matrixInput ? MATRIX.sources[matrixIn(tv)] : null;
   return ['On', named ? `${src} (${named})` : src, m].filter(Boolean).join(' - ');
-}
-function climateLine() {
-  const id = CLIMATE.id, mode = st(id);
-  const cur = deg(at(id, 'current_temperature'));
-  if (mode === 'off') return `${cur} ${CLIMATE.unit}, heating and cooling off`;
-  if (mode === 'heat_cool') return `${cur} ${CLIMATE.unit}, keep ${deg(at(id, 'target_temp_low'))}-${deg(at(id, 'target_temp_high'))}`;
-  if (mode === 'unavailable') return 'Thermostat offline';
-  return `${cur} ${CLIMATE.unit}, ${mode} to ${deg(at(id, 'temperature'))}`;
 }
 const shadeText = (id) => {
   const s = st(id), p = at(id, 'current_position');
@@ -193,24 +185,25 @@ const SCREENS = {
   },
   climate: {
     title: 'Climate', parent: 'home',
-    keys: { ...volKeys(MAIN_TV), UP: { p: TA('zzc.up') }, DOWN: { p: TA('zzc.down') }, CHUP: { p: TA('zzc.up') }, CHDOWN: { p: TA('zzc.down') } },
+    keys: { ...volKeys(MAIN_TV), UP: { p: TA('zzc.0.up') }, DOWN: { p: TA('zzc.0.down') }, CHUP: { p: TA('zzc.1.up') }, CHDOWN: { p: TA('zzc.1.down') } },
     body() {
-      const id = CLIMATE.id, mode = st(id), hum = st(CLIMATE.humidity);
       const out = [];
-      out.push(text(P, 10, W - 2 * P, 70, `${deg(at(id, 'current_temperature'))} ${CLIMATE.unit}`, { font: 'xlargelight', color: c.ink0, align: 'Center' }));
-      out.push(text(P, 84, W - 2 * P, 24, `Inside${/^\d/.test(hum) ? `, humidity ${Math.round(Number(hum))}%` : ''}`, { color: c.ink2, align: 'Center' }));
-      const target = mode === 'off' ? 'Off' : mode === 'heat_cool' ? `${deg(at(id, 'target_temp_low'))} - ${deg(at(id, 'target_temp_high'))}` : deg(at(id, 'temperature'));
-      const action = at(id, 'hvac_action');
-      out.push(label(130, 'Set to'));
-      out.push(btn(P, 158, 110, 96, '-', TA('zzc.down'), { font: 'large', dim: mode === 'off' }));
-      out.push(text(P + 120, 170, W - 2 * P - 240, 50, target, { font: 'large', color: mode === 'off' ? c.ink2 : c.amber, align: 'Center' }));
-      out.push(text(P + 120, 220, W - 2 * P - 240, 24, action ? String(action).replace(/_/g, ' ') : '', { color: c.ink2, align: 'Center' }));
-      out.push(btn(W - P - 110, 158, 110, 96, '+', TA('zzc.up'), { font: 'large', dim: mode === 'off' }));
-      out.push(label(282, 'Mode'));
-      const modes = (at(id, 'hvac_modes') ?? ['off', 'heat', 'cool', 'heat_cool']).slice(0, 4);
-      const names = { off: 'Off', heat: 'Heat', cool: 'Cool', heat_cool: 'Auto', auto: 'Auto', dry: 'Dry', fan_only: 'Fan' };
-      out.push(row(308, 64, modes.map((m) => ({ label: names[m] ?? m, click: TA(`zzc.mode.${m}`), on: m === mode, font: 'small' }))));
-      out.push(text(P, 392, W - 2 * P, 24, 'Keys: up and down change the temperature', { color: c.ink2 }));
+      CLIMATES.forEach((cl, i) => {
+        const y = 6 + i * 226, id = cl.id, mode = st(id), off = mode === 'off' || mode === 'unavailable';
+        const hum = cl.humidity ? st(cl.humidity) : null;
+        out.push(text(P, y, 300, 30, cl.name, { font: 'normal', color: c.ink0 }));
+        out.push(text(W - P - 160, y, 160, 30, mode === 'unavailable' ? 'offline' : `now ${deg(at(id, 'current_temperature'))} ${cl.unit}`, { font: 'normal', color: c.ink2, align: 'Right' }));
+        const sub = [at(id, 'hvac_action') ? String(at(id, 'hvac_action')).replace(/_/g, ' ') : '', hum && /^\d/.test(hum) ? `humidity ${Math.round(Number(hum))}%` : ''].filter(Boolean).join(', ');
+        out.push(text(P, y + 32, W - 2 * P, 22, sub, { color: c.ink2 }));
+        const target = mode === 'off' ? 'Off' : mode === 'unavailable' ? '--' : mode === 'heat_cool' ? `${deg(at(id, 'target_temp_low'))} - ${deg(at(id, 'target_temp_high'))}` : deg(at(id, 'temperature'));
+        out.push(btn(P, y + 60, 110, 76, '-', TA(`zzc.${i}.down`), { font: 'large', dim: off }));
+        out.push(text(P + 120, y + 78, W - 2 * P - 240, 44, target, { font: 'large', color: off ? c.ink2 : c.amber, align: 'Center' }));
+        out.push(btn(W - P - 110, y + 60, 110, 76, '+', TA(`zzc.${i}.up`), { font: 'large', dim: off }));
+        const modes = (at(id, 'hvac_modes') ?? ['off', 'heat']).slice(0, 4);
+        const names = { off: 'Off', heat: 'Heat', cool: 'Cool', heat_cool: 'Auto', auto: 'Auto', dry: 'Dry', fan_only: 'Fan' };
+        out.push(row(y + 146, 56, modes.map((m) => ({ label: names[m] ?? m, click: TA(`zzc.${i}.mode.${m}`), on: m === mode, font: 'small' }))));
+      });
+      out.push(text(P, 466, W - 2 * P, 24, `Keys: up and down for ${CLIMATES[0].name}, CH for the heater`, { color: c.ink2 }));
       return out.join('');
     }
   }
@@ -361,21 +354,24 @@ function tvAction(key, p) {
   else if (p[0] === 'in') { const i = tv.inputs[Number(p[1])]; if (i) call('media_player', 'select_source', { source: i[0] }, ent(tv.media)); }
 }
 function climate(p) {
-  const id = CLIMATE.id, mode = st(id);
-  if (p[0] === 'mode') { if ((at(id, 'hvac_modes') ?? []).includes(p[1])) call('climate', 'set_hvac_mode', { hvac_mode: p[1] }, ent(id)); return; }
+  const cl = CLIMATES[Number(p[0])];
+  if (!cl) return;
+  const id = cl.id, mode = st(id);
+  if (p[1] === 'mode') { if ((at(id, 'hvac_modes') ?? []).includes(p[2])) call('climate', 'set_hvac_mode', { hvac_mode: p[2] }, ent(id)); return; }
   if (mode === 'off' || mode === 'unavailable') return;
-  const d = p[0] === 'up' ? CLIMATE.step : -CLIMATE.step;
+  const d = p[1] === 'up' ? cl.step : -cl.step;
+  const lim = (v) => Math.max(at(id, 'min_temp') ?? -Infinity, Math.min(at(id, 'max_temp') ?? Infinity, v));
   if (mode === 'heat_cool') {
     const lo = Number(at(id, 'target_temp_low')), hi = Number(at(id, 'target_temp_high'));
-    if (isFinite(lo) && isFinite(hi)) call('climate', 'set_temperature', { target_temp_low: lo + d, target_temp_high: hi + d }, ent(id));
+    if (isFinite(lo) && isFinite(hi)) call('climate', 'set_temperature', { target_temp_low: lim(lo + d), target_temp_high: lim(hi + d) }, ent(id));
   } else {
     const t = Number(at(id, 'temperature'));
-    if (isFinite(t)) call('climate', 'set_temperature', { temperature: t + d }, ent(id));
+    if (isFinite(t)) call('climate', 'set_temperature', { temperature: lim(t + d) }, ent(id));
   }
 }
 
 // every entity this room reads (the local check uses it to take a snapshot)
 export const WATCH = [
   ...Object.values(TVS).flatMap((t) => [t.media, t.art, t.matrixSensor, t.remote]), ...ACTIVITIES.map((a) => a.id),
-  ...LIGHTS.map((l) => l.id), ...ALL_OFF, ...BLINDS.map((b) => b.id), CLIMATE.id, CLIMATE.humidity, PURIFIER.id
+  ...LIGHTS.map((l) => l.id), ...ALL_OFF, ...BLINDS.map((b) => b.id), ...CLIMATES.flatMap((x) => [x.id, x.humidity].filter(Boolean)), PURIFIER.id
 ];
