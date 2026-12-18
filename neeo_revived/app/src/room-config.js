@@ -43,11 +43,12 @@ const SHADES = {
 export const ROOMS = [
   {
     key: 'kevin', name: "Kevin's Room", icon: 'bed',
+    // the new remote's own scripts (the NEEO Bridge remotes keep script.neeo_kevin_room_*)
     activities: [
-      { id: 'script.neeo_kevin_room_watch_tv', name: 'Watch TV' },
-      { id: 'script.neeo_kevin_room_movie_night', name: 'Movie Night' },
-      { id: 'script.neeo_kevin_room_art_mode', name: 'Art Mode' },
-      { id: 'script.neeo_kevin_room_goodnight', name: 'Goodnight' }
+      { id: 'script.revived_kevin_watch_tv', name: 'Watch TV' }, // 65 on HDMI 2 (Google), lights Relax
+      { id: 'script.revived_kevin_security_cams', name: 'Security Cams' }, // matrix 5 -> output 5, 65 on HDMI 1
+      { id: 'script.revived_kevin_art_mode', name: 'Art Mode' }, // 65 and 43 Art Mode, lights Relax
+      { id: 'script.revived_kevin_goodnight', name: 'Goodnight' } // both Frames off, both shades closed, lights off
     ],
     tvs: [
       {

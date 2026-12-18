@@ -385,5 +385,21 @@
  "scene.kevin_bedroom_chinatown": {
   "state": "unknown",
   "attributes": {}
+ },
+ "script.revived_kevin_watch_tv": {
+  "state": "off",
+  "attributes": {}
+ },
+ "script.revived_kevin_security_cams": {
+  "state": "off",
+  "attributes": {}
+ },
+ "script.revived_kevin_art_mode": {
+  "state": "off",
+  "attributes": {}
+ },
+ "script.revived_kevin_goodnight": {
+  "state": "off",
+  "attributes": {}
  }
 }
