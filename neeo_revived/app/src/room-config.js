@@ -13,6 +13,7 @@
 //   keys: { style: 'samsung' | 'androidtv', remote } - where the arrow, OK, BACK, MENU and CH keys go (none: no keys)
 //   volume: { media, step } - VOL / MUTE go to this media_player (a receiver); without it they go to the keys' remote
 //   inputs: [[source, label]] buttons that select a source on `inputsOn` (default: media)
+//   layout: 'big' = the inputs and Art as four big buttons, no power or remote-key buttons (POWER key turns it off)
 //   art: Frame art mode switch
 //   matrix: { output, sensor, input } - OREI output feeding the TV, its sensor, the TV input it is wired to
 //   buttons: extra buttons on the TV screen: { label, service: 'domain.service', id }
@@ -53,13 +54,13 @@ export const ROOMS = [
     tvs: [
       {
         name: 'Frame 65', media: 'media_player.65_frame_tv', keys: { style: 'samsung', remote: 'remote.65_frame_tv' },
-        art: 'switch.kevin_bedroom_65_frame_tv_art_mode',
+        layout: 'big', art: 'switch.kevin_bedroom_65_frame_tv_art_mode',
         inputs: [['HDMI 1', 'Matrix'], ['HDMI 2', 'Google'], ['HDMI 4', 'Game']],
         matrix: { output: 5, sensor: 'sensor.orei_output_5', input: 'HDMI 1' }
       },
       {
         name: 'Frame 43', media: 'media_player.43_frame_tv', keys: { style: 'samsung', remote: 'remote.43_frame_tv' },
-        art: 'switch.frame_tvs_43_frame_tv_art_mode',
+        layout: 'big', art: 'switch.frame_tvs_43_frame_tv_art_mode',
         inputs: [['HDMI 1', 'HDMI 1'], ['HDMI 2', 'HDMI 2']],
         matrix: { output: 6, sensor: 'sensor.orei_output_6', input: 'HDMI 1' }
       }

@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs';
 import { ha } from './ha.js';
 import { MATRIX, CLIMATES, ROOMS } from './room-config.js';
 
-export const GUI_LAYOUT = 201; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 202; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -176,7 +176,11 @@ for (const r of ROOMS) {
       return out.join('');
     }
   });
-  (r.tvs ?? []).forEach((tv, i) => def(`z${r.key}_tv${i}`, { title: tv.name, parent: `z${r.key}`, room: r.key, keys: tvKeys(tvRef(r, i), tv), body: () => tvBody(r, i) }));
+  (r.tvs ?? []).forEach((tv, i) => def(`z${r.key}_tv${i}`, {
+    title: tv.name, parent: `z${r.key}`, room: r.key, body: () => (tv.layout === 'big' ? tvBigBody(r, i) : tvBody(r, i)),
+    // a 'big' TV screen has no power button: POWER on the remote turns this TV off
+    keys: { ...tvKeys(tvRef(r, i), tv), ...(tv.layout === 'big' ? { POWER: { r: TA(`zzt.${tvRef(r, i)}.off`), lp: "ShowPopup('PowerOffConfirm')" } } : {}) }
+  }));
   if (r.lights?.length) def(`z${r.key}_lights`, { title: `${r.name} lights`, parent: `z${r.key}`, room: r.key, keys: { ...roomKeys }, body: () => lightsBody(r) });
   if (r.blinds?.length) def(`z${r.key}_blinds`, { title: r.blinds.length > 3 ? 'All blinds' : `${r.name} blinds`, parent: `z${r.key}`, room: r.key, keys: { ...roomKeys }, body: () => blindsBody(r) });
   def(`z${r.key}_climate`, { title: 'Climate', parent: `z${r.key}`, room: r.key, keys: { ...roomKeys, ...climateKeys() }, body: climateBody });
@@ -204,6 +208,25 @@ function tvBody(r, i) {
     out.push(row(y, 52, [{ label: 'Home', click: K(ref, 'home'), font: 'small' }, { label: 'Back', click: K(ref, 'back'), font: 'small' }, { label: 'Mute', click: K(ref, 'mute'), font: 'small' }])); y += 60;
     out.push(text(P, y, W - 2 * P, 24, 'Arrows, OK, BACK, MENU, VOL: this TV. CH: rooms', { color: c.ink2 }));
   } else if (tv.keys) out.push(text(P, Math.min(y, H - 26), W - 2 * P, 24, 'Arrows, OK, BACK, MENU, VOL: this TV', { color: c.ink2 }));
+  return out.join('');
+}
+/** The big TV screen: status, the inputs and Art as large buttons (two a row), then the matrix sources. */
+function tvBigBody(r, i) {
+  const tv = r.tvs[i], ref = tvRef(r, i), on = st(tv.media) === 'on', src = at(tv.media, 'source'), mi = matrixIn(tv);
+  const out = [];
+  let y = 6;
+  out.push(text(P, y, W - 2 * P, 26, tvSummary(tv), { font: 'normal', color: on ? c.ink0 : c.ink2 })); y += 36;
+  const big = [
+    ...(tv.inputs ?? []).map(([k, name], j) => ({ label: name, click: TA(`zzt.${ref}.in.${j}`), on: on && src === k, font: 'large' })),
+    ...(tv.art ? [{ label: 'Art', click: TA(`zzt.${ref}.art`), on: isOn(tv.art), font: 'large' }] : [])
+  ];
+  const [x, ny] = grid(y, 104, big, 2, G);
+  out.push(x); y = ny + 8;
+  if (tv.matrix) {
+    out.push(label(y, `Matrix source (output ${tv.matrix.output})`)); y += 26;
+    const [m] = grid(y, 62, Object.entries(MATRIX.sources).map(([n, name]) => ({ label: name, click: TA(`zzm.${ref}.${n}`), on: Number(n) === mi, font: 'normal' })), 2, 10);
+    out.push(m);
+  }
   return out.join('');
 }
 function lightsBody(r) {
@@ -424,7 +447,20 @@ function tvAction(ref, p) {
       }
     })().catch((e) => log(`power-on steps for ${tv.name} failed: ${e.message}`));
   } else if (p[0] === 'art' && tv.art) call('switch', 'toggle', {}, ent(tv.art));
-  else if (p[0] === 'in') { const i = tv.inputs?.[Number(p[1])]; if (i) call('media_player', 'select_source', { source: i[0] }, ent(tv.inputsOn ?? tv.media)); }
+  else if (p[0] === 'off') { if (st(tv.media) === 'on' && throttle(`power.${ref}`, 3000)) call('media_player', 'turn_off', {}, ent([tv.media, ...(tv.power ?? [])])); }
+  else if (p[0] === 'in') {
+    const i = tv.inputs?.[Number(p[1])];
+    if (!i) return;
+    const pick = () => call('media_player', 'select_source', { source: i[0] }, ent(tv.inputsOn ?? tv.media));
+    if (st(tv.media) === 'on' || tv.inputsOn) { pick(); return; }
+    // off or in Art Mode: wake it first (as script.frame_65_hdmi_1 does), then pick the input
+    (async () => {
+      await call('media_player', 'turn_on', {}, ent(tv.media));
+      for (let t = 0; t < 60 && st(tv.media) !== 'on' && !isDry(); t++) await wait(500);
+      await wait(2000);
+      await pick();
+    })().catch((e) => log(`input for ${tv.name} failed: ${e.message}`));
+  }
   else if (p[0] === 'b') { const b = tv.buttons?.[Number(p[1])]; if (b) { const [d, s] = b.service.split('.'); call(d, s, {}, ent(b.id)); } }
 }
 function climate(p) {
