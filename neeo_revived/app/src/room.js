@@ -8,14 +8,14 @@
 // 70 px header, one empty live area `<id>_live`); what it shows is sent in guidata as <screenContent id="<id>_live">,
 // for the screen the remote is on, when it changed (or every 30 s). The remote says where it is with each screen's
 // onLoad TriggerAction('zzon.<id>').
-// Keys everywhere: HOME = Rooms, HOME held = the last room used, MENU held (Rooms and room homes) = the remote's Settings.
+// Keys everywhere: HOME = Rooms, HOME held = the last room used, CH+ / CH- = next / previous room, MENU held (Rooms and room homes) = the remote's Settings.
 // Firmware rules kept (docs/KNOWLEDGE.md 8e/8g): ASCII text only, no [[variables]], every ChangeScreen target exists.
 
 import { readFileSync } from 'node:fs';
 import { ha } from './ha.js';
 import { MATRIX, CLIMATES, ROOMS } from './room-config.js';
 
-export const GUI_LAYOUT = 200; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 201; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -119,8 +119,7 @@ const tvKeys = (ref, tv) => ({
   ...(tv.keys ? {
     UP: { p: K(ref, 'up'), lr: K(ref, 'up') }, DOWN: { p: K(ref, 'down'), lr: K(ref, 'down') },
     LEFT: { p: K(ref, 'left'), lr: K(ref, 'left') }, RIGHT: { p: K(ref, 'right'), lr: K(ref, 'right') },
-    OK: { p: K(ref, 'ok') }, BACK: { p: K(ref, 'back') }, MENU: { p: K(ref, 'home') },
-    CHUP: { p: K(ref, 'chup') }, CHDOWN: { p: K(ref, 'chdown') }
+    OK: { p: K(ref, 'ok') }, BACK: { p: K(ref, 'back') }, MENU: { p: K(ref, 'home') }
   } : {})
 });
 const SETTINGS = { MENU: { lp: GO('settings', 1) } }; // while developing: the remote's own Settings (Reload)
@@ -203,8 +202,8 @@ function tvBody(r, i) {
   }
   if (tv.keys && y + 108 <= H) {
     out.push(row(y, 52, [{ label: 'Home', click: K(ref, 'home'), font: 'small' }, { label: 'Back', click: K(ref, 'back'), font: 'small' }, { label: 'Mute', click: K(ref, 'mute'), font: 'small' }])); y += 60;
-    out.push(text(P, y, W - 2 * P, 24, 'Arrows, OK, BACK, MENU, VOL, CH: this TV. HOME: rooms', { color: c.ink2 }));
-  } else if (tv.keys) out.push(text(P, Math.min(y, H - 26), W - 2 * P, 24, 'Arrows, OK, BACK, MENU, VOL, CH: this TV', { color: c.ink2 }));
+    out.push(text(P, y, W - 2 * P, 24, 'Arrows, OK, BACK, MENU, VOL: this TV. CH: rooms', { color: c.ink2 }));
+  } else if (tv.keys) out.push(text(P, Math.min(y, H - 26), W - 2 * P, 24, 'Arrows, OK, BACK, MENU, VOL: this TV', { color: c.ink2 }));
   return out.join('');
 }
 function lightsBody(r) {
@@ -247,7 +246,7 @@ function blindsBody(r) {
   return out.join('');
 }
 function climateKeys() {
-  return { UP: { p: TA('zzc.0.up') }, DOWN: { p: TA('zzc.0.down') }, ...(CLIMATES[1] ? { CHUP: { p: TA('zzc.1.up') }, CHDOWN: { p: TA('zzc.1.down') } } : {}) };
+  return { UP: { p: TA('zzc.0.up') }, DOWN: { p: TA('zzc.0.down') } };
 }
 function climateBody() {
   const out = [];
@@ -266,13 +265,19 @@ function climateBody() {
     const names = { off: 'Off', heat: 'Heat', cool: 'Cool', heat_cool: 'Auto', auto: 'Auto', dry: 'Dry', fan_only: 'Fan' };
     out.push(row(y + 146, 56, modes.map((m) => ({ label: names[m] ?? m, click: TA(`zzc.${i}.mode.${m}`), on: m === mode, font: 'small' }))));
   });
-  if (CLIMATES.length > 1) out.push(text(P, 466, W - 2 * P, 24, `Keys: up and down for ${CLIMATES[0].name}, CH for the second`, { color: c.ink2 }));
+  out.push(text(P, 466, W - 2 * P, 24, `Keys: up and down for ${CLIMATES[0].name}, CH changes room`, { color: c.ink2 }));
   return out.join('');
 }
 export const screenNames = () => Object.keys(SCREENS);
 
 // ── gui_xml ───────────────────────────────────────────────────────────
 const keyXml = (id, k) => `<key id="${id}"${[['onPress', k.p], ['onRelease', k.r], ['onLongPress', k.lp], ['onLongPressRepeat', k.lr]].filter(([, v]) => v != null).map(([n, v]) => ` ${n}="${esc(v)}"`).join('')} />`;
+// CH+ / CH-: the next / previous room's home, in ROOMS order, wrapping round (from Rooms: the first / the last)
+function roomKeysFor(room) {
+  const i = ROOMS.findIndex((r) => r.key === room), n = ROOMS.length;
+  const next = ROOMS[i < 0 ? 0 : (i + 1) % n], prev = ROOMS[i < 0 ? n - 1 : (i - 1 + n) % n];
+  return { CHUP: { p: GO(`z${next.key}`, 1) }, CHDOWN: { p: GO(`z${prev.key}`, -1) } };
+}
 export function uiGuiXml() {
   const out = [];
   for (const [id, d] of Object.entries(SCREENS)) {
@@ -281,7 +286,8 @@ export function uiGuiXml() {
       HOME: { p: GO('zhome', id === 'zhome' ? 0 : -1), lp: TA('zzlast') },
       POWER: { lp: "ShowPopup('PowerOffConfirm')" },
       ...(back ? { BACK: { p: back } } : {}),
-      ...d.keys
+      ...d.keys,
+      ...roomKeysFor(d.room)
     };
     const head = '<header height="70">'
       + `<textView x="100" y="0" height="70" width="280" alignment="Center" font="normal" textColor="${A(c.ink0)}" text="${esc(asc(d.title))}"/>`
