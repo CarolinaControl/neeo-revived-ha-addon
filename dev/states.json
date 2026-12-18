@@ -1,5 +1,5 @@
 {
- "_note": "Snapshot of Kevin's Bedroom entities from Home Assistant, 2026-12-18 17:50 (used by dev/check.mjs only)",
+ "_note": "Snapshot of the rooms' entities from Home Assistant, 2026-12-18 18:20 (used by dev/check.mjs only)",
  "media_player.65_frame_tv": {
   "state": "on",
   "attributes": {
@@ -91,9 +91,9 @@
   }
  },
  "cover.shade_kevin_bathroom": {
-  "state": "closed",
+  "state": "open",
   "attributes": {
-   "current_position": 0
+   "current_position": 100
   }
  },
  "climate.nest_learning_thermostat_4th_gen": {
@@ -139,5 +139,251 @@
    "current_temperature": 60,
    "temperature": 62
   }
+ },
+ "media_player.85_qled_tv": {
+  "state": "off",
+  "attributes": {}
+ },
+ "media_player.living_room_denon_avr_s970h_denon_reciever": {
+  "state": "off",
+  "attributes": {
+   "source_list": [
+    "Living Room TV",
+    "TV Audio",
+    "Game",
+    "Blu-ray",
+    "Media Player",
+    "Bluetooth"
+   ]
+  }
+ },
+ "media_player.living_room_google_stream": {
+  "state": "off",
+  "attributes": {}
+ },
+ "remote.living_room_google_stream": {
+  "state": "off",
+  "attributes": {}
+ },
+ "media_player.living_room_denon_avr_s970h": {
+  "state": "off",
+  "attributes": {}
+ },
+ "media_player.32_frame_tv": {
+  "state": "on",
+  "attributes": {
+   "source": "HDMI 1",
+   "source_list": [
+    "HDMI 1",
+    "HDMI 2",
+    "TV"
+   ]
+  }
+ },
+ "remote.google_tv_streamer": {
+  "state": "off",
+  "attributes": {}
+ },
+ "switch.frame_tvs_32_frame_tv_art_mode": {
+  "state": "off",
+  "attributes": {}
+ },
+ "sensor.orei_output_2": {
+  "state": "input_5",
+  "attributes": {}
+ },
+ "sensor.orei_output_8": {
+  "state": "input_5",
+  "attributes": {}
+ },
+ "media_player.samsung50_display": {
+  "state": "on",
+  "attributes": {
+   "source": "HDMI 3"
+  }
+ },
+ "script.neeo_living_room_watch_tv": {
+  "state": "off",
+  "attributes": {}
+ },
+ "script.neeo_living_room_movie_night": {
+  "state": "off",
+  "attributes": {}
+ },
+ "script.neeo_living_room_goodnight": {
+  "state": "off",
+  "attributes": {}
+ },
+ "script.kitchen_hdmi_matrix_1": {
+  "state": "off",
+  "attributes": {}
+ },
+ "script.kitchen_hdmi_matrix_2": {
+  "state": "off",
+  "attributes": {}
+ },
+ "script.kitchen_security_cameras": {
+  "state": "off",
+  "attributes": {}
+ },
+ "light.living_room": {
+  "state": "on",
+  "attributes": {
+   "brightness": 26
+  }
+ },
+ "light.living_room_2": {
+  "state": "on",
+  "attributes": {
+   "brightness": 255
+  }
+ },
+ "light.kitchen": {
+  "state": "on",
+  "attributes": {
+   "brightness": 56
+  }
+ },
+ "light.cabinent": {
+  "state": "on",
+  "attributes": {
+   "brightness": 33
+  }
+ },
+ "light.kitchen_counter": {
+  "state": "on",
+  "attributes": {
+   "brightness": 28
+  }
+ },
+ "light.dining_room": {
+  "state": "on",
+  "attributes": {
+   "brightness": 49
+  }
+ },
+ "light.foyer": {
+  "state": "off",
+  "attributes": {}
+ },
+ "light.foyer_light_2": {
+  "state": "off",
+  "attributes": {}
+ },
+ "fan.living_room_ceiling_fan": {
+  "state": "off",
+  "attributes": {}
+ },
+ "switch.christmas_tree": {
+  "state": "off",
+  "attributes": {}
+ },
+ "cover.shade_top_stairs_cover": {
+  "state": "open",
+  "attributes": {
+   "current_position": 100
+  }
+ },
+ "cover.shade_bathroom_cover": {
+  "state": "closed",
+  "attributes": {
+   "current_position": 0
+  }
+ },
+ "cover.shade_driveway_cover": {
+  "state": "closed",
+  "attributes": {
+   "current_position": 0
+  }
+ },
+ "cover.shade_front_door_cover": {
+  "state": "closed",
+  "attributes": {
+   "current_position": 0
+  }
+ },
+ "cover.shade_dining_room_cover": {
+  "state": "closed",
+  "attributes": {
+   "current_position": 0
+  }
+ },
+ "cover.shade_kitchen_cover": {
+  "state": "closed",
+  "attributes": {
+   "current_position": 0
+  }
+ },
+ "scene.living_room_energize": {
+  "state": "unknown",
+  "attributes": {}
+ },
+ "scene.living_room_concentrate": {
+  "state": "unknown",
+  "attributes": {}
+ },
+ "scene.living_room_read": {
+  "state": "unknown",
+  "attributes": {}
+ },
+ "scene.living_room_relax": {
+  "state": "unknown",
+  "attributes": {}
+ },
+ "scene.living_room_nightlight": {
+  "state": "unknown",
+  "attributes": {}
+ },
+ "scene.kitchen_bright": {
+  "state": "unknown",
+  "attributes": {}
+ },
+ "scene.kitchen_concentrate": {
+  "state": "unknown",
+  "attributes": {}
+ },
+ "scene.kitchen_read": {
+  "state": "unknown",
+  "attributes": {}
+ },
+ "scene.kitchen_relax": {
+  "state": "unknown",
+  "attributes": {}
+ },
+ "scene.kitchen_dimmed": {
+  "state": "unknown",
+  "attributes": {}
+ },
+ "scene.kitchen_nightlight": {
+  "state": "unknown",
+  "attributes": {}
+ },
+ "scene.kevin_bedroom_energize": {
+  "state": "unknown",
+  "attributes": {}
+ },
+ "scene.kevin_bedroom_concentrate": {
+  "state": "unknown",
+  "attributes": {}
+ },
+ "scene.kevin_bedroom_read": {
+  "state": "unknown",
+  "attributes": {}
+ },
+ "scene.kevin_bedroom_relax": {
+  "state": "unknown",
+  "attributes": {}
+ },
+ "scene.kevin_bedroom_dimmed": {
+  "state": "unknown",
+  "attributes": {}
+ },
+ "scene.kevin_bedroom_nightlight": {
+  "state": "unknown",
+  "attributes": {}
+ },
+ "scene.kevin_bedroom_chinatown": {
+  "state": "unknown",
+  "attributes": {}
  }
 }

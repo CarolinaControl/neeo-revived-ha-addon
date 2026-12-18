@@ -1,70 +1,177 @@
-// Kevin's Bedroom: every Home Assistant entity the remote uses lives here.
-// Mapping taken from the house's NEEO Bridge add-on options (Frame 65 / 43, OREI outputs 5 and 6, blinds, Nest).
+// The house as the remote sees it: every Home Assistant entity the screens use lives here.
+// TVs, matrix outputs and blinds follow the house's NEEO Bridge add-on options.
+//
+// A room:
+//   key, name, icon (a glyph name of room.js SYMBOL)
+//   activities: big buttons on the room's home: { name, id } (script / scene turned on)
+//   tvs: see TV below. The first one is the room's main TV: POWER switches it, VOL / MUTE drive it.
+//   lights: { id, name } (at most 4 fit), scenes: { id, name } (at most 8), allOff: lights "All lights off" switches off
+//   blinds: { id, name } (at most 8), toggles: extra tiles that toggle one entity { id, name, icon }
+//
+// A TV:
+//   name, media (its media_player: state, source, power), power: extra entities switched on and off with it
+//   keys: { style: 'samsung' | 'androidtv', remote } - where the arrow, OK, BACK, MENU and CH keys go (none: no keys)
+//   volume: { media, step } - VOL / MUTE go to this media_player (a receiver); without it they go to the keys' remote
+//   inputs: [[source, label]] buttons that select a source on `inputsOn` (default: media)
+//   art: Frame art mode switch
+//   matrix: { output, sensor, input } - OREI output feeding the TV, its sensor, the TV input it is wired to
+//   buttons: extra buttons on the TV screen: { label, service: 'domain.service', id }
+//   powerOnSteps: what follows a power on, in order: { wait: ms } | { source: name } | { route: matrix input }
 
-export const ROOM = { name: "Kevin's Room" };
-
-// The OREI HDMI matrix: input number -> name (the same list as the NEEO Bridge add-on).
 export const MATRIX = {
   service: ['pyscript', 'orei_set_route'], // called with { input_id, output_id }
   sources: { 1: 'Google TV 1', 2: 'Google TV 2', 3: 'Magic Mirror', 4: 'Dashboard', 5: 'Security Cams', 6: 'Wall Plate 1', 7: 'Wall Plate 2', 8: 'Wall Plate 3' }
 };
 
-// The two Frames. `inputs`: the TV's own HDMI inputs shown as buttons (source name in HA -> label).
-// `matrixInput`: the TV input the matrix output is wired to (picking a matrix source also switches the TV there).
-export const TVS = {
-  tv65: {
-    name: 'Frame 65', media: 'media_player.65_frame_tv', remote: 'remote.65_frame_tv',
-    art: 'switch.kevin_bedroom_65_frame_tv_art_mode',
-    inputs: [['HDMI 1', 'Matrix'], ['HDMI 2', 'Google'], ['HDMI 4', 'Game']],
-    matrixOutput: 5, matrixSensor: 'sensor.orei_output_5', matrixInput: 'HDMI 1'
-  },
-  tv43: {
-    name: 'Frame 43', media: 'media_player.43_frame_tv', remote: 'remote.43_frame_tv',
-    art: 'switch.frame_tvs_43_frame_tv_art_mode',
-    inputs: [['HDMI 1', 'HDMI 1'], ['HDMI 2', 'HDMI 2']],
-    matrixOutput: 6, matrixSensor: 'sensor.orei_output_6', matrixInput: 'HDMI 1'
-  }
-};
-// The TV that the VOL and MUTE keys drive on screens that are not a TV's own.
-export const MAIN_TV = 'tv65';
-
-// Home's four big buttons: the room's existing NEEO scripts.
-export const ACTIVITIES = [
-  { id: 'script.neeo_kevin_room_watch_tv', name: 'Watch TV' },
-  { id: 'script.neeo_kevin_room_movie_night', name: 'Movie Night' },
-  { id: 'script.neeo_kevin_room_art_mode', name: 'Art Mode' },
-  { id: 'script.neeo_kevin_room_goodnight', name: 'Goodnight' }
-];
-
-export const LIGHTS = [
-  { id: 'light.kevin_bedroom', name: 'Bedroom' },
-  { id: 'light.hue_color_lamp_1', name: 'Bedside lamp' },
-  { id: 'light.hue_color_downlight_1_8', name: 'Closet' },
-  { id: 'light.hue_color_downlight_1_9', name: 'Shower' }
-];
-export const LIGHT_LEVELS = [0, 25, 50, 100];
-// "All off" switches these off (only the ones that are on).
-export const ALL_OFF = ['light.kevin_bedroom', 'light.hue_color_lamp_1', 'light.hue_color_downlight_1_8', 'light.hue_color_downlight_1_9', 'light.switch_kevinclosetlight'];
-
-export const SCENES = [
-  { id: 'scene.kevin_bedroom_energize', name: 'Energize' },
-  { id: 'scene.kevin_bedroom_concentrate', name: 'Focus' },
-  { id: 'scene.kevin_bedroom_read', name: 'Read' },
-  { id: 'scene.kevin_bedroom_relax', name: 'Relax' },
-  { id: 'scene.kevin_bedroom_dimmed', name: 'Dimmed' },
-  { id: 'scene.kevin_bedroom_nightlight', name: 'Nightlight' },
-  { id: 'scene.kevin_bedroom_chinatown', name: 'Red' }
-];
-
-export const BLINDS = [
-  { id: 'cover.shade_kevin_room_cover', name: 'Bedroom shade' },
-  { id: 'cover.shade_kevin_bathroom', name: 'Bathroom shade' }
-];
-
-// The Climate screen, top to bottom. UP / DOWN change the first one's setting, CH+ / CH- the second's.
+// The Climate screen, top to bottom (reached from every room). UP / DOWN change the first, CH+ / CH- the second.
 export const CLIMATES = [
   { id: 'climate.nest_learning_thermostat_4th_gen', name: 'NEST', humidity: 'sensor.nest_learning_thermostat_4th_gen_humidity', step: 1, unit: 'F' },
   { id: 'climate.downstairs_space_heater', name: 'Downstairs Space Heater', step: 1, unit: 'F' }
 ];
 
-export const PURIFIER = { id: 'fan.kevin_bedroom', name: 'Purifier' };
+const SHADES = {
+  kevin: { id: 'cover.shade_kevin_room_cover', name: 'Kevin bedroom' },
+  kevinBath: { id: 'cover.shade_kevin_bathroom', name: 'Kevin bathroom' },
+  topStairs: { id: 'cover.shade_top_stairs_cover', name: 'Top of stairs' },
+  bathroom: { id: 'cover.shade_bathroom_cover', name: 'Bathroom' },
+  driveway: { id: 'cover.shade_driveway_cover', name: 'Driveway' },
+  frontDoor: { id: 'cover.shade_front_door_cover', name: 'Front door' },
+  dining: { id: 'cover.shade_dining_room_cover', name: 'Dining room' },
+  kitchen: { id: 'cover.shade_kitchen_cover', name: 'Kitchen' }
+};
+
+export const ROOMS = [
+  {
+    key: 'kevin', name: "Kevin's Room", icon: 'bed',
+    activities: [
+      { id: 'script.neeo_kevin_room_watch_tv', name: 'Watch TV' },
+      { id: 'script.neeo_kevin_room_movie_night', name: 'Movie Night' },
+      { id: 'script.neeo_kevin_room_art_mode', name: 'Art Mode' },
+      { id: 'script.neeo_kevin_room_goodnight', name: 'Goodnight' }
+    ],
+    tvs: [
+      {
+        name: 'Frame 65', media: 'media_player.65_frame_tv', keys: { style: 'samsung', remote: 'remote.65_frame_tv' },
+        art: 'switch.kevin_bedroom_65_frame_tv_art_mode',
+        inputs: [['HDMI 1', 'Matrix'], ['HDMI 2', 'Google'], ['HDMI 4', 'Game']],
+        matrix: { output: 5, sensor: 'sensor.orei_output_5', input: 'HDMI 1' }
+      },
+      {
+        name: 'Frame 43', media: 'media_player.43_frame_tv', keys: { style: 'samsung', remote: 'remote.43_frame_tv' },
+        art: 'switch.frame_tvs_43_frame_tv_art_mode',
+        inputs: [['HDMI 1', 'HDMI 1'], ['HDMI 2', 'HDMI 2']],
+        matrix: { output: 6, sensor: 'sensor.orei_output_6', input: 'HDMI 1' }
+      }
+    ],
+    lights: [
+      { id: 'light.kevin_bedroom', name: 'Bedroom' },
+      { id: 'light.hue_color_lamp_1', name: 'Bedside lamp' },
+      { id: 'light.hue_color_downlight_1_8', name: 'Closet' },
+      { id: 'light.hue_color_downlight_1_9', name: 'Shower' }
+    ],
+    allOff: ['light.kevin_bedroom', 'light.hue_color_lamp_1', 'light.hue_color_downlight_1_8', 'light.hue_color_downlight_1_9', 'light.switch_kevinclosetlight'],
+    scenes: [
+      { id: 'scene.kevin_bedroom_energize', name: 'Energize' },
+      { id: 'scene.kevin_bedroom_concentrate', name: 'Focus' },
+      { id: 'scene.kevin_bedroom_read', name: 'Read' },
+      { id: 'scene.kevin_bedroom_relax', name: 'Relax' },
+      { id: 'scene.kevin_bedroom_dimmed', name: 'Dimmed' },
+      { id: 'scene.kevin_bedroom_nightlight', name: 'Nightlight' },
+      { id: 'scene.kevin_bedroom_chinatown', name: 'Red' }
+    ],
+    blinds: [SHADES.kevin, SHADES.kevinBath],
+    toggles: [{ id: 'fan.kevin_bedroom', name: 'Purifier', icon: 'refresh' }]
+  },
+  {
+    key: 'living', name: 'Living Room', icon: 'sofa',
+    activities: [
+      { id: 'script.neeo_living_room_watch_tv', name: 'Watch TV' },
+      { id: 'script.neeo_living_room_movie_night', name: 'Movie Night' },
+      { id: 'script.neeo_living_room_goodnight', name: 'All Off' }
+    ],
+    tvs: [
+      {
+        name: 'Living Room TV', media: 'media_player.85_qled_tv',
+        power: ['media_player.living_room_denon_avr_s970h_denon_reciever', 'media_player.living_room_google_stream'],
+        keys: { style: 'androidtv', remote: 'remote.living_room_google_stream' },
+        volume: { media: 'media_player.living_room_denon_avr_s970h_denon_reciever' },
+        inputsOn: 'media_player.living_room_denon_avr_s970h_denon_reciever',
+        inputs: [['Living Room TV', 'Google TV'], ['TV Audio', 'TV Audio'], ['Game', 'Game'], ['Blu-ray', 'Blu-ray'], ['Media Player', 'Media'], ['Bluetooth', 'Bluetooth']]
+      }
+    ],
+    lights: [
+      { id: 'light.living_room', name: 'Living room' },
+      { id: 'light.living_room_2', name: 'Light guide' }
+    ],
+    allOff: ['light.living_room', 'light.living_room_2'],
+    scenes: [
+      { id: 'scene.living_room_energize', name: 'Energize' },
+      { id: 'scene.living_room_concentrate', name: 'Focus' },
+      { id: 'scene.living_room_read', name: 'Read' },
+      { id: 'scene.living_room_relax', name: 'Relax' },
+      { id: 'scene.living_room_nightlight', name: 'Nightlight' }
+    ],
+    blinds: [SHADES.driveway, SHADES.frontDoor, SHADES.dining],
+    toggles: [
+      { id: 'fan.living_room_ceiling_fan', name: 'Ceiling fan', icon: 'refresh' },
+      { id: 'switch.christmas_tree', name: 'Christmas tree', icon: 'flower' }
+    ]
+  },
+  {
+    key: 'kitchen', name: 'Kitchen', icon: 'kitchen',
+    activities: [
+      { id: 'script.kitchen_hdmi_matrix_1', name: 'Google TV 1' },
+      { id: 'script.kitchen_hdmi_matrix_2', name: 'Google TV 2' },
+      { id: 'script.kitchen_security_cameras', name: 'Security Cams' }
+    ],
+    tvs: [
+      {
+        name: 'Kitchen TV', media: 'media_player.32_frame_tv', keys: { style: 'androidtv', remote: 'remote.google_tv_streamer' },
+        volume: { media: 'media_player.living_room_denon_avr_s970h', step: 0.02 },
+        art: 'switch.frame_tvs_32_frame_tv_art_mode',
+        buttons: [
+          { label: 'Zone 2 on', service: 'media_player.turn_on', id: 'media_player.living_room_denon_avr_s970h' },
+          { label: 'Zone 2 off', service: 'media_player.turn_off', id: 'media_player.living_room_denon_avr_s970h' }
+        ],
+        inputs: [['HDMI 1', 'Matrix']],
+        matrix: { output: 2, sensor: 'sensor.orei_output_2', input: 'HDMI 1' },
+        powerOnSteps: [{ wait: 4000 }, { source: 'HDMI 1' }, { route: 1 }]
+      }
+    ],
+    lights: [
+      { id: 'light.kitchen', name: 'Kitchen' },
+      { id: 'light.cabinent', name: 'Cabinets' },
+      { id: 'light.kitchen_counter', name: 'Island' },
+      { id: 'light.dining_room', name: 'Dining room' }
+    ],
+    allOff: ['light.kitchen', 'light.cabinent', 'light.kitchen_counter', 'light.dining_room'],
+    scenes: [
+      { id: 'scene.kitchen_bright', name: 'Bright' },
+      { id: 'scene.kitchen_concentrate', name: 'Focus' },
+      { id: 'scene.kitchen_read', name: 'Read' },
+      { id: 'scene.kitchen_relax', name: 'Relax' },
+      { id: 'scene.kitchen_dimmed', name: 'Dimmed' },
+      { id: 'scene.kitchen_nightlight', name: 'Nightlight' }
+    ],
+    blinds: [SHADES.kitchen]
+  },
+  {
+    key: 'front', name: 'Front Door', icon: 'home',
+    activities: [],
+    tvs: [
+      {
+        name: 'Samsung 50', media: 'media_player.samsung50_display',
+        inputs: [['HDMI 1', 'HDMI 1'], ['HDMI 2', 'HDMI 2'], ['HDMI 3', 'HDMI 3'], ['HDMI 4', 'HDMI 4']],
+        matrix: { output: 8, sensor: 'sensor.orei_output_8', input: 'HDMI 3' }
+      }
+    ],
+    lights: [
+      { id: 'light.foyer', name: 'Foyer' },
+      { id: 'light.foyer_light_2', name: 'Foyer light' }
+    ],
+    allOff: ['light.foyer', 'light.foyer_light_2'],
+    scenes: [],
+    // every shade in the house
+    blinds: Object.values(SHADES)
+  }
+];

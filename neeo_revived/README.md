@@ -24,21 +24,27 @@ Home Assistant.
 The add-on uses the host network (TCP 3000, UDP 3201; simulator on 3210 at `/sim/`) and reaches Home Assistant
 through the Supervisor, so no token is needed.
 
-## Kevin's Room interface (mode `ours`)
+## The house interface (mode `ours`)
 
-In mode `ours` the add-on serves its own screens for Kevin's Bedroom, from `neeo_revived/app/src/room.js` (the
-upstream living-room interface, `src/ui.js`, is left in place but not used; the Dockerfile points `brain.js` at
-`room.js`). Six screens: Home (activities, room tiles, status), Frame 65, Frame 43, Lights, Blinds and Climate. They
-use only the remote's built-in fonts and icons, so stock remote firmware is enough.
+In mode `ours` the add-on serves its own screens from `neeo_revived/app/src/room.js` (the upstream living-room
+interface, `src/ui.js`, is left in place but not used; the Dockerfile points `brain.js` at `room.js`). The remote
+starts on a **Rooms** list: Kevin's Room, Living Room, Kitchen and Front Door, plus Climate. Each room has its own home
+(activities and tiles), a screen per TV (power, art mode, inputs, OREI matrix sources, remote keys), Lights (scenes and
+levels), Blinds and Climate. They use only the remote's built-in fonts and icons, so stock remote firmware is enough.
 
-Every entity lives in `neeo_revived/app/src/room-config.js`. To change what the remote shows, edit that file, bump
-`version` in `config.yaml`, push, and update the add-on in Home Assistant.
+Keys: HOME = Rooms, HOME held = the last room used, MENU held on Rooms or a room's home = the remote's Settings (Reload).
+On a TV screen the arrows, OK, BACK, MENU, VOL and CH go to that TV; elsewhere VOL / MUTE drive the room's main TV and
+POWER switches it.
+
+Every room, TV and entity lives in `neeo_revived/app/src/room-config.js`. To change what the remote shows, edit that
+file, bump `version` in `config.yaml`, push, and update the add-on in Home Assistant.
 
 `dev/check.mjs` checks the screens locally (firmware rules, sizes, every action dry-run) against the snapshot in
 `dev/states.json` and writes `dev/preview.html`: `node dev/check.mjs <dir with node_modules>`.
 
 Switch modes with the add-on's `mode` option: `relay` passes everything through to the Brain (the safe fallback),
-`ours` serves the room. After a change, restart the add-on and use Settings → Reload on the remote (or restart it).
+`ours` serves the rooms. After a change, restart the add-on; the remote reloads by itself when it is awake, otherwise
+hold MENU on Rooms and use Reload, or restart the remote.
 
 ## Pointing the remote at the add-on
 

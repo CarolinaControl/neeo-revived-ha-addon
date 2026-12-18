@@ -1,20 +1,22 @@
-// Kevin's Bedroom: a compact interface for one NEEO remote, served in mode `ours` in place of src/ui.js.
-// It exports the same names brain.js takes from ui.js, and draws only with what the stock 0.53.8 firmware has: the
-// brain's own fonts (small 16, normal 23, large 32, xlargelight 54) and icon fonts (symbol 58, smallsymbol 30), native
-// buttons, text and progress bars. No pictures, no patched firmware.
+// The house's rooms on one NEEO remote, served in mode `ours` in place of src/ui.js (the Dockerfile points brain.js
+// here). It exports the names brain.js takes from ui.js, and draws only with what the stock 0.53.8 firmware has: the
+// brain's own fonts (small 16, normal 23, large 32, xlargelight 54) and icon font (symbol 58), native buttons, text
+// and progress bars. No pictures, no patched firmware.
 //
-// Each screen is static in gui_xml (keys, a 70 px header, one empty live area `z<name>_live`); what it shows is sent
-// in guidata as <screenContent id="z<name>_live">, for the screen the remote is on, when it changed (or every 30 s).
-// The remote says where it is with each screen's onLoad TriggerAction('zzon.<name>').
-// Firmware rules kept (docs/KNOWLEDGE.md 8e/8g): ASCII text only, no [[variables]] (none sort before tr2 here),
-// every ChangeScreen target exists, ids are unique.
+// Screens (all in gui_xml once; ids start with z): zhome = the Rooms list (the remote's start screen), and per room
+// z<room> (its home), z<room>_tv<i>, z<room>_lights, z<room>_blinds, z<room>_climate. Each is static in gui_xml (keys, a
+// 70 px header, one empty live area `<id>_live`); what it shows is sent in guidata as <screenContent id="<id>_live">,
+// for the screen the remote is on, when it changed (or every 30 s). The remote says where it is with each screen's
+// onLoad TriggerAction('zzon.<id>').
+// Keys everywhere: HOME = Rooms, HOME held = the last room used, MENU held (Rooms and room homes) = the remote's Settings.
+// Firmware rules kept (docs/KNOWLEDGE.md 8e/8g): ASCII text only, no [[variables]], every ChangeScreen target exists.
 
 import { readFileSync } from 'node:fs';
 import { ha } from './ha.js';
-import { ROOM, MATRIX, TVS, MAIN_TV, ACTIVITIES, LIGHTS, LIGHT_LEVELS, ALL_OFF, SCENES, BLINDS, CLIMATES, PURIFIER } from './room-config.js';
+import { MATRIX, CLIMATES, ROOMS } from './room-config.js';
 
-export const GUI_LAYOUT = 104; // room layout 1 (ui.js counts its own from 1; a different number marks a new layout)
-export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this room never triggers
+export const GUI_LAYOUT = 200; // a different number marks a new layout for brain.js
+export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
 const COL2 = (W - 2 * P - G) / 2; // 216
@@ -55,179 +57,216 @@ function btn(x, y, w, h, label, click, { on = false, font = 'normal', r = 14, di
   const bg = on ? c.amber : c.surface, fg = on ? c.amberInk : dim ? c.ink2 : c.ink0;
   return `<button x="${x}" y="${y}" height="${h}" width="${w}" alignment="Center" edgeRadius="${r}" onClick="${esc(click)}" backgroundColor="${A(bg)}" activeBackgroundColor="${A(on ? mix(c.amber, '#000000', 0.15) : c.lit)}" font="${font}" text="${esc(asc(label, 24))}" textColor="${A(fg)}" activeTextColor="${A(fg)}"/>`;
 }
-// glyphs of the stock icon fonts (docs/REMOTE-ASSETS.md 4)
-const SYMBOL = { tv: 'e00d', light: 'e071', thermostat: 'e032', open: 'e08a', power: 'e028', scenario: 'e01d', bed: 'e016', refresh: 'e069', script: 'e00c', movie: 'e07a', lamp: 'e073', mute: 'e077', home: 'e088', back: 'e049', up: 'e01a', down: 'e019', source: 'e084' };
+// glyphs of the stock icon font `symbol` (docs/REMOTE-ASSETS.md 4)
+const SYMBOL = { tv: 'e00d', light: 'e071', thermostat: 'e032', open: 'e08a', power: 'e028', scenario: 'e01d', bed: 'e016', refresh: 'e069', script: 'e00c', movie: 'e07a', lamp: 'e073', home: 'e088', sofa: 'e04e', kitchen: 'e059', flower: 'e05e', room: 'e057', garage: 'e04f' };
 /** A native button with a 58 px glyph and a label under it. */
 function tile(x, y, w, h, icon, label, click, { on = false } = {}) {
   const bg = on ? c.amber : c.surface, fg = on ? c.amberInk : c.ink0;
   return `<button x="${x}" y="${y}" height="${h}" width="${w}" onClick="${esc(click)}" backgroundColor="${A(bg)}" activeBackgroundColor="${A(on ? mix(c.amber, '#000000', 0.15) : c.lit)}" edgeRadius="18"`
-    + ` icoFont="symbol" icoChar="#${SYMBOL[icon]}" icoColor="${A(fg)}" activeIcoColor="${A(fg)}"`
+    + ` icoFont="symbol" icoChar="#${SYMBOL[icon] ?? SYMBOL.room}" icoColor="${A(fg)}" activeIcoColor="${A(fg)}"`
     + ` alignment="Center" font="small" text="${esc(asc(label, 24))}" textColor="${A(fg)}" activeTextColor="${A(fg)}"/>`;
 }
 const label = (y, s) => text(P, y, W - 2 * P, 22, s.toUpperCase(), { color: c.ink2 });
 const bar = (x, y, w, h, pct) => `<progressBar progressBarColor="${A(c.amber)}" backgroundColor="${A(c.track)}" frameColor="${A(c.track)}" x="${x}" y="${y}" height="${h}" width="${w}" value="${Math.max(0, Math.min(100, Math.round(pct)))}"/>`;
-/** n buttons in a row across the page. */
-const row = (y, h, items, gap = 10) => {
-  const w = Math.floor((W - 2 * P - gap * (items.length - 1)) / items.length);
-  return items.map((it, i) => btn(P + i * (w + gap), y, w, h, it.label, it.click, it)).join('');
+/** n buttons in a row across the page (or from x0, w0). */
+const row = (y, h, items, gap = 10, x0 = P, w0 = W - 2 * P) => {
+  const w = Math.floor((w0 - gap * (items.length - 1)) / items.length);
+  return items.map((it, i) => btn(x0 + i * (w + gap), y, w, h, it.label, it.click, it)).join('');
 };
+/** Buttons in rows of `per`, all the same width (a short last row stays left-aligned); returns [xml, the y after them]. */
+function grid(y, h, items, per, gap = 8) {
+  const w = Math.floor((W - 2 * P - gap * (per - 1)) / per);
+  const xml = items.map((it, i) => btn(P + (i % per) * (w + gap), y + Math.floor(i / per) * (h + gap), w, h, it.label, it.click, it)).join('');
+  return [xml, y + Math.ceil(items.length / per) * (h + gap)];
+}
 
 // ── state from Home Assistant ─────────────────────────────────────────
 const st = (id) => ha.state(id, 'unavailable');
 const at = (id, k) => ha.attr(id, k);
 const isOn = (id) => st(id) === 'on';
 const pctOf = (id) => (isOn(id) ? Math.round(((at(id, 'brightness') ?? 255) / 255) * 100) : 0);
-const matrixIn = (tv) => Number(/(\d+)/.exec(st(tv.matrixSensor))?.[1]) || null;
 const deg = (v) => (v == null || v === '' || isNaN(Number(v)) ? '--' : String(Math.round(Number(v))));
+const matrixIn = (tv) => (tv.matrix ? Number(/(\d+)/.exec(st(tv.matrix.sensor))?.[1]) || null : null);
 function tvSummary(tv) {
   const s = st(tv.media);
-  if (s === 'unavailable' || s === 'unknown') return isOn(tv.art) ? 'Art mode' : 'Off or asleep';
-  if (s === 'off') return isOn(tv.art) ? 'Art mode' : 'Off';
-  const src = at(tv.media, 'source');
-  const named = tv.inputs.find(([k]) => k === src)?.[1];
-  const m = src === tv.matrixInput ? MATRIX.sources[matrixIn(tv)] : null;
-  return ['On', named ? `${src} (${named})` : src, m].filter(Boolean).join(' - ');
+  if (s === 'unavailable' || s === 'unknown') return tv.art && isOn(tv.art) ? 'Art mode' : 'Off or asleep';
+  if (s === 'off' || s === 'standby') return tv.art && isOn(tv.art) ? 'Art mode' : 'Off';
+  const src = at(tv.inputsOn ?? tv.media, 'source');
+  const named = tv.inputs?.find(([k]) => k === src)?.[1];
+  const m = tv.matrix && at(tv.media, 'source') === tv.matrix.input ? MATRIX.sources[matrixIn(tv)] : null;
+  return ['On', src ? (named && named !== src ? `${src} (${named})` : src) : null, m].filter(Boolean).join(' - ');
 }
 const shadeText = (id) => {
   const s = st(id), p = at(id, 'current_position');
   if (s === 'unavailable') return 'offline';
+  if (s === 'opening' || s === 'closing') return s;
   return p != null ? (p >= 99 ? 'open' : p <= 1 ? 'closed' : `${p}% open`) : s;
 };
 
-// ── screens ───────────────────────────────────────────────────────────
-// keys: { KEY: { p: onPress, r: onRelease, lp: onLongPress, lr: onLongPressRepeat } }
-const volKeys = (tvKey) => ({
-  VOLUP: { p: TA(`zzk.${tvKey}.KEY_VOLUP`), lr: TA(`zzk.${tvKey}.KEY_VOLUP`) },
-  VOLDOWN: { p: TA(`zzk.${tvKey}.KEY_VOLDOWN`), lr: TA(`zzk.${tvKey}.KEY_VOLDOWN`) },
-  MUTE: { p: TA(`zzk.${tvKey}.KEY_MUTE`) }
+// ── keys ──────────────────────────────────────────────────────────────
+// logical key -> the command each remote style takes
+const KEYMAP = {
+  samsung: { up: 'KEY_UP', down: 'KEY_DOWN', left: 'KEY_LEFT', right: 'KEY_RIGHT', ok: 'KEY_ENTER', back: 'KEY_RETURN', home: 'KEY_HOME', chup: 'KEY_CHUP', chdown: 'KEY_CHDOWN', volup: 'KEY_VOLUP', voldown: 'KEY_VOLDOWN', mute: 'KEY_MUTE' },
+  androidtv: { up: 'DPAD_UP', down: 'DPAD_DOWN', left: 'DPAD_LEFT', right: 'DPAD_RIGHT', ok: 'DPAD_CENTER', back: 'BACK', home: 'HOME', chup: 'CHANNEL_UP', chdown: 'CHANNEL_DOWN', volup: 'VOLUME_UP', voldown: 'VOLUME_DOWN', mute: 'MUTE' }
+};
+const K = (ref, k) => TA(`zzk.${ref}.${k}`);
+const hasVol = (tv) => !!(tv?.volume || tv?.keys);
+const volKeys = (ref, tv) => (hasVol(tv) ? {
+  VOLUP: { p: K(ref, 'volup'), lr: K(ref, 'volup') }, VOLDOWN: { p: K(ref, 'voldown'), lr: K(ref, 'voldown') }, MUTE: { p: K(ref, 'mute') }
+} : {});
+const tvKeys = (ref, tv) => ({
+  ...volKeys(ref, tv),
+  ...(tv.keys ? {
+    UP: { p: K(ref, 'up'), lr: K(ref, 'up') }, DOWN: { p: K(ref, 'down'), lr: K(ref, 'down') },
+    LEFT: { p: K(ref, 'left'), lr: K(ref, 'left') }, RIGHT: { p: K(ref, 'right'), lr: K(ref, 'right') },
+    OK: { p: K(ref, 'ok') }, BACK: { p: K(ref, 'back') }, MENU: { p: K(ref, 'home') },
+    CHUP: { p: K(ref, 'chup') }, CHDOWN: { p: K(ref, 'chdown') }
+  } : {})
 });
-const tvKeys = (k) => ({
-  ...volKeys(k),
-  UP: { p: TA(`zzk.${k}.KEY_UP`), lr: TA(`zzk.${k}.KEY_UP`) },
-  DOWN: { p: TA(`zzk.${k}.KEY_DOWN`), lr: TA(`zzk.${k}.KEY_DOWN`) },
-  LEFT: { p: TA(`zzk.${k}.KEY_LEFT`), lr: TA(`zzk.${k}.KEY_LEFT`) },
-  RIGHT: { p: TA(`zzk.${k}.KEY_RIGHT`), lr: TA(`zzk.${k}.KEY_RIGHT`) },
-  OK: { p: TA(`zzk.${k}.KEY_ENTER`) },
-  MENU: { p: TA(`zzk.${k}.KEY_HOME`) },
-  BACK: { p: TA(`zzk.${k}.KEY_RETURN`) },
-  CHUP: { p: TA(`zzk.${k}.KEY_CHUP`) },
-  CHDOWN: { p: TA(`zzk.${k}.KEY_CHDOWN`) }
-});
+const SETTINGS = { MENU: { lp: GO('settings', 1) } }; // while developing: the remote's own Settings (Reload)
 
-const SCREENS = {
-  home: {
-    title: ROOM.name,
-    // while developing: hold MENU for the remote's own Settings screen (Reload is there); Settings' back returns here
-    keys: { ...volKeys(MAIN_TV), MENU: { lp: GO('settings', 1) } },
-    body() {
-      const out = [];
-      const lit = LIGHTS.filter((l) => isOn(l.id)).length;
-      out.push(label(6, 'Activities'));
-      ACTIVITIES.forEach((a, i) => out.push(btn(P + (i % 2) * (COL2 + G), 32 + Math.floor(i / 2) * 84, COL2, 76, a.name, TA(`zzs.${i}`), { on: isOn(a.id) })));
-      out.push(label(208, 'Room'));
-      const tiles = [
-        ['tv', TVS.tv65.name, GO('ztv65', 1), st(TVS.tv65.media) === 'on'],
-        ['tv', TVS.tv43.name, GO('ztv43', 1), st(TVS.tv43.media) === 'on'],
-        ['light', 'Lights', GO('zlights', 1), lit > 0],
-        ['open', 'Blinds', GO('zblinds', 1), false],
-        ['thermostat', 'Climate', GO('zclimate', 1), false],
-        ['refresh', `${PURIFIER.name} ${isOn(PURIFIER.id) ? 'on' : 'off'}`, TA('zzpur'), isOn(PURIFIER.id)]
-      ];
-      tiles.forEach(([icon, name, click, on], i) => out.push(tile(P + (i % 2) * (COL2 + G), 234 + Math.floor(i / 2) * 124, COL2, 116, icon, name, click, { on })));
-      out.push(btn(P, 618, W - 2 * P, 60, 'All lights off', TA('zzlt.alloff'), { font: 'small' }));
-      return out.join('');
-    }
-  },
-  tv65: { title: TVS.tv65.name, parent: 'home', keys: tvKeys('tv65'), body: () => tvBody('tv65') },
-  tv43: { title: TVS.tv43.name, parent: 'home', keys: tvKeys('tv43'), body: () => tvBody('tv43') },
-  lights: {
-    title: 'Lights', parent: 'home', keys: volKeys(MAIN_TV),
-    body() {
-      const out = [label(6, 'Scenes')];
-      const items = [...SCENES.map((s, i) => ({ label: s.name, click: TA(`zzsc.${i}`) })), { label: 'All off', click: TA('zzlt.alloff') }];
-      const w3 = Math.floor((W - 2 * P - 2 * 10) / 3);
-      items.forEach((it, i) => out.push(btn(P + (i % 3) * (w3 + 10), 32 + Math.floor(i / 3) * 64, w3, 56, it.label, it.click, { font: 'small' })));
-      let y = 232;
-      out.push(label(y, 'Lights')); y += 28;
-      LIGHTS.forEach((l, i) => {
-        const p = pctOf(l.id), off = st(l.id) === 'unavailable';
-        out.push(text(P, y, 300, 30, l.name, { font: 'normal', color: c.ink0 }));
-        out.push(text(W - P - 140, y, 140, 30, off ? 'offline' : p ? `${p}%` : 'off', { font: 'normal', color: p ? c.amber : c.ink2, align: 'Right' }));
-        out.push(bar(P, y + 34, W - 2 * P, 4, p));
-        out.push(row(y + 46, 48, LIGHT_LEVELS.map((lv) => ({ label: lv ? `${lv}%` : 'Off', click: TA(`zzlt.${i}.${lv}`), on: lv ? Math.abs(p - lv) <= 3 : p === 0, font: 'small' }))));
-        y += 106;
-      });
-      return out.join('');
-    }
-  },
-  blinds: {
-    title: 'Blinds', parent: 'home',
-    keys: { ...volKeys(MAIN_TV), UP: { p: TA('zzb.0.open') }, DOWN: { p: TA('zzb.0.close') }, OK: { p: TA('zzb.0.stop') } },
+// ── screen definitions ────────────────────────────────────────────────
+// each: { id, title, parent (screen id) | null, room (key) | null, keys, body() }
+const SCREENS = {};
+const def = (id, d) => { SCREENS[id] = { id, ...d }; };
+const roomById = Object.fromEntries(ROOMS.map((r) => [r.key, r]));
+const tvRef = (r, i) => `${r.key}-${i}`;
+const tvOf = (ref) => { const [k, i] = String(ref).split('-'); return roomById[k]?.tvs?.[Number(i)]; };
+
+def('zhome', {
+  title: 'Rooms', parent: null, room: null, keys: { ...SETTINGS },
+  body() {
+    const out = [];
+    const h = Math.min(104, Math.floor((H - 130) / ROOMS.length) - 10);
+    ROOMS.forEach((r, i) => out.push(tile(P, 6 + i * (h + 10), W - 2 * P, h, r.icon, r.name, GO(`z${r.key}`, 1))));
+    const y = 6 + ROOMS.length * (h + 10) + 6;
+    out.push(tile(P, y, W - 2 * P, Math.min(100, H - y - 8), 'thermostat', 'Climate', GO('zhome_climate', 1)));
+    return out.join('');
+  }
+});
+def('zhome_climate', { title: 'Climate', parent: 'zhome', room: null, keys: climateKeys(), body: climateBody });
+
+for (const r of ROOMS) {
+  const main = r.tvs?.[0], mainRef = tvRef(r, 0);
+  const roomKeys = { ...(main ? volKeys(mainRef, main) : {}), ...(main ? { POWER: { r: TA(`zzt.${mainRef}.power`), lp: "ShowPopup('PowerOffConfirm')" } } : {}) };
+  def(`z${r.key}`, {
+    title: r.name, parent: 'zhome', room: r.key, keys: { ...roomKeys, ...SETTINGS },
     body() {
       const out = [];
       let y = 6;
-      BLINDS.forEach((b, i) => {
-        const p = at(b.id, 'current_position');
-        out.push(text(P, y, 300, 30, b.name, { font: 'normal', color: c.ink0 }));
-        out.push(text(W - P - 160, y, 160, 30, shadeText(b.id), { font: 'normal', color: c.ink2, align: 'Right' }));
-        out.push(bar(P, y + 34, W - 2 * P, 4, p ?? (st(b.id) === 'open' ? 100 : 0)));
-        out.push(row(y + 48, 60, [
-          { label: 'Open', click: TA(`zzb.${i}.open`) }, { label: '50%', click: TA(`zzb.${i}.half`) },
-          { label: 'Close', click: TA(`zzb.${i}.close`) }, { label: 'Stop', click: TA(`zzb.${i}.stop`) }
-        ].map((x) => ({ ...x, font: 'small' }))));
-        y += 136;
-      });
-      out.push(label(y + 4, 'Both'));
-      out.push(row(y + 30, 60, [{ label: 'Open both', click: TA('zzb.all.open') }, { label: 'Close both', click: TA('zzb.all.close') }]));
-      out.push(text(P, y + 110, W - 2 * P, 24, 'Keys: up opens, down closes, OK stops the bedroom shade', { color: c.ink2 }));
+      const acts = r.activities ?? [];
+      if (acts.length) {
+        out.push(label(y, 'Activities')); y += 26;
+        acts.forEach((a, i) => out.push(btn(P + (i % 2) * (COL2 + G), y + Math.floor(i / 2) * 84, COL2, 76, a.name, TA(`zzs.${r.key}.${i}`), { on: isOn(a.id) })));
+        y += Math.ceil(acts.length / 2) * 84 + 8;
+      }
+      const lit = (r.lights ?? []).some((l) => isOn(l.id));
+      const tiles = [
+        ...(r.tvs ?? []).map((t, i) => [ 'tv', t.name, GO(`z${r.key}_tv${i}`, 1), st(t.media) === 'on' ]),
+        ...(r.lights?.length ? [['light', 'Lights', GO(`z${r.key}_lights`, 1), lit]] : []),
+        ...(r.blinds?.length ? [['open', r.blinds.length > 3 ? 'All blinds' : 'Blinds', GO(`z${r.key}_blinds`, 1), false]] : []),
+        ['thermostat', 'Climate', GO(`z${r.key}_climate`, 1), false],
+        ...(r.toggles ?? []).map((t, i) => [t.icon ?? 'room', `${t.name} ${isOn(t.id) ? 'on' : 'off'}`, TA(`zzg.${r.key}.${i}`), isOn(t.id)])
+      ];
+      out.push(label(y, 'Room')); y += 26;
+      const allOffH = r.allOff?.length ? 68 : 0;
+      const rows = Math.ceil(tiles.length / 2), th = Math.max(80, Math.min(124, Math.floor((H - y - allOffH) / rows) - 8));
+      tiles.forEach(([icon, name, click, on], i) => out.push(tile(P + (i % 2) * (COL2 + G), y + Math.floor(i / 2) * (th + 8), COL2, th, icon, name, click, { on })));
+      y += rows * (th + 8);
+      if (r.allOff?.length) out.push(btn(P, Math.min(y + 4, H - 64), W - 2 * P, 60, 'All lights off', TA(`zzlt.${r.key}.alloff`), { font: 'small' }));
       return out.join('');
     }
-  },
-  climate: {
-    title: 'Climate', parent: 'home',
-    keys: { ...volKeys(MAIN_TV), UP: { p: TA('zzc.0.up') }, DOWN: { p: TA('zzc.0.down') }, CHUP: { p: TA('zzc.1.up') }, CHDOWN: { p: TA('zzc.1.down') } },
-    body() {
-      const out = [];
-      CLIMATES.forEach((cl, i) => {
-        const y = 6 + i * 226, id = cl.id, mode = st(id), off = mode === 'off' || mode === 'unavailable';
-        const hum = cl.humidity ? st(cl.humidity) : null;
-        out.push(text(P, y, 300, 30, cl.name, { font: 'normal', color: c.ink0 }));
-        out.push(text(W - P - 160, y, 160, 30, mode === 'unavailable' ? 'offline' : `now ${deg(at(id, 'current_temperature'))} ${cl.unit}`, { font: 'normal', color: c.ink2, align: 'Right' }));
-        const sub = [at(id, 'hvac_action') ? String(at(id, 'hvac_action')).replace(/_/g, ' ') : '', hum && /^\d/.test(hum) ? `humidity ${Math.round(Number(hum))}%` : ''].filter(Boolean).join(', ');
-        out.push(text(P, y + 32, W - 2 * P, 22, sub, { color: c.ink2 }));
-        const target = mode === 'off' ? 'Off' : mode === 'unavailable' ? '--' : mode === 'heat_cool' ? `${deg(at(id, 'target_temp_low'))} - ${deg(at(id, 'target_temp_high'))}` : deg(at(id, 'temperature'));
-        out.push(btn(P, y + 60, 110, 76, '-', TA(`zzc.${i}.down`), { font: 'large', dim: off }));
-        out.push(text(P + 120, y + 78, W - 2 * P - 240, 44, target, { font: 'large', color: off ? c.ink2 : c.amber, align: 'Center' }));
-        out.push(btn(W - P - 110, y + 60, 110, 76, '+', TA(`zzc.${i}.up`), { font: 'large', dim: off }));
-        const modes = (at(id, 'hvac_modes') ?? ['off', 'heat']).slice(0, 4);
-        const names = { off: 'Off', heat: 'Heat', cool: 'Cool', heat_cool: 'Auto', auto: 'Auto', dry: 'Dry', fan_only: 'Fan' };
-        out.push(row(y + 146, 56, modes.map((m) => ({ label: names[m] ?? m, click: TA(`zzc.${i}.mode.${m}`), on: m === mode, font: 'small' }))));
-      });
-      out.push(text(P, 466, W - 2 * P, 24, `Keys: up and down for ${CLIMATES[0].name}, CH for the heater`, { color: c.ink2 }));
-      return out.join('');
-    }
-  }
-};
-function tvBody(key) {
-  const tv = TVS[key], s = st(tv.media), on = s === 'on', src = at(tv.media, 'source'), mi = matrixIn(tv);
+  });
+  (r.tvs ?? []).forEach((tv, i) => def(`z${r.key}_tv${i}`, { title: tv.name, parent: `z${r.key}`, room: r.key, keys: tvKeys(tvRef(r, i), tv), body: () => tvBody(r, i) }));
+  if (r.lights?.length) def(`z${r.key}_lights`, { title: `${r.name} lights`, parent: `z${r.key}`, room: r.key, keys: { ...roomKeys }, body: () => lightsBody(r) });
+  if (r.blinds?.length) def(`z${r.key}_blinds`, { title: r.blinds.length > 3 ? 'All blinds' : `${r.name} blinds`, parent: `z${r.key}`, room: r.key, keys: { ...roomKeys }, body: () => blindsBody(r) });
+  def(`z${r.key}_climate`, { title: 'Climate', parent: `z${r.key}`, room: r.key, keys: { ...roomKeys, ...climateKeys() }, body: climateBody });
+}
+
+function tvBody(r, i) {
+  const tv = r.tvs[i], ref = tvRef(r, i), s = st(tv.media), on = s === 'on';
+  const src = at(tv.inputsOn ?? tv.media, 'source'), mi = matrixIn(tv);
   const out = [];
-  out.push(text(P, 6, W - 2 * P, 26, tvSummary(tv), { font: 'normal', color: on ? c.ink0 : c.ink2 }));
-  out.push(row(40, 64, [
-    { label: on ? 'Turn off' : 'Turn on', click: TA(`zzt.${key}.power`), on },
-    { label: 'Art mode', click: TA(`zzt.${key}.art`), on: isOn(tv.art) }
-  ], G));
-  out.push(label(120, 'TV input'));
-  out.push(row(146, 56, tv.inputs.map(([k, name], i) => ({ label: name, click: TA(`zzt.${key}.in.${i}`), on: on && src === k, font: 'small' }))));
-  out.push(label(218, `Matrix source (output ${tv.matrixOutput})`));
-  Object.entries(MATRIX.sources).forEach(([n, name], i) =>
-    out.push(btn(P + (i % 2) * (COL2 + 10), 244 + Math.floor(i / 2) * 64, COL2 + (i % 2 ? 6 : 0), 56, name, TA(`zzm.${key}.${n}`), { on: Number(n) === mi, font: 'small' })));
-  out.push(label(508, 'Remote'));
-  out.push(row(534, 56, [
-    { label: 'Home', click: TA(`zzk.${key}.KEY_HOME`), font: 'small' },
-    { label: 'Back', click: TA(`zzk.${key}.KEY_RETURN`), font: 'small' },
-    { label: 'Mute', click: TA(`zzk.${key}.KEY_MUTE`), font: 'small' }
-  ]));
-  out.push(text(P, 604, W - 2 * P, 24, 'Arrows, OK, BACK, MENU, VOL, CH: this TV. HOME: room', { color: c.ink2 }));
+  let y = 6;
+  out.push(text(P, y, W - 2 * P, 26, tvSummary(tv), { font: 'normal', color: on ? c.ink0 : c.ink2 })); y += 34;
+  out.push(row(y, 64, [{ label: on ? 'Turn off' : 'Turn on', click: TA(`zzt.${ref}.power`), on }, ...(tv.art ? [{ label: 'Art mode', click: TA(`zzt.${ref}.art`), on: isOn(tv.art) }] : [])], G)); y += 76;
+  if (tv.inputs?.length) {
+    out.push(label(y, 'Input')); y += 26;
+    const [x, ny] = grid(y, 52, tv.inputs.map(([k, name], j) => ({ label: name, click: TA(`zzt.${ref}.in.${j}`), on: on && src === k, font: 'small' })), 3);
+    out.push(x); y = ny + 4;
+  }
+  if (tv.buttons?.length) { const [x, ny] = grid(y, 52, tv.buttons.map((b, j) => ({ label: b.label, click: TA(`zzt.${ref}.b.${j}`), font: 'small' })), 3); out.push(x); y = ny + 4; }
+  if (tv.matrix) {
+    out.push(label(y, `Matrix source (output ${tv.matrix.output})`)); y += 26;
+    const [x, ny] = grid(y, 50, Object.entries(MATRIX.sources).map(([n, name]) => ({ label: name, click: TA(`zzm.${ref}.${n}`), on: Number(n) === mi, font: 'small' })), 2);
+    out.push(x); y = ny + 4;
+  }
+  if (tv.keys && y + 108 <= H) {
+    out.push(row(y, 52, [{ label: 'Home', click: K(ref, 'home'), font: 'small' }, { label: 'Back', click: K(ref, 'back'), font: 'small' }, { label: 'Mute', click: K(ref, 'mute'), font: 'small' }])); y += 60;
+    out.push(text(P, y, W - 2 * P, 24, 'Arrows, OK, BACK, MENU, VOL, CH: this TV. HOME: rooms', { color: c.ink2 }));
+  } else if (tv.keys) out.push(text(P, Math.min(y, H - 26), W - 2 * P, 24, 'Arrows, OK, BACK, MENU, VOL, CH: this TV', { color: c.ink2 }));
+  return out.join('');
+}
+function lightsBody(r) {
+  const out = [];
+  let y = 6;
+  const items = [...(r.scenes ?? []).map((s, i) => ({ label: s.name, click: TA(`zzsc.${r.key}.${i}`), font: 'small' })), { label: 'All off', click: TA(`zzlt.${r.key}.alloff`), font: 'small' }];
+  out.push(label(y, (r.scenes ?? []).length ? 'Scenes' : 'All')); y += 26;
+  const [x, ny] = grid(y, 54, items, 3);
+  out.push(x); y = ny + 8;
+  out.push(label(y, 'Lights')); y += 28;
+  (r.lights ?? []).slice(0, 4).forEach((l, i) => {
+    const p = pctOf(l.id), off = st(l.id) === 'unavailable';
+    out.push(text(P, y, 300, 30, l.name, { font: 'normal', color: c.ink0 }));
+    out.push(text(W - P - 140, y, 140, 30, off ? 'offline' : p ? `${p}%` : 'off', { font: 'normal', color: p ? c.amber : c.ink2, align: 'Right' }));
+    out.push(bar(P, y + 34, W - 2 * P, 4, p));
+    out.push(row(y + 46, 46, [0, 25, 50, 100].map((lv) => ({ label: lv ? `${lv}%` : 'Off', click: TA(`zzlt.${r.key}.${i}.${lv}`), on: lv ? p > 0 && Math.abs(p - lv) <= 3 : p === 0, font: 'small' }))));
+    y += 104;
+  });
+  return out.join('');
+}
+function blindsBody(r) {
+  const out = [], list = r.blinds.slice(0, 8);
+  const rh = list.length > 3 ? 62 : 120;
+  let y = 6;
+  list.forEach((b, i) => {
+    if (list.length > 3) {
+      // compact: name and state on the left, Open / Close / Stop on the right
+      out.push(text(P, y + 4, 168, 26, b.name, { font: 'small', color: c.ink0 }));
+      out.push(text(P, y + 28, 168, 22, shadeText(b.id), { font: 'small', color: c.ink2 }));
+      out.push(row(y, 54, [{ label: 'Open', click: TA(`zzb.${r.key}.${i}.open`) }, { label: 'Close', click: TA(`zzb.${r.key}.${i}.close`) }, { label: 'Stop', click: TA(`zzb.${r.key}.${i}.stop`) }].map((x) => ({ ...x, font: 'small' })), 6, P + 176, W - 2 * P - 176));
+    } else {
+      out.push(text(P, y, 300, 30, b.name, { font: 'normal', color: c.ink0 }));
+      out.push(text(W - P - 160, y, 160, 30, shadeText(b.id), { font: 'normal', color: c.ink2, align: 'Right' }));
+      out.push(bar(P, y + 34, W - 2 * P, 4, at(b.id, 'current_position') ?? (st(b.id) === 'open' ? 100 : 0)));
+      out.push(row(y + 46, 56, [{ label: 'Open', click: TA(`zzb.${r.key}.${i}.open`) }, { label: '50%', click: TA(`zzb.${r.key}.${i}.half`) }, { label: 'Close', click: TA(`zzb.${r.key}.${i}.close`) }, { label: 'Stop', click: TA(`zzb.${r.key}.${i}.stop`) }].map((x) => ({ ...x, font: 'small' }))));
+    }
+    y += rh;
+  });
+  if (list.length > 1) out.push(row(Math.min(y + 4, H - 64), 56, [{ label: list.length > 3 ? 'Open all' : 'Open both', click: TA(`zzb.${r.key}.all.open`) }, { label: list.length > 3 ? 'Close all' : 'Close both', click: TA(`zzb.${r.key}.all.close`) }]));
+  return out.join('');
+}
+function climateKeys() {
+  return { UP: { p: TA('zzc.0.up') }, DOWN: { p: TA('zzc.0.down') }, ...(CLIMATES[1] ? { CHUP: { p: TA('zzc.1.up') }, CHDOWN: { p: TA('zzc.1.down') } } : {}) };
+}
+function climateBody() {
+  const out = [];
+  CLIMATES.slice(0, 2).forEach((cl, i) => {
+    const y = 6 + i * 226, id = cl.id, mode = st(id), off = mode === 'off' || mode === 'unavailable';
+    const hum = cl.humidity ? st(cl.humidity) : null;
+    out.push(text(P, y, 300, 30, cl.name, { font: 'normal', color: c.ink0 }));
+    out.push(text(W - P - 160, y, 160, 30, mode === 'unavailable' ? 'offline' : `now ${deg(at(id, 'current_temperature'))} ${cl.unit}`, { font: 'normal', color: c.ink2, align: 'Right' }));
+    const sub = [at(id, 'hvac_action') ? String(at(id, 'hvac_action')).replace(/_/g, ' ') : '', hum && /^\d/.test(hum) ? `humidity ${Math.round(Number(hum))}%` : ''].filter(Boolean).join(', ');
+    out.push(text(P, y + 32, W - 2 * P, 22, sub, { color: c.ink2 }));
+    const target = mode === 'off' ? 'Off' : mode === 'unavailable' ? '--' : mode === 'heat_cool' ? `${deg(at(id, 'target_temp_low'))} - ${deg(at(id, 'target_temp_high'))}` : deg(at(id, 'temperature'));
+    out.push(btn(P, y + 60, 110, 76, '-', TA(`zzc.${i}.down`), { font: 'large', dim: off }));
+    out.push(text(P + 120, y + 78, W - 2 * P - 240, 44, target, { font: 'large', color: off ? c.ink2 : c.amber, align: 'Center' }));
+    out.push(btn(W - P - 110, y + 60, 110, 76, '+', TA(`zzc.${i}.up`), { font: 'large', dim: off }));
+    const modes = (at(id, 'hvac_modes') ?? ['off', 'heat']).slice(0, 4);
+    const names = { off: 'Off', heat: 'Heat', cool: 'Cool', heat_cool: 'Auto', auto: 'Auto', dry: 'Dry', fan_only: 'Fan' };
+    out.push(row(y + 146, 56, modes.map((m) => ({ label: names[m] ?? m, click: TA(`zzc.${i}.mode.${m}`), on: m === mode, font: 'small' }))));
+  });
+  if (CLIMATES.length > 1) out.push(text(P, 466, W - 2 * P, 24, `Keys: up and down for ${CLIMATES[0].name}, CH for the second`, { color: c.ink2 }));
   return out.join('');
 }
 export const screenNames = () => Object.keys(SCREENS);
@@ -236,11 +275,11 @@ export const screenNames = () => Object.keys(SCREENS);
 const keyXml = (id, k) => `<key id="${id}"${[['onPress', k.p], ['onRelease', k.r], ['onLongPress', k.lp], ['onLongPressRepeat', k.lr]].filter(([, v]) => v != null).map(([n, v]) => ` ${n}="${esc(v)}"`).join('')} />`;
 export function uiGuiXml() {
   const out = [];
-  for (const [name, d] of Object.entries(SCREENS)) {
-    const back = d.parent ? GO(`z${d.parent}`, -1) : null;
+  for (const [id, d] of Object.entries(SCREENS)) {
+    const back = d.parent ? GO(d.parent, -1) : null;
     const keys = {
-      HOME: { p: GO('zhome', name === 'home' ? 0 : -1) },
-      POWER: { r: TA(`zzt.${MAIN_TV}.power`), lp: "ShowPopup('PowerOffConfirm')" },
+      HOME: { p: GO('zhome', id === 'zhome' ? 0 : -1), lp: TA('zzlast') },
+      POWER: { lp: "ShowPopup('PowerOffConfirm')" },
       ...(back ? { BACK: { p: back } } : {}),
       ...d.keys
     };
@@ -248,8 +287,8 @@ export function uiGuiXml() {
       + `<textView x="100" y="0" height="70" width="280" alignment="Center" font="normal" textColor="${A(c.ink0)}" text="${esc(asc(d.title))}"/>`
       + (back ? `<button x="0" y="0" height="70" width="100" onClick="${esc(back)}" frameColor="#00000000" icoFont="smallsymbol" icoChar="#e034" icoColor="${A(c.ink0)}" activeIcoColor="${A(c.ink2)}" />` : '')
       + '</header>';
-    out.push(`<screen type="Custom" id="z${name}" onLoad="${TA(`zzon.${name}`)}">\n${Object.entries(keys).map(([i, v]) => keyXml(i, v)).join('\n')}\n${head}`
-      + `<screen id="z${name}_live" type="Custom" x="0" y="0" width="${W}" height="${H}" layer="1"></screen></screen>\n`);
+    out.push(`<screen type="Custom" id="${id}" onLoad="${TA(`zzon.${id}`)}">\n${Object.entries(keys).map(([i, v]) => keyXml(i, v)).join('\n')}\n${head}`
+      + `<screen id="${id}_live" type="Custom" x="0" y="0" width="${W}" height="${H}" layer="1"></screen></screen>\n`);
   }
   return out.join('');
 }
@@ -257,31 +296,32 @@ export const uiPopups = () => '';
 export const nativeFonts = () => [];
 
 // ── guidata ───────────────────────────────────────────────────────────
-const S = { cur: 'home', sent: new Map(), lastUser: Date.now() };
+const S = { cur: 'zhome', sent: new Map(), lastRoom: null, push: null };
 export const uiCurrent = () => S.cur;
-export function uiReset() { S.cur = 'home'; S.sent.clear(); }
+export function uiReset() { S.cur = 'zhome'; S.sent.clear(); S.push = null; }
 export const uiLost = () => S.sent.clear();
 export const uiStale = () => {};
 export const uiWarm = () => {};
 export const uiFetchStart = () => {};
 export const uiFetched = () => {};
 const RESEND_MS = 30_000;
-/** This screen's live area as a screenContent (always). */
-export function screenContent(name) {
-  const d = SCREENS[name];
-  if (!d) return '';
-  return `<screenContent id="z${name}_live">${d.body()}</screenContent>`;
+/** A screen's live area as a screenContent (always). */
+export function screenContent(id) {
+  const d = SCREENS[id];
+  return d ? `<screenContent id="${id}_live">${d.body()}</screenContent>` : '';
 }
 export function uiGuidata({ peek } = {}) {
-  if (peek) return screenContent(peek);
-  const name = S.cur;
-  if (!SCREENS[name]) return '';
+  if (peek) return screenContent(SCREENS[peek] ? peek : `z${peek}`);
+  let push = '';
+  if (S.push) { push = `<pushAction actionID="${Date.now()}" callback="${esc(S.push)}" />`; S.push = null; }
+  const id = S.cur;
+  if (!SCREENS[id]) return push;
   let x;
-  try { x = screenContent(name); } catch (e) { log(`build ${name} failed: ${e.message}`); return ''; }
-  const last = S.sent.get(name);
-  if (last && last.x === x && Date.now() - last.at < RESEND_MS) return '';
-  S.sent.set(name, { x, at: Date.now() });
-  return x;
+  try { x = screenContent(id); } catch (e) { log(`build ${id} failed: ${e.message}`); return push; }
+  const last = S.sent.get(id);
+  if (last && last.x === x && Date.now() - last.at < RESEND_MS) return push;
+  S.sent.set(id, { x, at: Date.now() });
+  return x + push;
 }
 
 // ── actions ───────────────────────────────────────────────────────────
@@ -293,65 +333,93 @@ function call(domain, service, data = {}, target) {
   return ha.call(domain, service, data, target).catch((e) => log(`${what} failed: ${e.message}`));
 }
 const ent = (entity_id) => ({ entity_id });
-const forget = () => S.sent.delete(S.cur); // the next poll sends the current screen again
+const wait = (ms) => new Promise((r) => setTimeout(r, isDry() ? 0 : ms));
 
 /** Run one TriggerAction id. Returns at once; HA calls run in the background. */
 export function uiAction(id) {
-  S.lastUser = Date.now();
   const p = id.replace(/^zz/, '').split('.');
+  const r = roomById[p[1]];
   try {
     switch (p[0]) {
-      case 'on': if (SCREENS[p[1]]) { S.cur = p[1]; S.sent.delete(p[1]); } else if (p[1] === 'sys') S.cur = 'sys'; return;
+      case 'on': {
+        if (SCREENS[p[1]]) { S.cur = p[1]; S.sent.delete(p[1]); const room = SCREENS[p[1]].room; if (room) S.lastRoom = room; }
+        else if (p[1] === 'sys') S.cur = 'sys';
+        return;
+      }
       case 'poke': return;
-      case 's': { const a = ACTIVITIES[Number(p[1])]; if (a) call('script', 'turn_on', {}, ent(a.id)); break; }
-      case 'sc': { const s = SCENES[Number(p[1])]; if (s) call('scene', 'turn_on', {}, ent(s.id)); break; }
-      case 'pur': call('fan', 'toggle', {}, ent(PURIFIER.id)); break;
+      case 'last': if (S.lastRoom && S.cur !== `z${S.lastRoom}`) S.push = GO(`z${S.lastRoom}`, 1); return;
+      case 's': { const a = r?.activities?.[Number(p[2])]; if (a) call(a.id.split('.')[0], 'turn_on', {}, ent(a.id)); break; }
+      case 'sc': { const s = r?.scenes?.[Number(p[2])]; if (s) call('scene', 'turn_on', {}, ent(s.id)); break; }
+      case 'g': { const t = r?.toggles?.[Number(p[2])]; if (t) call('homeassistant', 'toggle', {}, ent(t.id)); break; }
       case 'lt': {
-        if (p[1] === 'alloff') { const on = ALL_OFF.filter(isOn); if (on.length) call('light', 'turn_off', {}, ent(on)); break; }
-        const l = LIGHTS[Number(p[1])], lv = Number(p[2]);
-        if (!l || !LIGHT_LEVELS.includes(lv)) break;
+        if (!r) break;
+        if (p[2] === 'alloff') { const on = (r.allOff ?? []).filter(isOn); if (on.length) call('light', 'turn_off', {}, ent(on)); break; }
+        const l = r.lights?.[Number(p[2])], lv = Number(p[3]);
+        if (!l || ![0, 25, 50, 100].includes(lv)) break;
         if (lv === 0) call('light', 'turn_off', {}, ent(l.id)); else call('light', 'turn_on', { brightness_pct: lv }, ent(l.id));
         break;
       }
       case 'b': {
-        const ids = p[1] === 'all' ? BLINDS.map((b) => b.id) : [BLINDS[Number(p[1])]?.id].filter(Boolean);
+        if (!r) break;
+        const ids = p[2] === 'all' ? r.blinds.map((b) => b.id) : [r.blinds[Number(p[2])]?.id].filter(Boolean);
         if (!ids.length) break;
-        if (p[2] === 'open') call('cover', 'open_cover', {}, ent(ids));
-        else if (p[2] === 'close') call('cover', 'close_cover', {}, ent(ids));
-        else if (p[2] === 'stop') call('cover', 'stop_cover', {}, ent(ids));
-        else if (p[2] === 'half') call('cover', 'set_cover_position', { position: 50 }, ent(ids));
+        const svc = { open: 'open_cover', close: 'close_cover', stop: 'stop_cover' }[p[3]];
+        if (svc) call('cover', svc, {}, ent(ids));
+        else if (p[3] === 'half') call('cover', 'set_cover_position', { position: 50 }, ent(ids));
         break;
       }
       case 'c': climate(p.slice(1)); break;
       case 't': tvAction(p[1], p.slice(2)); break;
       case 'm': {
-        const tv = TVS[p[1]], n = Number(p[2]);
-        if (!tv || !MATRIX.sources[n]) break;
-        call(MATRIX.service[0], MATRIX.service[1], { input_id: n, output_id: tv.matrixOutput });
+        const tv = tvOf(p[1]), n = Number(p[2]);
+        if (!tv?.matrix || !MATRIX.sources[n]) break;
+        call(MATRIX.service[0], MATRIX.service[1], { input_id: n, output_id: tv.matrix.output });
         // the TV may be on another input: switch it to the one the matrix feeds
-        if (st(tv.media) === 'on' && at(tv.media, 'source') !== tv.matrixInput) call('media_player', 'select_source', { source: tv.matrixInput }, ent(tv.media));
+        if (st(tv.media) === 'on' && at(tv.media, 'source') !== tv.matrix.input) call('media_player', 'select_source', { source: tv.matrix.input }, ent(tv.media));
         break;
       }
-      case 'k': {
-        const tv = TVS[p[1]], key = p[2];
-        if (!tv || !/^KEY_[A-Z0-9_]+$/.test(key ?? '')) break;
-        if (!throttle(`k.${p[1]}`, 120)) return;
-        call('remote', 'send_command', { command: key }, ent(tv.remote));
-        return; // keys change nothing on screen
-      }
+      case 'k': keyAction(p[1], p[2]); return; // keys change nothing on screen
       default: log(`unknown action ${id}`); return;
     }
   } catch (e) { log(`action ${id} failed: ${e.message}`); }
-  forget();
+  S.sent.delete(S.cur); // the next poll sends the current screen again
 }
-function tvAction(key, p) {
-  const tv = TVS[key];
+function keyAction(ref, key) {
+  const tv = tvOf(ref);
+  if (!tv || !/^[a-z]+$/.test(key ?? '')) return;
+  if (tv.volume && ['volup', 'voldown', 'mute'].includes(key)) {
+    if (!throttle(`v.${ref}`, 150)) return;
+    const m = tv.volume.media;
+    if (key === 'mute') call('media_player', 'volume_mute', { is_volume_muted: !at(m, 'is_volume_muted') }, ent(m));
+    else if (tv.volume.step) {
+      const v = Number(at(m, 'volume_level'));
+      if (isFinite(v)) call('media_player', 'volume_set', { volume_level: Math.max(0, Math.min(1, v + (key === 'volup' ? 1 : -1) * tv.volume.step)) }, ent(m));
+      else call('media_player', key === 'volup' ? 'volume_up' : 'volume_down', {}, ent(m));
+    } else call('media_player', key === 'volup' ? 'volume_up' : 'volume_down', {}, ent(m));
+    return;
+  }
+  const cmd = tv.keys && KEYMAP[tv.keys.style]?.[key];
+  if (!cmd || !throttle(`k.${ref}`, 120)) return;
+  call('remote', 'send_command', { command: cmd }, ent(tv.keys.remote));
+}
+function tvAction(ref, p) {
+  const tv = tvOf(ref);
   if (!tv) return;
   if (p[0] === 'power') {
-    if (!throttle(`power.${key}`, 3000)) return;
-    call('media_player', st(tv.media) === 'on' ? 'turn_off' : 'turn_on', {}, ent(tv.media));
-  } else if (p[0] === 'art') call('switch', 'toggle', {}, ent(tv.art));
-  else if (p[0] === 'in') { const i = tv.inputs[Number(p[1])]; if (i) call('media_player', 'select_source', { source: i[0] }, ent(tv.media)); }
+    if (!throttle(`power.${ref}`, 3000)) return;
+    const ids = [tv.media, ...(tv.power ?? [])];
+    if (st(tv.media) === 'on') { call('media_player', 'turn_off', {}, ent(ids)); return; }
+    call('media_player', 'turn_on', {}, ent(ids));
+    if (tv.powerOnSteps?.length) (async () => {
+      for (const s of tv.powerOnSteps) {
+        if (s.wait) await wait(s.wait);
+        else if (s.source) await call('media_player', 'select_source', { source: s.source }, ent(tv.media));
+        else if (s.route && tv.matrix) await call(MATRIX.service[0], MATRIX.service[1], { input_id: s.route, output_id: tv.matrix.output });
+      }
+    })().catch((e) => log(`power-on steps for ${tv.name} failed: ${e.message}`));
+  } else if (p[0] === 'art' && tv.art) call('switch', 'toggle', {}, ent(tv.art));
+  else if (p[0] === 'in') { const i = tv.inputs?.[Number(p[1])]; if (i) call('media_player', 'select_source', { source: i[0] }, ent(tv.inputsOn ?? tv.media)); }
+  else if (p[0] === 'b') { const b = tv.buttons?.[Number(p[1])]; if (b) { const [d, s] = b.service.split('.'); call(d, s, {}, ent(b.id)); } }
 }
 function climate(p) {
   const cl = CLIMATES[Number(p[0])];
@@ -370,8 +438,12 @@ function climate(p) {
   }
 }
 
-// every entity this room reads (the local check uses it to take a snapshot)
-export const WATCH = [
-  ...Object.values(TVS).flatMap((t) => [t.media, t.art, t.matrixSensor, t.remote]), ...ACTIVITIES.map((a) => a.id),
-  ...LIGHTS.map((l) => l.id), ...ALL_OFF, ...BLINDS.map((b) => b.id), ...CLIMATES.flatMap((x) => [x.id, x.humidity].filter(Boolean)), PURIFIER.id
-];
+// every entity the screens read (the local check uses it to take a snapshot)
+export const WATCH = [...new Set([
+  ...ROOMS.flatMap((r) => [
+    ...(r.activities ?? []).map((a) => a.id), ...(r.lights ?? []).map((l) => l.id), ...(r.allOff ?? []), ...(r.scenes ?? []).map((s) => s.id),
+    ...(r.blinds ?? []).map((b) => b.id), ...(r.toggles ?? []).map((t) => t.id),
+    ...(r.tvs ?? []).flatMap((t) => [t.media, ...(t.power ?? []), t.keys?.remote, t.volume?.media, t.inputsOn, t.art, t.matrix?.sensor].filter(Boolean))
+  ]),
+  ...CLIMATES.flatMap((x) => [x.id, x.humidity].filter(Boolean))
+])];

@@ -89,15 +89,17 @@ for (const l of unknown) fail(`action: ${l}`);
 
 // ── guidata send policy ──
 room.uiReset();
-room.uiAction('zzon.lights');
+room.uiAction('zzon.zkevin_lights');
 const g1 = room.uiGuidata(), g2 = room.uiGuidata();
-if (!g1.includes('zlights_live')) fail('guidata: lights not sent after zzon.lights');
+if (!g1.includes('zkevin_lights_live')) fail('guidata: lights not sent after zzon.zkevin_lights');
 if (g2) fail('guidata: unchanged content sent twice');
+room.uiAction('zzon.zhome'); room.uiAction('zzlast');
+if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail('guidata: HOME held did not jump to the last room');
 
 // ── preview ──
 const fontPx = { small: 16, normal: 23, normallight: 23, large: 32, largelight: 32, xlargelight: 54, symbol: 58, smallsymbol: 30 };
 const col = (v) => (v && v.length === 9 ? '#' + v.slice(3) : v);
-const ICON = { e00d: 'TV', e071: 'LIGHT', e032: 'TEMP', e08a: 'OPEN', e069: 'FAN', e034: '<' };
+const ICON = { e00d: 'TV', e071: 'LIGHT', e032: 'TEMP', e08a: 'OPEN', e069: 'FAN', e034: '<', e016: 'BED', e04e: 'SOFA', e059: 'KITCHEN', e088: 'HOUSE', e05e: 'TREE' };
 function draw(x) {
   return [...x.matchAll(/<(button|textView|progressBar)\b[^>]*>/g)].map((m) => {
     const a = attrs(m[0]);
@@ -111,7 +113,7 @@ function draw(x) {
     return `<div class="e b" title="${(a.onClick ?? '').replace(/"/g, '')}" style="${box}${fs}background:${col(a.backgroundColor) ?? 'transparent'};border-radius:${a.edgeRadius ?? 0}px;color:${col(a.textColor)};flex-direction:column">${ico}<span>${t}</span></div>`;
   }).join('');
 }
-const titles = Object.fromEntries([...gui.matchAll(/<screen type="Custom" id="z(\w+)"[\s\S]*?<header height="70"><textView[^>]*text="([^"]*)"/g)].map((m) => [m[1], m[2]]));
+const titles = Object.fromEntries([...gui.matchAll(/<screen type="Custom" id="(z\w+)"[\s\S]*?<header height="70"><textView[^>]*text="([^"]*)"/g)].map((m) => [m[1], m[2].replace(/&apos;|&#39;/g, "'")]));
 const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Kevin's Room on the NEEO remote</title><style>
 body{background:#111;color:#ddd;font-family:system-ui,sans-serif;margin:24px}h1{font-weight:500;font-size:20px}p{color:#999;max-width:900px}
 .wrap{display:flex;flex-wrap:wrap;gap:28px}.rem{width:480px;height:800px;position:relative;border-radius:28px;overflow:hidden;background:linear-gradient(#1d1d1d,#000);box-shadow:0 0 0 10px #333}
@@ -119,9 +121,9 @@ body{background:#111;color:#ddd;font-family:system-ui,sans-serif;margin:24px}h1{
 .live{position:absolute;top:100px;left:0;width:480px;height:700px}.e{position:absolute;box-sizing:border-box;overflow:hidden}.t{white-space:nowrap;line-height:1.1}
 .b{display:flex;align-items:center;justify-content:center;text-align:center}.ico{font-size:13px;letter-spacing:1px;opacity:.85;margin-bottom:4px;font-weight:700}
 .cap{font-size:13px;color:#888;margin-top:14px;text-align:center}</style></head><body>
-<h1>Kevin's Room: the remote's screens, rendered from the add-on's own output</h1>
+<h1>The remote's screens, rendered from the add-on's own output</h1>
 <p>Each panel is 480x800, the remote's screen. Fonts are stand-ins for the remote's built-in ones, and icon glyphs are shown as words. Live state is a Home Assistant snapshot from 18 Dec, 17:50.</p>
-<div class="wrap">${room.screenNames().map((n) => `<div><div class="rem"><div class="sb"></div><div class="hd">${n === 'home' ? '' : '<span class="bk">&lsaquo;</span>'}${titles[n] ?? n}</div><div class="live">${draw(contents[n])}</div></div><div class="cap">z${n}</div></div>`).join('')}</div></body></html>`;
+<div class="wrap">${room.screenNames().map((n) => `<div><div class="rem"><div class="sb"></div><div class="hd">${n === 'zhome' ? '' : '<span class="bk">&lsaquo;</span>'}${titles[n] ?? n}</div><div class="live">${draw(contents[n])}</div></div><div class="cap">${n}</div></div>`).join('')}</div></body></html>`;
 writeFileSync(join(here, 'preview.html'), html);
 
 console.log(`gui_xml ${gui.length} B; screens ${room.screenNames().join(', ')}; content sizes ${Object.entries(contents).map(([n, x]) => `${n} ${x.length}`).join(', ')}`);
