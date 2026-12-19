@@ -124,6 +124,7 @@ export const ROOMS = [
 | `lights`, `scenes`, `allOff` | Up to 4 lights with sliders, up to 8 scenes, the lights *All lights off* turns off |
 | `blinds` | Up to 8 shades; more than 3 get the compact one-row-each layout |
 | `toggles` | Extra tiles that toggle one entity |
+| `keysTv` | Optional: index of a TV that gets the remote's TV keys (arrows, OK, BACK, MENU, VOL) on every screen of the room |
 
 | TV field | |
 |---|---|

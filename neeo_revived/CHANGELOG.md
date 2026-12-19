@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.2 (2026-12-19)
+- `keysTv` per room: every screen of the room sends the remote's TV keys to one TV. On for Kevin's Room (the Frame 65).
+
 ## 0.5.1 (2026-12-19)
 - After an update the remote reloads its screens by itself (no more MENU → Reload): each remote that is behind gets one reload request.
 

@@ -22,7 +22,7 @@ import { card } from './cards.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS } from './room-config.js';
 
-export const GUI_LAYOUT = 212; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 213; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -200,8 +200,13 @@ def('zhome_climate', { title: 'Climate', parent: 'zhome', room: null, keys: clim
 for (const r of ROOMS) {
   const main = r.tvs?.[0], mainRef = tvRef(r, 0);
   const roomKeys = { ...(main ? volKeys(mainRef, main) : {}), ...(main ? { POWER: { r: TA(`zzt.${mainRef}.power`), lp: "ShowPopup('PowerOffConfirm')" } } : {}) };
+  // keysTv: every screen of the room sends the remote's TV keys (arrows, OK, BACK, MENU, VOL, MUTE) to this TV;
+  // HOME, HOME held and CH still move around the screens
+  const kt = r.keysTv != null ? r.tvs?.[r.keysTv] : null;
+  const tvAll = kt ? tvKeys(tvRef(r, r.keysTv), kt) : {};
+  const withSettings = (k) => ({ ...k, MENU: { ...(k.MENU ?? {}), ...SETTINGS.MENU } }); // MENU held = Settings
   def(`z${r.key}`, {
-    title: r.name, parent: 'zhome', room: r.key, keys: { ...roomKeys, ...SETTINGS },
+    title: r.name, parent: 'zhome', room: r.key, keys: withSettings({ ...roomKeys, ...tvAll }),
     body() {
       const out = [];
       let y = 6;
@@ -233,9 +238,9 @@ for (const r of ROOMS) {
     // a 'big' TV screen has no power button: POWER on the remote turns this TV off
     keys: { ...tvKeys(tvRef(r, i), tv), ...(tv.layout === 'big' ? { POWER: { r: TA(`zzt.${tvRef(r, i)}.off`), lp: "ShowPopup('PowerOffConfirm')" } } : {}) }
   }));
-  if (r.lights?.length) def(`z${r.key}_lights`, { title: `${r.name} lights`, parent: `z${r.key}`, room: r.key, keys: { ...roomKeys }, body: () => lightsBody(r) });
-  if (r.blinds?.length) def(`z${r.key}_blinds`, { title: r.blinds.length > 3 ? 'All blinds' : `${r.name} blinds`, parent: `z${r.key}`, room: r.key, keys: { ...roomKeys }, body: () => blindsBody(r) });
-  def(`z${r.key}_climate`, { title: 'Climate', parent: `z${r.key}`, room: r.key, keys: { ...roomKeys, ...climateKeys() }, body: climateBody });
+  if (r.lights?.length) def(`z${r.key}_lights`, { title: `${r.name} lights`, parent: `z${r.key}`, room: r.key, keys: { ...roomKeys, ...tvAll }, body: () => lightsBody(r) });
+  if (r.blinds?.length) def(`z${r.key}_blinds`, { title: r.blinds.length > 3 ? 'All blinds' : `${r.name} blinds`, parent: `z${r.key}`, room: r.key, keys: { ...roomKeys, ...tvAll }, body: () => blindsBody(r) });
+  def(`z${r.key}_climate`, { title: 'Climate', parent: `z${r.key}`, room: r.key, keys: { ...roomKeys, ...climateKeys(), ...tvAll }, body: climateBody });
 }
 
 function tvBody(r, i) {

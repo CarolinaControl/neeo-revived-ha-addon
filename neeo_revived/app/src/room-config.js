@@ -6,6 +6,7 @@
 //   activities: big buttons on the room's home: { name, id } (script / scene turned on)
 //   tvs: see TV below. The first one is the room's main TV: POWER switches it, VOL / MUTE drive it.
 //   lights: { id, name } (at most 4 fit), scenes: { id, name } (at most 8), allOff: lights "All lights off" switches off
+//   keysTv: index of a TV that gets the remote's TV keys on every screen of the room (optional)
 //   blinds: { id, name } (at most 8), toggles: extra tiles that toggle one entity { id, name, icon }
 //
 // A TV:
@@ -44,6 +45,7 @@ const SHADES = {
 export const ROOMS = [
   {
     key: 'kevin', name: "Kevin's Room", icon: 'bed',
+    keysTv: 0, // every Kevin's Room screen: arrows, OK, BACK, MENU, VOL, MUTE go to the Frame 65
     // the new remote's own scripts (the NEEO Bridge remotes keep script.neeo_kevin_room_*)
     activities: [
       { id: 'script.revived_kevin_watch_tv', name: 'Watch TV' }, // 65 on HDMI 2 (Google), lights Relax

@@ -1,5 +1,5 @@
 name: NEEO Revived
-version: "0.5.1"
+version: "0.5.2"
 slug: neeo_revived
 description: Your NEEO remote as a Home Assistant remote - rooms, TVs, lights, shades and climate
 url: https://github.com/CarolinaControl/neeo-revived-ha-addon
