@@ -1,7 +1,7 @@
-name: NEEO Revived (test)
-version: "0.4.9"
+name: NEEO Revived
+version: "0.5.0"
 slug: neeo_revived
-description: Test add-on based on danieledge/neeo, a custom brain server for one NEEO remote
+description: Your NEEO remote as a Home Assistant remote - rooms, TVs, lights, shades and climate
 url: https://github.com/CarolinaControl/neeo-revived-ha-addon
 arch:
   - amd64

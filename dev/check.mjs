@@ -152,6 +152,14 @@ for (const x of Object.values(contents)) for (const m of x.matchAll(/image="neeo
 const fontPx = { small: 16, normal: 23, normallight: 23, large: 32, largelight: 32, xlargelight: 54, symbol: 58, smallsymbol: 30 };
 const col = (v) => (v && v.length === 9 ? '#' + v.slice(3) : v);
 const ICON = { e00d: 'TV', e071: 'LIGHT', e032: 'TEMP', e08a: 'OPEN', e069: 'FAN', e034: '<', e016: 'BED', e04e: 'SOFA', e059: 'KITCHEN', e088: 'HOUSE', e05e: 'TREE' };
+// stand-ins for the remote's own icon font in the preview: the nearest Lucide icon
+const LUCIDE = { e00d: 'tv', e071: 'lightbulb', e032: 'thermometer', e08a: 'blinds', e069: 'fan', e016: 'bed-double', e04e: 'sofa', e059: 'cooking-pot', e088: 'house', e05e: 'tree-pine', e028: 'power' };
+const lucideSvg = (code, color) => {
+  try {
+    const f = join(nm, 'lucide-static/icons', `${LUCIDE[code]}.svg`);
+    return readFileSync(f, 'utf8').replace(/<!--[\s\S]*?-->/g, '').replace(/width="24"/, 'width="40"').replace(/height="24"/, 'height="40"').replace(/stroke="currentColor"/, `stroke="${color}"`);
+  } catch { return null; }
+};
 let cur = '';
 function draw(x) {
   return [...x.matchAll(/<(button|textView|progressBar|scrollBar)\b[^>]*>/g)].map((m) => {
@@ -166,7 +174,8 @@ function draw(x) {
     if (m[1] === 'textView') return `<div class="e t" style="${box}${fs}color:${col(a.textColor)};text-align:${al}">${t}</div>`;
     const pic = a.image && pics[a.image.split('/').pop()];
     if (pic) return `<div class="e" style="${box}background:${col(a.backgroundColor)};border-radius:${a.edgeRadius ?? 0}px"><img src="${pic}" style="display:block;width:100%;height:100%"></div>`;
-    const ico = a.icoChar ? `<div class="ico" style="color:${col(a.icoColor)}">${ICON[a.icoChar.slice(1)] ?? a.icoChar}</div>` : '';
+    const svg = a.icoChar && lucideSvg(a.icoChar.slice(1), col(a.icoColor));
+    const ico = a.icoChar ? (svg ? `<div class="ico">${svg}</div>` : `<div class="ico" style="color:${col(a.icoColor)}">${ICON[a.icoChar.slice(1)] ?? a.icoChar}</div>`) : '';
     return `<div class="e b" title="${(a.onClick ?? '').replace(/"/g, '')}" style="${box}${fs}background:${col(a.backgroundColor) ?? 'transparent'};border-radius:${a.edgeRadius ?? 0}px;color:${col(a.textColor)};flex-direction:column;${a.alignment === 'Left' ? 'align-items:flex-start;padding-left:14px;white-space:pre' : ''}">${ico}<span>${t}</span></div>`;
   }).join('');
 }
@@ -179,7 +188,7 @@ body{background:#111;color:#ddd;font-family:system-ui,sans-serif;margin:24px}h1{
 .b{display:flex;align-items:center;justify-content:center;text-align:center}.ico{font-size:13px;letter-spacing:1px;opacity:.85;margin-bottom:4px;font-weight:700}
 .cap{font-size:13px;color:#888;margin-top:14px;text-align:center}</style></head><body>
 <h1>The remote's screens, rendered from the add-on's own output</h1>
-<p>Each panel is 480x800, the remote's screen. Fonts are stand-ins for the remote's built-in ones, and icon glyphs are shown as words. Live state is a Home Assistant snapshot from 18 Dec, 17:50.</p>
+<p>Each panel is 480x800, the remote's screen. Fonts and icons are stand-ins for the remote's built-in ones; the room buttons on Rooms are the add-on's own pictures. Live state is a Home Assistant snapshot from 18 Dec, 17:50.</p>
 <div class="wrap">${room.screenNames().map((n) => `<div><div class="rem"><div class="sb"></div><div class="hd">${n === 'zhome' ? '' : '<span class="bk">&lsaquo;</span>'}${titles[n] ?? n}</div><div class="live">${(cur = n, draw(contents[n]))}</div></div><div class="cap">${n}</div></div>`).join('')}</div></body></html>`;
 writeFileSync(join(here, 'preview.html'), html);
 

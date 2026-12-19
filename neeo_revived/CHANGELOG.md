@@ -1,0 +1,30 @@
+# Changelog
+
+## 0.5.0 (2026-12-19)
+- Ready to share: new name (NEEO Revived), store icon and logo, a Documentation tab, a full guide with screenshots.
+
+## 0.4.x (2026-12-18 to 19)
+- **0.4.9** HOME goes back one screen; HOME held opens Rooms from anywhere.
+- **0.4.8** Shade sliders run open (left) to closed (right).
+- **0.4.7** Shade sliders, and Stop all.
+- **0.4.6** Sliders keep their position (sent as a variable, as the Brain does).
+- **0.4.5** Light sliders (the remote's own) and an On / Off per light.
+- **0.4.4** Rooms pictures sized to the remote's picture slots (no more blinking).
+- **0.4.2–0.4.3** Rooms list: one button per room, icon left and name right, drawn as a picture; Geist font in the image.
+- **0.4.1** Frame 65's input says "Google TV".
+- **0.4.0** Several remotes: each keeps its own screen, updates and last room.
+
+## 0.3.x (2026-12-18)
+- **0.3.3** Big TV screens for the Frames: four large input / Art buttons; POWER turns the TV off.
+- **0.3.2** Kevin's Room activities run their own scripts (Watch TV, Security Cams, Art Mode, Goodnight).
+- **0.3.1** CH+ / CH− step through the rooms.
+- **0.3.0** Rooms: Kevin's Room, Living Room, Kitchen, Front Door, with a shared Climate screen.
+
+## 0.2.x (2026-12-18)
+- **0.2.3** Climate: NEST and the downstairs space heater.
+- **0.2.2** Hold MENU for the remote's Settings.
+- **0.2.1** Home without status lines; BACK goes to the TV on TV screens.
+- **0.2.0** First own screens: Kevin's Bedroom.
+
+## 0.1.0 (2026-12-18)
+- The add-on: danieledge/neeo as a Home Assistant add-on, relaying the remote to the Brain.
