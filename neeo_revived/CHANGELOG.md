@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.3 (2026-12-19)
+- Light colour: tap a light's name for its own screen with brightness, a warm-to-cool white slider, Warm / Neutral / Daylight, and eight colour swatches (only what the light supports).
+
 ## 0.5.2 (2026-12-19)
 - `keysTv` per room: every screen of the room sends the remote's TV keys to one TV. On for Kevin's Room (the Frame 65).
 

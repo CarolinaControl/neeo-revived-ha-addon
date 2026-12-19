@@ -135,8 +135,9 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
   for (const [from, raw] of [['127.0.0.2', 'zzsl.kevin.1/42'], ['127.0.0.2', 'zzsl.kevin.2?value=7']]) await send(from, raw);
   await get('127.0.0.2', '/act?id=zzsl.kevin.3/63');
   await send('127.0.0.2', 'zzsh.front.4?value=33.6');
+  await send('127.0.0.2', 'zzst.kevin.0?value=100');
   await new Promise((r) => setTimeout(r, 30));
-  for (const want of ['brightness_pct":42,"entity_id":"light.hue_color_lamp_1', 'brightness_pct":7,"entity_id":"light.hue_color_downlight_1_8', 'brightness_pct":63,"entity_id":"light.hue_color_downlight_1_9', 'position":66,"entity_id":"cover.shade_driveway_cover'])
+  for (const want of ['brightness_pct":42,"entity_id":"light.hue_color_lamp_1', 'brightness_pct":7,"entity_id":"light.hue_color_downlight_1_8', 'brightness_pct":63,"entity_id":"light.hue_color_downlight_1_9', 'position":66,"entity_id":"cover.shade_driveway_cover', 'color_temp_kelvin":6535,"entity_id":"light.kevin_bedroom'])
     if (!logs.some((l) => l.includes(want))) fail(`slider: no call with ${want}`);
   // a remote whose layout is behind gets ReloadGUI() once; after it fetches gui_xml (uiReset), no more
   room.uiStale(true);
@@ -174,7 +175,7 @@ function draw(x) {
     const a = attrs(m[0]);
     if (/^\[\[/.test(a.value ?? '')) a.value = (varsOf[cur] ?? {})[a.value.slice(2, -2)] ?? 0;
     const box = `left:${a.x}px;top:${a.y}px;width:${a.width}px;height:${a.height}px;`;
-    const t = (a.text ?? '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<');
+    const t = (a.text ?? '').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
     const fs = `font-size:${fontPx[a.font] ?? 16}px;font-weight:${/light/.test(a.font ?? '') || a.font === 'small' ? 300 : 600};`;
     const al = a.alignment === 'Center' ? 'center' : a.alignment === 'Right' ? 'right' : 'left';
     if (m[1] === 'scrollBar') return `<div class="e" style="${box}background:${col(a.inactiveBarColor)}"><div style="height:100%;width:${a.value}%;background:${col(a.barColor)}"></div><div style="position:absolute;left:calc(${a.value}% - 17px);top:-16px;width:35px;height:35px;border-radius:50%;background:#e8e8e8;box-shadow:0 1px 4px #000"></div></div>`;

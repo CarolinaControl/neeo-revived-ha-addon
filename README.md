@@ -18,7 +18,8 @@ entities. The Brain stays on the network for what only it can do (its radio pair
   (any script or scene), tiles for its TVs, lights, shades, climate and anything you want to toggle.
 - **TVs.** Power, art mode, inputs, an HDMI matrix (OREI) with every source on one screen, and the remote's hard keys
   sent to the TV: Samsung (`KEY_*`) or Android / Google TV (`DPAD_*`). Volume can go to the TV or to a receiver.
-- **Lights.** Scenes, an On / Off per light and the remote's own sliders for brightness.
+- **Lights.** Scenes, an On / Off per light and the remote's own sliders for brightness. Tap a light for its own
+  screen: white from warm to cool, and colour swatches.
 - **Shades.** A slider per shade (left open, right closed), Open / Close / Stop, and all at once.
 - **Climate.** Current temperature, the setting with − / +, and modes, for any number of thermostats or heaters.
 - **Live state.** Everything follows Home Assistant: change a light in the app and the remote's slider moves.

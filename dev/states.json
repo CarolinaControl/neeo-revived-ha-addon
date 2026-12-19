@@ -57,25 +57,65 @@
  "light.kevin_bedroom": {
   "state": "on",
   "attributes": {
-   "brightness": 255
+   "supported_color_modes": [
+    "color_temp",
+    "xy"
+   ],
+   "min_color_temp_kelvin": 2000,
+   "max_color_temp_kelvin": 6535,
+   "brightness": 255,
+   "color_mode": "color_temp",
+   "color_temp_kelvin": 2708,
+   "hs_color": [
+    28.4,
+    65.5
+   ]
   }
  },
  "light.hue_color_lamp_1": {
   "state": "on",
   "attributes": {
-   "brightness": 255
+   "supported_color_modes": [
+    "color_temp",
+    "xy"
+   ],
+   "min_color_temp_kelvin": 2000,
+   "max_color_temp_kelvin": 6535,
+   "brightness": 255,
+   "color_mode": "color_temp",
+   "color_temp_kelvin": 2710,
+   "hs_color": [
+    28.4,
+    65.4
+   ]
   }
  },
  "light.hue_color_downlight_1_8": {
   "state": "on",
   "attributes": {
-   "brightness": 255
+   "supported_color_modes": [
+    "color_temp",
+    "xy"
+   ],
+   "min_color_temp_kelvin": 2000,
+   "max_color_temp_kelvin": 6535,
+   "brightness": 200,
+   "color_mode": "xy",
+   "hs_color": [
+    230,
+    100
+   ]
   }
  },
  "light.hue_color_downlight_1_9": {
-  "state": "on",
+  "state": "off",
   "attributes": {
-   "brightness": 255
+   "supported_color_modes": [
+    "color_temp",
+    "xy"
+   ],
+   "min_color_temp_kelvin": 2000,
+   "max_color_temp_kelvin": 6535
   }
  },
  "light.switch_kevinclosetlight": {
@@ -227,48 +267,109 @@
   "attributes": {}
  },
  "light.living_room": {
-  "state": "on",
+  "state": "off",
   "attributes": {
-   "brightness": 26
+   "supported_color_modes": [
+    "color_temp",
+    "xy"
+   ],
+   "min_color_temp_kelvin": 2000,
+   "max_color_temp_kelvin": 6535
   }
  },
  "light.living_room_2": {
   "state": "on",
   "attributes": {
-   "brightness": 255
+   "supported_color_modes": [
+    "color_temp",
+    "xy"
+   ],
+   "min_color_temp_kelvin": 2000,
+   "max_color_temp_kelvin": 6535,
+   "brightness": 255,
+   "color_mode": "xy",
+   "hs_color": [
+    25.8,
+    90.2
+   ]
   }
  },
  "light.kitchen": {
-  "state": "on",
+  "state": "off",
   "attributes": {
-   "brightness": 56
+   "supported_color_modes": [
+    "color_temp",
+    "xy"
+   ],
+   "min_color_temp_kelvin": 2000,
+   "max_color_temp_kelvin": 6535
   }
  },
  "light.cabinent": {
   "state": "on",
   "attributes": {
-   "brightness": 33
+   "supported_color_modes": [
+    "color_temp",
+    "xy"
+   ],
+   "min_color_temp_kelvin": 2000,
+   "max_color_temp_kelvin": 6535,
+   "brightness": 33,
+   "color_mode": "xy",
+   "hs_color": [
+    225.2,
+    100
+   ]
   }
  },
  "light.kitchen_counter": {
-  "state": "on",
+  "state": "off",
   "attributes": {
-   "brightness": 28
+   "supported_color_modes": [
+    "color_temp",
+    "xy"
+   ],
+   "min_color_temp_kelvin": 2000,
+   "max_color_temp_kelvin": 6535
   }
  },
  "light.dining_room": {
   "state": "on",
   "attributes": {
-   "brightness": 49
+   "brightness": 49,
+   "supported_color_modes": [
+    "brightness"
+   ],
+   "color_mode": "brightness"
   }
  },
  "light.foyer": {
-  "state": "off",
-  "attributes": {}
+  "state": "on",
+  "attributes": {
+   "supported_color_modes": [
+    "color_temp",
+    "xy"
+   ],
+   "min_color_temp_kelvin": 2000,
+   "max_color_temp_kelvin": 6535,
+   "brightness": 120,
+   "color_mode": "xy",
+   "hs_color": [
+    25.8,
+    90.2
+   ]
+  }
  },
  "light.foyer_light_2": {
   "state": "off",
-  "attributes": {}
+  "attributes": {
+   "supported_color_modes": [
+    "color_temp",
+    "xy"
+   ],
+   "min_color_temp_kelvin": 2000,
+   "max_color_temp_kelvin": 6535
+  }
  },
  "fan.living_room_ceiling_fan": {
   "state": "off",

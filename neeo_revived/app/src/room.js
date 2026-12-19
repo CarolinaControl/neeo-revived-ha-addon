@@ -22,7 +22,7 @@ import { card } from './cards.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS } from './room-config.js';
 
-export const GUI_LAYOUT = 213; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 214; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -47,7 +47,7 @@ const c = THEME;
 
 // ── xml helpers ───────────────────────────────────────────────────────
 const A = (hex) => '#FF' + hex.replace('#', '').slice(0, 6).toUpperCase();
-const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 // the remote's fonts hold 0x20..0x7E only: anything else is folded or dropped
 const asc = (s, max = 60) => {
   const t = String(s ?? '').normalize('NFKD').replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/[\u2013\u2014]/g, '-').replace(/\u00B0/g, ' ').replace(/[^\x20-\x7E]/g, '').replace(/\s+/g, ' ').trim();
@@ -103,6 +103,37 @@ function tile(x, y, w, h, icon, label, click, { on = false } = {}) {
     + ` icoFont="symbol" icoChar="#${SYMBOL[icon] ?? SYMBOL.room}" icoColor="${A(fg)}" activeIcoColor="${A(fg)}"`
     + ` alignment="Center" font="small" text="${esc(asc(label, 24))}" textColor="${A(fg)}" activeTextColor="${A(fg)}"/>`;
 }
+// ── light colour ──────────────────────────────────────────────────────
+const modes = (id) => at(id, 'supported_color_modes') ?? [];
+const hasCt = (id) => modes(id).includes('color_temp');
+const hasColor = (id) => modes(id).some((m) => ['hs', 'xy', 'rgb', 'rgbw', 'rgbww'].includes(m));
+const hasTone = (id) => hasCt(id) || hasColor(id);
+const kRange = (id) => [Number(at(id, 'min_color_temp_kelvin') ?? 2000), Number(at(id, 'max_color_temp_kelvin') ?? 6500)];
+// where the white-tone knob sits: 0 = warmest, 100 = coolest (the middle when the light shows a colour)
+const tonePos = (id) => {
+  const o = setLevels.get(`${id}#ct`);
+  if (o && Date.now() < o.until) return o.v;
+  const k = Number(at(id, 'color_temp_kelvin')), [lo, hi] = kRange(id);
+  return isFinite(k) && at(id, 'color_mode') === 'color_temp' ? Math.round(((k - lo) / Math.max(1, hi - lo)) * 100) : 50;
+};
+const SWATCHES = [
+  ['Red', 0, 100], ['Orange', 25, 100], ['Yellow', 50, 100], ['Green', 120, 100],
+  ['Cyan', 185, 100], ['Blue', 230, 100], ['Purple', 275, 100], ['Pink', 320, 65]
+];
+const WHITES = [['Warm', 2700], ['Neutral', 4000], ['Daylight', 6000]];
+const hsvHex = (h, s, v = 1) => {
+  const f = (n) => { const k = (n + h / 60) % 6; return v - v * (s / 100) * Math.max(0, Math.min(k, 4 - k, 1)); };
+  return '#' + [f(5), f(3), f(1)].map((x) => Math.round(x * 255).toString(16).padStart(2, '0')).join('');
+};
+/** A colour swatch: the button is the colour; a white frame marks the light's current colour. */
+const swatch = (x, y, w, h, hex, name, click, sel) =>
+  `<button x="${x}" y="${y}" height="${h}" width="${w}" alignment="Center" edgeRadius="14" onClick="${esc(click)}" backgroundColor="${A(hex)}" activeBackgroundColor="${A(mix(hex, '#000000', 0.25))}"`
+  + ` frameColor="${sel ? '#FFFFFFFF' : '#00000000'}" font="small" text="${esc(asc(name))}" textColor="${A(hsvLight(hex) ? '#1a1a1a' : '#ffffff')}" activeTextColor="${A(hsvLight(hex) ? '#1a1a1a' : '#ffffff')}"/>`;
+const hsvLight = (hex) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 150; };
+/** A light's name as a link to its own screen (a frameless native button, text on the left). */
+const nameLink = (x, y, w, h, label, click) =>
+  `<button x="${x}" y="${y}" height="${h}" width="${w}" alignment="Left" onClick="${esc(click)}" frameColor="#00000000" activeBackgroundColor="${A(c.lit)}" edgeRadius="10" font="normal" text="${esc(asc(label, 30))}" textColor="${A(c.ink0)}" activeTextColor="${A(c.ink0)}"/>`;
+
 /** The firmware's own slider (element `scrollBar`, as the stock brain writes it; knob = the remote's slider.png).
  *  onValueChange sends the action; how the remote reports the value is read from the raw request (see slider capture). */
 // The position goes through a variable, as the stock brain does it (a plain number is not kept: the knob sat at 0):
@@ -239,6 +270,8 @@ for (const r of ROOMS) {
     keys: { ...tvKeys(tvRef(r, i), tv), ...(tv.layout === 'big' ? { POWER: { r: TA(`zzt.${tvRef(r, i)}.off`), lp: "ShowPopup('PowerOffConfirm')" } } : {}) }
   }));
   if (r.lights?.length) def(`z${r.key}_lights`, { title: `${r.name} lights`, parent: `z${r.key}`, room: r.key, keys: { ...roomKeys, ...tvAll }, body: () => lightsBody(r) });
+  // every light (of the first four) gets its own screen; the Lights list links to it when the light has white tones or colour
+  (r.lights ?? []).slice(0, 4).forEach((l, i) => def(`z${r.key}_light${i}`, { title: l.name, parent: `z${r.key}_lights`, room: r.key, keys: { ...roomKeys, ...tvAll }, body: () => lightBody(r, i) }));
   if (r.blinds?.length) def(`z${r.key}_blinds`, { title: r.blinds.length > 3 ? 'All blinds' : `${r.name} blinds`, parent: `z${r.key}`, room: r.key, keys: { ...roomKeys, ...tvAll }, body: () => blindsBody(r) });
   def(`z${r.key}_climate`, { title: 'Climate', parent: `z${r.key}`, room: r.key, keys: { ...roomKeys, ...climateKeys(), ...tvAll }, body: climateBody });
 }
@@ -296,12 +329,40 @@ function lightsBody(r) {
   out.push(label(y, 'Lights')); y += 28;
   (r.lights ?? []).slice(0, 4).forEach((l, i) => {
     const p = levelOf(l.id), off = st(l.id) === 'unavailable';
-    out.push(text(P, y + 4, 230, 30, l.name, { font: 'normal', color: c.ink0 }));
+    if (hasTone(l.id)) out.push(nameLink(P, y, 230, 40, `${l.name}  >`, GO(`z${r.key}_light${i}`, 1)));
+    else out.push(text(P, y + 4, 230, 30, l.name, { font: 'normal', color: c.ink0 }));
     out.push(text(P + 230, y + 4, 106, 30, off ? 'offline' : p ? `${p}%` : 'off', { font: 'normal', color: p ? c.amber : c.ink2, align: 'Right' }));
     out.push(btn(W - P - 100, y, 100, 40, p ? 'On' : 'Off', TA(`zzlt.${r.key}.${i}.toggle`), { on: p > 0, font: 'small' }));
     out.push(slider(40, y + 64, W - 80, `k.sl.${r.key}.${i}`, TA(`zzsl.${r.key}.${i}`)));
     y += 104;
   });
+  return out.join('');
+}
+function lightBody(r, i) {
+  const l = r.lights[i], id = l.id, p = levelOf(id), off = st(id) === 'unavailable';
+  const mode = at(id, 'color_mode'), hs = at(id, 'hs_color');
+  const out = [];
+  let y = 6;
+  const what = off ? 'Offline' : !p ? 'Off' : mode === 'color_temp' ? `${p}%, white ${Math.round(Number(at(id, 'color_temp_kelvin')) / 100) * 100} K` : hs ? `${p}%, colour` : `${p}%`;
+  out.push(text(P, y + 8, 320, 30, what, { font: 'normal', color: p ? c.amber : c.ink2 }));
+  out.push(btn(W - P - 100, y, 100, 44, p ? 'On' : 'Off', TA(`zzlt.${r.key}.${i}.toggle`), { on: p > 0, font: 'small' }));
+  y += 64;
+  out.push(label(y, 'Brightness')); y += 40;
+  out.push(slider(40, y, W - 80, `k.sl.${r.key}.${i}`, TA(`zzsl.${r.key}.${i}`))); y += 44;
+  if (hasCt(id)) {
+    out.push(label(y, 'White: warm to cool')); y += 40;
+    out.push(slider(40, y, W - 80, `k.st.${r.key}.${i}`, TA(`zzst.${r.key}.${i}`))); y += 30;
+    const k = Number(at(id, 'color_temp_kelvin'));
+    out.push(row(y, 50, WHITES.map(([n, kv], j) => ({ label: n, click: TA(`zzlw.${r.key}.${i}.${j}`), on: p > 0 && mode === 'color_temp' && Math.abs(k - kv) < 250, font: 'small' })))); y += 68;
+  }
+  if (hasColor(id)) {
+    out.push(label(y, 'Colour')); y += 26;
+    const w = Math.floor((W - 2 * P - 3 * 8) / 4);
+    SWATCHES.forEach(([n, h, sat], j) => {
+      const sel = p > 0 && mode !== 'color_temp' && hs && Math.min(Math.abs(hs[0] - h), 360 - Math.abs(hs[0] - h)) < 15 && hs[1] > 45;
+      out.push(swatch(P + (j % 4) * (w + 8), y + Math.floor(j / 4) * 66, w, 58, hsvHex(h, sat), n, TA(`zzlc.${r.key}.${i}.${j}`), sel));
+    });
+  }
   return out.join('');
 }
 function blindsBody(r) {
@@ -405,7 +466,7 @@ dgram.Socket.prototype.emit = function (ev, msg, rinfo, ...rest) {
   const raw = Buffer.isBuffer(msg) ? msg.toString('utf8') : String(msg);
   return ctx.run({ who: addr(rinfo.address), raw }, () => {
     // a slider's datagram may carry its value after the id: handle it here, whatever its shape
-    if (/zzs[lh]\.[a-z0-9]+\.\d+/.test(raw)) { sliderRaw(raw, 'udp'); return true; }
+    if (/zzs[lht]\.[a-z0-9]+\.\d+/.test(raw)) { sliderRaw(raw, 'udp'); return true; }
     return udpEmit.call(this, ev, msg, rinfo, ...rest);
   });
 };
@@ -460,6 +521,11 @@ export function screenContent(id) {
 }
 /** [[key, value]] of the sliders on a screen. */
 function sliderVars(id) {
+  const one = /^z([a-z0-9]+)_light(\d+)$/.exec(id);
+  if (one) {
+    const r = roomById[one[1]], l = r?.lights?.[Number(one[2])];
+    return l ? [[`k.sl.${r.key}.${one[2]}`, levelOf(l.id)], ...(hasCt(l.id) ? [[`k.st.${r.key}.${one[2]}`, tonePos(l.id)]] : [])] : [];
+  }
   const m = /^z([a-z0-9]+)_(lights|blinds)$/.exec(id), r = m && roomById[m[1]];
   if (!r) return [];
   return m[2] === 'lights'
@@ -508,7 +574,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, isDry() ? 0 : ms));
 let sliderLogs = 0;
 const pendingLevel = new Map();
 function sliderRaw(raw, via) {
-  const m = /(zz(sl|sh)\.([a-z0-9]+)\.(\d+))/.exec(raw);
+  const m = /(zz(sl|sh|st)\.([a-z0-9]+)\.(\d+))/.exec(raw);
   if (!m) return;
   const after = raw.slice(m.index + m[1].length);
   const vm = /-?\d+(?:\.\d+)?/.exec(after);
@@ -518,6 +584,15 @@ function sliderRaw(raw, via) {
   const e = shade ? r?.blinds?.[Number(m[4])] : r?.lights?.[Number(m[4])];
   if (!e) return;
   const knob = Math.max(0, Math.min(100, Math.round(Number(vm[0]))));
+  if (m[2] === 'st') {
+    // white tone: 0 = warmest, 100 = coolest of what the light can do
+    const [lo, hi] = kRange(e.id), kelvin = Math.round(lo + (knob / 100) * (hi - lo));
+    setLevels.set(`${e.id}#ct`, { v: knob, until: Date.now() + 4000 });
+    clearTimeout(pendingLevel.get(`${e.id}#ct`));
+    pendingLevel.set(`${e.id}#ct`, setTimeout(() => { pendingLevel.delete(`${e.id}#ct`); call('light', 'turn_on', { color_temp_kelvin: kelvin }, ent(e.id)); }, isDry() ? 0 : 250));
+    R().vars?.set(`k.st.${r.key}.${m[4]}`, knob);
+    return;
+  }
   const v = shade ? 100 - knob : knob; // shade sliders: left open, right closed
   // a light's level stands 4 s; a shade's until it gets there (at most 30 s: shades are slow)
   setLevels.set(e.id, { v, until: Date.now() + (shade ? 30_000 : 4000) });
@@ -578,7 +653,9 @@ export function uiAction(id) {
         break;
       }
       case 'k': keyAction(p[1], p[2]); return; // keys change nothing on screen
-      case 'sl': case 'sh': sliderRaw(ctx.getStore()?.raw && /zzs[lh]/.test(ctx.getStore().raw) ? ctx.getStore().raw : id, 'http'); return;
+      case 'sl': case 'sh': case 'st': sliderRaw(ctx.getStore()?.raw && /zzs[lht]/.test(ctx.getStore().raw) ? ctx.getStore().raw : id, 'http'); return;
+      case 'lc': { const l = r?.lights?.[Number(p[2])], sw = SWATCHES[Number(p[3])]; if (l && sw) call('light', 'turn_on', { hs_color: [sw[1], sw[2]] }, ent(l.id)); break; }
+      case 'lw': { const l = r?.lights?.[Number(p[2])], wv = WHITES[Number(p[3])]; if (l && wv) call('light', 'turn_on', { color_temp_kelvin: wv[1] }, ent(l.id)); break; }
       default: log(`unknown action ${id}`); return;
     }
   } catch (e) { log(`action ${id} failed: ${e.message}`); }
