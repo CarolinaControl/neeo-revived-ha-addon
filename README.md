@@ -150,7 +150,7 @@ reachable), dry-runs every button and key, and writes `dev/preview.html`.
 |---|---|
 | The remote shows the Brain's own screens again | It could not reach the add-on or the add-on could not reach the Brain. Usually the **Brain's IP changed**: reserve it in the router, fix `brain_ip`, restart, pair again (step 5). Also avoid using the remote while the add-on restarts. |
 | Pictures blink in and out | The remote holds pictures in fixed slots by size, and big ones run out. Keep pictures at most 448 × 76 (`dev/check.mjs` warns). |
-| A screen did not change after an update | Hold **MENU** and *Reload*, or turn the remote off and on. |
+| A screen did not change after an update | The add-on asks each remote to reload when its screens are out of date; that happens the next time the remote wakes. If not, hold **MENU** and *Reload*, or turn the remote off and on. |
 | Back on the Brain's screens a few minutes after turning two remotes on | The crash guard counts start-ups from all remotes: two within 2 minutes look like a crash and switch to `relay` for 3 minutes. Turn remotes on a couple of minutes apart. |
 | Button does nothing | The add-on log names every action and every Home Assistant call that failed. With `ui_options: dryrun` it logs calls without running them. |
 

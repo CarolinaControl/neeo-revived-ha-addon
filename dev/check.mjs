@@ -138,6 +138,14 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
   await new Promise((r) => setTimeout(r, 30));
   for (const want of ['brightness_pct":42,"entity_id":"light.hue_color_lamp_1', 'brightness_pct":7,"entity_id":"light.hue_color_downlight_1_8', 'brightness_pct":63,"entity_id":"light.hue_color_downlight_1_9', 'position":66,"entity_id":"cover.shade_driveway_cover'])
     if (!logs.some((l) => l.includes(want))) fail(`slider: no call with ${want}`);
+  // a remote whose layout is behind gets ReloadGUI() once; after it fetches gui_xml (uiReset), no more
+  room.uiStale(true);
+  const r1 = await get('127.0.0.4', '/'), r2 = await get('127.0.0.4', '/');
+  if (!/ReloadGUI\(\)/.test(r1.g)) fail('reload: a remote behind got no ReloadGUI()');
+  if (/ReloadGUI/.test(r2.g)) fail('reload: ReloadGUI() sent twice within a minute');
+  room.asRemote('127.0.0.4', () => room.uiReset());
+  room.uiStale(false);
+  room.asRemote('127.0.0.4', () => { if (/ReloadGUI/.test(room.uiGuidata())) fail('reload: sent after the remote loaded the layout'); });
   srv.close(); udp.close();
   console.log(`two remotes: ${room.remotes().filter((x) => /^127\.0\.0\.[23]$/.test(x.who)).map((x) => `${x.who} on ${x.cur} (last room ${x.lastRoom})`).join('; ')}`);
 }

@@ -11,7 +11,7 @@
 // Keys everywhere: HOME = back one screen, HOME held = the Rooms list, CH+ / CH- = next / previous room, MENU held (Rooms and room homes) = the remote's Settings.
 // Firmware rules kept (docs/KNOWLEDGE.md 8e/8g): ASCII text only, no [[variables]], every ChangeScreen target exists.
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import http from 'node:http';
 import dgram from 'node:dgram';
@@ -22,7 +22,7 @@ import { card } from './cards.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS } from './room-config.js';
 
-export const GUI_LAYOUT = 211; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 212; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -418,10 +418,32 @@ export const remotes = () => [...REMOTES.entries()].map(([w, s]) => ({ who: w, c
 /** Run fn as if it came from remote `w` (for the local check). */
 export const asRemote = (w, fn) => ctx.run({ who: w }, fn);
 export const uiCurrent = () => R().cur;
-export function uiReset() { const S = R(); S.cur = 'zhome'; S.sent.clear(); S.push = null; }
+// ── keeping each remote on the current layout ─────────────────────────
+// brain.js calls uiReset when a remote fetches gui_xml, and uiStale(true) when the layout it last saw a remote load
+// is older than GUI_LAYOUT. Each remote's layout is kept in a file, so after an update every remote that is behind gets
+// one ReloadGUI() (pushAction in guidata, as brain.js's own crash recovery sends it) and loads the new screens by itself.
+const LAYOUTS = new URL('../data/brain/room-layouts.json', import.meta.url);
+let layouts = {};
+try { layouts = JSON.parse(readFileSync(LAYOUTS, 'utf8')); } catch { /* none yet */ }
+let staleAll = false;
+const saveLayouts = () => { try { writeFileSync(LAYOUTS, JSON.stringify(layouts)); } catch { /* only a hint */ } };
+export const uiStale = (v) => { staleAll = !!v; };
+function reloadIfBehind(S) {
+  const w = who();
+  if (/^default$/.test(w)) return '';
+  const have = layouts[w] ?? (staleAll ? 0 : GUI_LAYOUT);
+  if (have === GUI_LAYOUT || Date.now() - (S.reloadAt ?? 0) < 60_000) return '';
+  S.reloadAt = Date.now();
+  log(`remote ${w}: has layout ${have || 'unknown'}, current ${GUI_LAYOUT}: ReloadGUI() sent`);
+  return `<pushAction actionID="${Date.now()}" callback="ReloadGUI()" />`;
+}
+export function uiReset() {
+  const S = R(); S.cur = 'zhome'; S.sent.clear(); S.push = null; S.vars?.clear();
+  const w = who();
+  if (!/^default$/.test(w) && layouts[w] !== GUI_LAYOUT) { layouts[w] = GUI_LAYOUT; saveLayouts(); }
+}
 // an answer that never reached its remote: send again (a closed connection may no longer know whose it was: all)
 export const uiLost = () => { const w = ctx.getStore()?.who; if (w && REMOTES.has(w)) REMOTES.get(w).sent.clear(); else for (const s of REMOTES.values()) s.sent.clear(); };
-export const uiStale = () => {};
 export const uiWarm = () => {};
 export const uiFetchStart = () => {};
 export const uiFetched = () => {};
@@ -443,6 +465,8 @@ function sliderVars(id) {
 export function uiGuidata({ peek } = {}) {
   if (peek) return screenContent(SCREENS[peek] ? peek : `z${peek}`);
   const S = R();
+  const reload = reloadIfBehind(S);
+  if (reload) return reload;
   let push = '';
   if (S.push) { push = `<pushAction actionID="${Date.now()}" callback="${esc(S.push)}" />`; S.push = null; }
   const id = S.cur;

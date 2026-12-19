@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.1 (2026-12-19)
+- After an update the remote reloads its screens by itself (no more MENU → Reload): each remote that is behind gets one reload request.
+
 ## 0.5.0 (2026-12-19)
 - Ready to share: new name (NEEO Revived), store icon and logo, a Documentation tab, a full guide with screenshots.
 
