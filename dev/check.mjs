@@ -73,7 +73,8 @@ for (const name of room.screenNames()) {
     if (![xx, y, w, h].every(Number.isFinite)) fail(`${name}: element without geometry ${m[0].slice(0, 80)}`);
     if (xx < 0 || y < 0 || xx + w > 480 || y + h > 700) fail(`${name}: out of bounds ${xx},${y} ${w}x${h} ${a.text ?? ''}`);
     if (a.text && /[^\x20-\x7E]/.test(a.text)) fail(`${name}: non-ASCII text ${a.text}`);
-    if (/image=/.test(m[0])) fail(`${name}: image button (needs placeholderText)`);
+    if (/image=/.test(m[0]) && !/placeholderText="[^"]+"/.test(m[0])) fail(`${name}: image button without placeholderText`);
+    if (/image=/.test(m[0]) && w * h * 4 > 300_000) fail(`${name}: picture ${w}x${h} too big for its image slot`);
   }
   for (const m of x.matchAll(/ChangeScreen\('([^']+)'/g)) if (!gui.includes(`id="${m[1]}"`)) fail(`${name}: ChangeScreen to unknown ${m[1]}`);
 }
@@ -127,6 +128,12 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
 }
 
 // ── preview ──
+const cards = await import(pathToFileURL(join(tmp, 'src/cards.js')));
+const pics = {};
+for (const x of Object.values(contents)) for (const m of x.matchAll(/image="neeo\/c\/([0-9a-f]{16})"/g)) {
+  if (pics[m[1]]) continue;
+  try { const r = await cards.render(m[1]); pics[m[1]] = 'data:image/png;base64,' + r.png.toString('base64'); if (!r.z?.length) fail(`picture ${m[1]}: no 4ZL`); } catch (e) { fail(`picture ${m[1]}: ${e.message}`); }
+}
 const fontPx = { small: 16, normal: 23, normallight: 23, large: 32, largelight: 32, xlargelight: 54, symbol: 58, smallsymbol: 30 };
 const col = (v) => (v && v.length === 9 ? '#' + v.slice(3) : v);
 const ICON = { e00d: 'TV', e071: 'LIGHT', e032: 'TEMP', e08a: 'OPEN', e069: 'FAN', e034: '<', e016: 'BED', e04e: 'SOFA', e059: 'KITCHEN', e088: 'HOUSE', e05e: 'TREE' };
@@ -139,6 +146,8 @@ function draw(x) {
     const al = a.alignment === 'Center' ? 'center' : a.alignment === 'Right' ? 'right' : 'left';
     if (m[1] === 'progressBar') return `<div class="e" style="${box}background:${col(a.backgroundColor)}"><div style="height:100%;width:${a.value}%;background:${col(a.progressBarColor)}"></div></div>`;
     if (m[1] === 'textView') return `<div class="e t" style="${box}${fs}color:${col(a.textColor)};text-align:${al}">${t}</div>`;
+    const pic = a.image && pics[a.image.split('/').pop()];
+    if (pic) return `<div class="e" style="${box}background:${col(a.backgroundColor)};border-radius:${a.edgeRadius ?? 0}px"><img src="${pic}" style="display:block;width:100%;height:100%"></div>`;
     const ico = a.icoChar ? `<div class="ico" style="color:${col(a.icoColor)}">${ICON[a.icoChar.slice(1)] ?? a.icoChar}</div>` : '';
     return `<div class="e b" title="${(a.onClick ?? '').replace(/"/g, '')}" style="${box}${fs}background:${col(a.backgroundColor) ?? 'transparent'};border-radius:${a.edgeRadius ?? 0}px;color:${col(a.textColor)};flex-direction:column;${a.alignment === 'Left' ? 'align-items:flex-start;padding-left:14px;white-space:pre' : ''}">${ico}<span>${t}</span></div>`;
   }).join('');

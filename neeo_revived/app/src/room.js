@@ -15,10 +15,14 @@ import { readFileSync } from 'node:fs';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import http from 'node:http';
 import dgram from 'node:dgram';
+import { createRequire } from 'node:module';
+import path from 'node:path';
 import { ha } from './ha.js';
+import { card } from './cards.js';
+import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS } from './room-config.js';
 
-export const GUI_LAYOUT = 204; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 205; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -69,6 +73,29 @@ function iconBtn(x, y, s, icon, click) {
 }
 /** A row: the icon on the left, the name to its right (two buttons, the same target; nothing is layered). */
 const iconRow = (y, h, icon, name, click) => iconBtn(P, y, h, icon, click) + btn(P + h + 8, y, W - 2 * P - h - 8, h, name, click, { font: 'large', align: 'Left', pad: 2, r: 18 });
+
+// Pictures (cards.js draws them, brain.js serves them at neeo/c/<hash>): icon and text in one button, which the
+// firmware's own button cannot do (its icon always sits above its text). Lucide icons the upstream set lacks:
+const PIC_ICONS = { bed: 'bed-double', sofa: 'sofa', kitchen: 'cooking-pot', door: 'door-open', thermometer: 'thermometer' };
+{
+  const dir = path.join(path.dirname(createRequire(import.meta.url).resolve('lucide-static/package.json')), 'icons');
+  for (const [ours, lucide] of Object.entries(PIC_ICONS)) {
+    if (ICONS[ours]) continue;
+    try { const svg = readFileSync(path.join(dir, `${lucide}.svg`), 'utf8'); ICONS[ours] = { inner: svg.slice(svg.indexOf('>', svg.indexOf('<svg')) + 1, svg.lastIndexOf('</svg>')).trim(), filled: false }; } catch { /* drawn without */ }
+  }
+}
+/** One picture button: a white icon on the left, the name in white beside it, on the firmware's own dark background
+ *  (so the pressed colour still works). The placeholder shows the name until the picture has arrived. */
+function picRow(x, y, w, h, icon, name, click) {
+  const z = Math.min(44, Math.round(h * 0.42));
+  const url = card({ w, h, ops: [
+    { o: 'i', n: icon, x: 26, y: Math.round((h - z) / 2), z, c: c.ink0 },
+    { o: 't', x: 26 + z + 22, y: Math.round(h / 2 + 11), w: w - (26 + z + 22) - 16, s: name, z: 30, wt: 600, c: c.ink0 }
+  ] });
+  return `<button image="${url}" placeholderText="${esc(asc(name) || '.')}" placeholderTextColor="${A(c.ink2)}" onClick="${esc(click)}" x="${x}" y="${y}" width="${w}" height="${h}"`
+    + ` backgroundColor="${A(c.surface)}" activeBackgroundColor="${A(c.lit)}" edgeRadius="18"/>`;
+}
+const ROOM_PIC = { bed: 'bed', sofa: 'sofa', kitchen: 'kitchen', home: 'door' };
 /** A native button with a 58 px glyph and a label under it. */
 function tile(x, y, w, h, icon, label, click, { on = false } = {}) {
   const bg = on ? c.amber : c.surface, fg = on ? c.amberInk : c.ink0;
@@ -147,9 +174,9 @@ def('zhome', {
   body() {
     const out = [];
     const h = Math.min(104, Math.floor((H - 130) / ROOMS.length) - 10);
-    ROOMS.forEach((r, i) => out.push(iconRow(6 + i * (h + 10), h, r.icon, r.name, GO(`z${r.key}`, 1))));
+    ROOMS.forEach((r, i) => out.push(picRow(P, 6 + i * (h + 10), W - 2 * P, h, ROOM_PIC[r.icon] ?? 'home', r.name, GO(`z${r.key}`, 1))));
     const y = 6 + ROOMS.length * (h + 10) + 6;
-    out.push(iconRow(y, Math.min(h, H - y - 8), 'thermostat', 'Climate', GO('zhome_climate', 1)));
+    out.push(picRow(P, y, W - 2 * P, Math.min(h, H - y - 8), 'thermometer', 'Climate', GO('zhome_climate', 1)));
     return out.join('');
   }
 });

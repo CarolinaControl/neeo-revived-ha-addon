@@ -2,7 +2,11 @@ ARG BUILD_FROM
 FROM ${BUILD_FROM}
 
 ENV S6_KEEP_ENV=1
-RUN apk add --no-cache nodejs npm jq iputils
+RUN apk add --no-cache nodejs npm jq iputils fontconfig
+
+# Geist (SIL OFL, fonts/OFL.txt) for the pictures the add-on draws (cards.js asks for it by name)
+COPY fonts/*.ttf /usr/share/fonts/geist/
+RUN fc-cache -f && fc-list | grep -q Geist
 
 WORKDIR /app
 COPY app/package.json app/package-lock.json ./
