@@ -1,5 +1,5 @@
 name: NEEO Revived (test)
-version: "0.3.3"
+version: "0.4.0"
 slug: neeo_revived
 description: Test add-on based on danieledge/neeo, a custom brain server for one NEEO remote
 url: https://github.com/CarolinaControl/neeo-revived-ha-addon
@@ -12,7 +12,7 @@ boot: manual
 host_network: true
 homeassistant_api: true
 options:
-  brain_ip: "10.0.1.108"
+  brain_ip: "10.0.1.115"
   public_host: "10.0.1.77"
   mode: relay
   ui_options: ""

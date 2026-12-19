@@ -36,6 +36,9 @@ Keys: HOME = Rooms, HOME held = the last room used, CH+ / CH- = next / previous 
 On a TV screen the arrows, OK, BACK, MENU, VOL and CH go to that TV; elsewhere VOL / MUTE drive the room's main TV and
 POWER switches it.
 
+Several remotes can share the add-on: each one (known by its network address, so reserve one per remote in the
+router) keeps its own screen, last room and updates. Pair each remote to the same Brain the add-on relays to.
+
 Every room, TV and entity lives in `neeo_revived/app/src/room-config.js`. To change what the remote shows, edit that
 file, bump `version` in `config.yaml`, push, and update the add-on in Home Assistant.
 

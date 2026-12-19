@@ -96,6 +96,36 @@ if (g2) fail('guidata: unchanged content sent twice');
 room.uiAction('zzon.zhome'); room.uiAction('zzlast');
 if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail('guidata: HOME held did not jump to the last room');
 
+// ── two remotes: state kept apart, through real HTTP and UDP (two loopback addresses stand in for two remotes) ──
+{
+  const http = await import('node:http'), dgram = await import('node:dgram');
+  const srv = http.createServer((req, res) => {
+    const u = new URL(req.url, 'http://x');
+    if (u.pathname === '/act') room.uiAction(u.searchParams.get('id'));
+    setTimeout(() => res.end(JSON.stringify({ cur: room.uiCurrent(), g: room.uiGuidata() })), 5); // after a tick, as brain.js awaits
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const port = srv.address().port;
+  const get = (from, path) => new Promise((ok, no) => http.get({ host: '127.0.0.1', port, path, localAddress: from }, (r) => { let b = ''; r.on('data', (d) => (b += d)); r.on('end', () => ok(JSON.parse(b))); }).on('error', no));
+  const udp = dgram.createSocket('udp4');
+  udp.on('message', (m) => room.uiAction(m.toString()));
+  await new Promise((r) => udp.bind(0, '127.0.0.1', r));
+  const send = (from, id) => new Promise((ok) => { const c = dgram.createSocket('udp4'); c.bind(0, from, () => c.send(id, udp.address().port, '127.0.0.1', () => { c.close(); setTimeout(ok, 30); })); });
+  const a = await get('127.0.0.2', '/act?id=zzon.zkevin_lights');
+  await send('127.0.0.3', 'zzon.zliving');
+  const b = await get('127.0.0.3', '/');
+  if (a.cur !== 'zkevin_lights' || !a.g.includes('zkevin_lights_live')) fail(`two remotes: A is on ${a.cur}`);
+  if (b.cur !== 'zliving' || !b.g.includes('zliving_live')) fail(`two remotes: B is on ${b.cur}`);
+  await send('127.0.0.3', 'zzon.zhome'); await send('127.0.0.3', 'zzlast');
+  const b2 = await get('127.0.0.3', '/'), a2 = await get('127.0.0.2', '/');
+  if (!/ChangeScreen\('zliving',1\)/.test(b2.g)) fail('two remotes: B HOME held did not go to its own last room');
+  if (/pushAction/.test(a2.g) || a2.cur !== 'zkevin_lights') fail('two remotes: A was moved by B');
+  const seen = room.remotes().map((x) => x.who);
+  if (!seen.includes('127.0.0.2') || !seen.includes('127.0.0.3')) fail(`two remotes: seen ${seen.join(', ')}`);
+  srv.close(); udp.close();
+  console.log(`two remotes: ${room.remotes().filter((x) => /^127\.0\.0\.[23]$/.test(x.who)).map((x) => `${x.who} on ${x.cur} (last room ${x.lastRoom})`).join('; ')}`);
+}
+
 // ── preview ──
 const fontPx = { small: 16, normal: 23, normallight: 23, large: 32, largelight: 32, xlargelight: 54, symbol: 58, smallsymbol: 30 };
 const col = (v) => (v && v.length === 9 ? '#' + v.slice(3) : v);

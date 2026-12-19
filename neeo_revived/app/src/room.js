@@ -12,10 +12,13 @@
 // Firmware rules kept (docs/KNOWLEDGE.md 8e/8g): ASCII text only, no [[variables]], every ChangeScreen target exists.
 
 import { readFileSync } from 'node:fs';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import http from 'node:http';
+import dgram from 'node:dgram';
 import { ha } from './ha.js';
 import { MATRIX, CLIMATES, ROOMS } from './room-config.js';
 
-export const GUI_LAYOUT = 202; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 203; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -325,10 +328,37 @@ export const uiPopups = () => '';
 export const nativeFonts = () => [];
 
 // ── guidata ───────────────────────────────────────────────────────────
-const S = { cur: 'zhome', sent: new Map(), lastRoom: null, push: null };
-export const uiCurrent = () => S.cur;
-export function uiReset() { S.cur = 'zhome'; S.sent.clear(); S.push = null; }
-export const uiLost = () => S.sent.clear();
+// ── one state per remote ──────────────────────────────────────────────
+// brain.js calls this module without saying which remote a request came from, so every HTTP request and every UDP
+// datagram the process receives is run inside a context that holds the sender's address (AsyncLocalStorage follows
+// it through brain.js's awaits). A remote is known by its address: reserve one per remote in the router.
+const ctx = new AsyncLocalStorage();
+const addr = (a) => String(a ?? '').replace(/^::ffff:/, '') || 'default';
+const httpEmit = http.Server.prototype.emit;
+http.Server.prototype.emit = function (ev, req, ...rest) {
+  return ev === 'request' && req?.socket ? ctx.run({ who: addr(req.socket.remoteAddress) }, () => httpEmit.call(this, ev, req, ...rest)) : httpEmit.call(this, ev, req, ...rest);
+};
+const udpEmit = dgram.Socket.prototype.emit;
+dgram.Socket.prototype.emit = function (ev, msg, rinfo, ...rest) {
+  return ev === 'message' && rinfo ? ctx.run({ who: addr(rinfo.address) }, () => udpEmit.call(this, ev, msg, rinfo, ...rest)) : udpEmit.call(this, ev, msg, rinfo, ...rest);
+};
+const REMOTES = new Map(); // address -> { cur, sent, lastRoom, push, seen }
+const who = () => ctx.getStore()?.who ?? 'default';
+/** This request's remote (created on first sight). */
+function R() {
+  const w = who();
+  let s = REMOTES.get(w);
+  if (!s) { s = { cur: 'zhome', sent: new Map(), lastRoom: null, push: null, seen: 0 }; REMOTES.set(w, s); if (!/^127\.|^::1$/.test(w)) log(`remote ${w}: first seen`); }
+  s.seen = Date.now();
+  return s;
+}
+export const remotes = () => [...REMOTES.entries()].map(([w, s]) => ({ who: w, cur: s.cur, lastRoom: s.lastRoom, seen: s.seen }));
+/** Run fn as if it came from remote `w` (for the local check). */
+export const asRemote = (w, fn) => ctx.run({ who: w }, fn);
+export const uiCurrent = () => R().cur;
+export function uiReset() { const S = R(); S.cur = 'zhome'; S.sent.clear(); S.push = null; }
+// an answer that never reached its remote: send again (a closed connection may no longer know whose it was: all)
+export const uiLost = () => { const w = ctx.getStore()?.who; if (w && REMOTES.has(w)) REMOTES.get(w).sent.clear(); else for (const s of REMOTES.values()) s.sent.clear(); };
 export const uiStale = () => {};
 export const uiWarm = () => {};
 export const uiFetchStart = () => {};
@@ -341,6 +371,7 @@ export function screenContent(id) {
 }
 export function uiGuidata({ peek } = {}) {
   if (peek) return screenContent(SCREENS[peek] ? peek : `z${peek}`);
+  const S = R();
   let push = '';
   if (S.push) { push = `<pushAction actionID="${Date.now()}" callback="${esc(S.push)}" />`; S.push = null; }
   const id = S.cur;
@@ -366,6 +397,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, isDry() ? 0 : ms));
 
 /** Run one TriggerAction id. Returns at once; HA calls run in the background. */
 export function uiAction(id) {
+  const S = R();
   const p = id.replace(/^zz/, '').split('.');
   const r = roomById[p[1]];
   try {
