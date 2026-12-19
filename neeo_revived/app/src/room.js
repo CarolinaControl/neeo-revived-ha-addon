@@ -23,7 +23,7 @@ import { CAMERAS } from './config.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS, SECURITY } from './room-config.js';
 
-export const GUI_LAYOUT = 220; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 221; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -156,8 +156,10 @@ function grid(y, h, items, per, gap = 8) {
 }
 
 // ── state from Home Assistant ─────────────────────────────────────────
-const st = (id) => ha.state(id, 'unavailable');
-const at = (id, k) => ha.attr(id, k);
+// A light's id may be a list (several lights as one row): it is on when any is on, and reads the first one that is on.
+const lead = (ids) => ids.find((e) => ha.state(e) === 'on') ?? ids[0];
+const st = (id) => (Array.isArray(id) ? (id.some((e) => ha.state(e) === 'on') ? 'on' : ha.state(id[0], 'unavailable')) : ha.state(id, 'unavailable'));
+const at = (id, k) => ha.attr(Array.isArray(id) ? lead(id) : id, k);
 const isOn = (id) => st(id) === 'on';
 // a level just set from a slider stands for 4 s, so the knob does not jump back while Home Assistant catches up
 const setLevels = new Map(); // light -> { v, until }
@@ -818,7 +820,7 @@ function climate(p) {
 // every entity the screens read (the local check uses it to take a snapshot)
 export const WATCH = [...new Set([
   ...ROOMS.flatMap((r) => [
-    ...(r.activities ?? []).map((a) => a.id), ...(r.lights ?? []).map((l) => l.id), ...(r.allOff ?? []), ...(r.scenes ?? []).map((s) => s.id),
+    ...(r.activities ?? []).map((a) => a.id), ...(r.lights ?? []).flatMap((l) => [].concat(l.id)), ...(r.allOff ?? []), ...(r.scenes ?? []).map((s) => s.id),
     ...(r.blinds ?? []).map((b) => b.id), ...(r.toggles ?? []).map((t) => t.id),
     ...(r.tvs ?? []).flatMap((t) => [t.media, ...(t.power ?? []), t.keys?.remote, t.volume?.media, t.inputsOn, t.art, t.matrix?.sensor].filter(Boolean))
   ]),

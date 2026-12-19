@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.6 (2026-12-19)
+- Living Room lights: Kitchen is all the kitchen lights (cans, island, cabinets) as one row; its slider, On / Off and
+  colour screen set all three. A light's `id` may be a list.
+
 ## 0.6.5 (2026-12-19)
 - Living Room lights: Living room, Dining room, Foyer, Stairs and Kitchen (Light guide removed).
 - A Lights screen takes up to six lights: with more than four, the scene buttons are shorter and the rows tighten
