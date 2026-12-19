@@ -8,5 +8,6 @@ export HA_URL="http://supervisor/core"
 export HA_TOKEN="$SUPERVISOR_TOKEN"
 mkdir -p /data/brain
 jq -r .mode $O > /data/brain/mode
+echo "[run] fonts: $( (fc-list 2>/dev/null | grep -c Geist) || echo none) Geist faces"
 echo "[run] brain $NEEO_BRAIN_IP, public host $NEEO_PUBLIC_HOST, mode $(cat /data/brain/mode)"
 exec node /app/src/server.js

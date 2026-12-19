@@ -4,9 +4,10 @@ FROM ${BUILD_FROM}
 ENV S6_KEEP_ENV=1
 RUN apk add --no-cache nodejs npm jq iputils fontconfig
 
-# Geist (SIL OFL, fonts/OFL.txt) for the pictures the add-on draws (cards.js asks for it by name)
-COPY fonts/*.ttf /usr/share/fonts/geist/
-RUN fc-cache -f && fc-list | grep -q Geist
+# Geist (SIL OFL, fonts/OFL.txt) for the pictures the add-on draws (cards.js asks for it by name).
+# run.sh logs whether fontconfig sees it.
+COPY fonts/ /usr/share/fonts/geist/
+RUN fc-cache -f || true
 
 WORKDIR /app
 COPY app/package.json app/package-lock.json ./

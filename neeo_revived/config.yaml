@@ -1,5 +1,5 @@
 name: NEEO Revived (test)
-version: "0.4.2"
+version: "0.4.3"
 slug: neeo_revived
 description: Test add-on based on danieledge/neeo, a custom brain server for one NEEO remote
 url: https://github.com/CarolinaControl/neeo-revived-ha-addon
