@@ -18,8 +18,9 @@ entities. The Brain stays on the network for what only it can do (its radio pair
   (any script or scene), tiles for its TVs, lights, shades, climate and anything you want to toggle.
 - **TVs.** Power, art mode, inputs, an HDMI matrix (OREI) with every source on one screen, and the remote's hard keys
   sent to the TV: Samsung (`KEY_*`) or Android / Google TV (`DPAD_*`). Volume can go to the TV or to a receiver.
-- **Lights.** Scenes, an On / Off per light and the remote's own sliders for brightness. Tap a light for its own
-  screen: white from warm to cool, and colour swatches.
+- **Lights.** Scenes, an On / Off per light and the remote's own sliders for brightness.
+- **Light colour.** Tap a light's name for its own screen: brightness, white from warm to cool (with Warm, Neutral
+  and Daylight), and eight colours. Each light shows only what it can do.
 - **Shades.** A slider per shade (left open, right closed), Open / Close / Stop, and all at once.
 - **Climate.** Current temperature, the setting with − / +, and modes, for any number of thermostats or heaters.
 - **Live state.** Everything follows Home Assistant: change a light in the app and the remote's slider moves.
@@ -36,6 +37,17 @@ the hard part: the remote's protocol, picture format and firmware limits.
 | <img src="docs/screenshots/rooms.png" width="200"> | <img src="docs/screenshots/room-home.png" width="200"> | <img src="docs/screenshots/tv-frame65.png" width="200"> | <img src="docs/screenshots/lights.png" width="200"> |
 | **Shades in a room** | **All shades** | **Living room TV** | **Climate** |
 | <img src="docs/screenshots/blinds.png" width="200"> | <img src="docs/screenshots/all-blinds.png" width="200"> | <img src="docs/screenshots/tv-living-room.png" width="200"> | <img src="docs/screenshots/climate.png" width="200"> |
+
+### Light colour
+
+Every light that can change colour has a **>** after its name. Tap it:
+
+| Lights | One light |
+|:---:|:---:|
+| <img src="docs/screenshots/lights.png" width="240"> | <img src="docs/screenshots/light-colour.png" width="240"> |
+
+The white slider runs across the light's own range (here 2000 K to 6535 K); the colour that is on has a white frame.
+A light that only dims gets no **>** and no colour screen.
 
 <sub>Rendered from the add-on's own output with a snapshot of a real house (`dev/check.mjs`). On the remote, text uses
 its built-in font and the icons come from its own icon set; the room buttons on the Rooms list are pictures the
@@ -159,9 +171,9 @@ reachable), dry-runs every button and key, and writes `dev/preview.html`.
 ## Status
 
 In use in one house, with one remote, since 18 December 2026. Verified on the remote: the Rooms list, room and TV
-screens, activities, TV keys, and the light sliders. Checked locally but not yet confirmed on the remote: shade
-sliders, every room's TV keys, and several remotes at once. The room setup is a file in a fork, not yet a form in
-Home Assistant.
+screens, activities, TV keys, and the light sliders. Checked locally but not yet confirmed on the remote: light
+colour, shade sliders, every room's TV keys, and several remotes at once. The room setup is a file in a fork, not
+yet a form in Home Assistant.
 
 ## Repository
 
