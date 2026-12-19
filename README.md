@@ -159,7 +159,7 @@ export const ROOMS = [
 | `media` | Its `media_player`: state, source, power |
 | `power` | More entities switched on and off with it (a receiver, a streamer) |
 | `keys` | `{ style: 'samsung' \| 'androidtv', remote }`: where arrows, OK, BACK, MENU go |
-| `volume` | `{ media, step, mute }`: VOL / MUTE to a receiver instead of the TV; `mute` sends MUTE alone to another media player (e.g. the receiver's zone 2) |
+| `volume` | `{ media, step, mute }`: VOL / MUTE to a receiver instead of the TV; `mute` sends MUTE to other media players instead (one or a list, e.g. both zones of a receiver) |
 | `inputs`, `inputsOn` | `[[source, label], ...]` and the `media_player` that switches them (default `media`) |
 | `art`, `artLabel` | A Samsung Frame's art mode switch, and the name on its big button (default `Art`) |
 | `matrix` | `{ output, sensor, input }`: the HDMI matrix output feeding it, its sensor, the TV input it is wired to |

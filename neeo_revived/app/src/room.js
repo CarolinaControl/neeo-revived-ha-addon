@@ -728,7 +728,10 @@ function keyAction(ref, key) {
   if (tv.volume && ['volup', 'voldown', 'mute'].includes(key)) {
     if (!throttle(`v.${ref}`, 150)) return;
     const m = tv.volume.media;
-    if (key === 'mute') { const mm = tv.volume.mute ?? m; call('media_player', 'volume_mute', { is_volume_muted: !at(mm, 'is_volume_muted') }, ent(mm)); }
+    if (key === 'mute') { // one press mutes them all; when all are muted, it unmutes them all
+      const list = [].concat(tv.volume.mute ?? m);
+      call('media_player', 'volume_mute', { is_volume_muted: !list.every((e) => at(e, 'is_volume_muted') === true) }, { entity_id: list.length === 1 ? list[0] : list });
+    }
     else if (tv.volume.step) {
       const v = Number(at(m, 'volume_level'));
       if (isFinite(v)) call('media_player', 'volume_set', { volume_level: Math.max(0, Math.min(1, v + (key === 'volup' ? 1 : -1) * tv.volume.step)) }, ent(m));

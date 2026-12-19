@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.2 (2026-12-19)
+- Living Room: MUTE mutes both Denon zones at once (and unmutes both when both are muted). `volume.mute` takes a list.
+
 ## 0.6.1 (2026-12-19)
 - Living Room: MUTE mutes and unmutes the Denon's zone 2 (VOL still zone 1). New TV option `volume.mute`.
 
