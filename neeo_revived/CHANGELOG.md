@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.4 (2026-12-19)
+- Living Room blinds: the kitchen shade too (four shades).
+- A room's blinds screen keeps Open / Close / Stop per shade up to four shades (was three); only more than four
+  switches to the compact list titled All blinds.
+
 ## 0.6.3 (2026-12-19)
 - Living Room MUTE is zone 1 only again (0.6.1 and 0.6.2 undone), and now right after VOL: the add-on remembers what it
   last set for 10 s instead of waiting for the receiver to report it.

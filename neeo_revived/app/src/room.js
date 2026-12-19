@@ -23,7 +23,7 @@ import { CAMERAS } from './config.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS, SECURITY } from './room-config.js';
 
-export const GUI_LAYOUT = 218; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 219; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -309,7 +309,7 @@ for (const r of ROOMS) {
       const tiles = [
         ...(r.tvs ?? []).map((t, i) => [ 'tv', t.name, GO(`z${r.key}_tv${i}`, 1), st(t.media) === 'on' ]),
         ...(r.lights?.length ? [['light', 'Lights', GO(`z${r.key}_lights`, 1), lit]] : []),
-        ...(r.blinds?.length ? [['open', r.blinds.length > 3 ? 'All blinds' : 'Blinds', GO(`z${r.key}_blinds`, 1), false]] : []),
+        ...(r.blinds?.length ? [['open', r.blinds.length > 4 ? 'All blinds' : 'Blinds', GO(`z${r.key}_blinds`, 1), false]] : []),
         ['thermostat', 'Climate', GO(`z${r.key}_climate`, 1), false],
         ...(r.toggles ?? []).map((t, i) => [t.icon ?? 'room', `${t.name} ${isOn(t.id) ? 'on' : 'off'}`, TA(`zzg.${r.key}.${i}`), isOn(t.id)])
       ];
@@ -330,7 +330,7 @@ for (const r of ROOMS) {
   if (r.lights?.length) def(`z${r.key}_lights`, { title: `${r.name} lights`, parent: `z${r.key}`, room: r.key, keys: { ...roomKeys, ...tvAll }, body: () => lightsBody(r) });
   // every light (of the first four) gets its own screen; the Lights list links to it when the light has white tones or colour
   (r.lights ?? []).slice(0, 4).forEach((l, i) => def(`z${r.key}_light${i}`, { title: l.name, parent: `z${r.key}_lights`, room: r.key, keys: { ...roomKeys, ...tvAll }, body: () => lightBody(r, i) }));
-  if (r.blinds?.length) def(`z${r.key}_blinds`, { title: r.blinds.length > 3 ? 'All blinds' : `${r.name} blinds`, parent: `z${r.key}`, room: r.key, keys: { ...roomKeys, ...tvAll }, body: () => blindsBody(r) });
+  if (r.blinds?.length) def(`z${r.key}_blinds`, { title: r.blinds.length > 4 ? 'All blinds' : `${r.name} blinds`, parent: `z${r.key}`, room: r.key, keys: { ...roomKeys, ...tvAll }, body: () => blindsBody(r) });
   def(`z${r.key}_climate`, { title: 'Climate', parent: `z${r.key}`, room: r.key, keys: { ...roomKeys, ...climateKeys(), ...tvAll }, body: climateBody });
 }
 
@@ -435,7 +435,7 @@ function lightBody(r, i) {
 }
 function blindsBody(r) {
   const out = [], list = r.blinds.slice(0, 8);
-  const compact = list.length > 3;
+  const compact = list.length > 4, step = list.length === 4 ? 148 : 156;
   let y = 6;
   list.forEach((b, i) => {
     const k = `k.sh.${r.key}.${i}`, act = TA(`zzsh.${r.key}.${i}`);
@@ -450,7 +450,7 @@ function blindsBody(r) {
       out.push(text(W - P - 160, y, 160, 30, shadeText(b.id), { font: 'normal', color: c.ink2, align: 'Right' }));
       out.push(slider(40, y + 58, W - 80, k, act));
       out.push(row(y + 88, 52, [{ label: 'Open', click: TA(`zzb.${r.key}.${i}.open`) }, { label: 'Close', click: TA(`zzb.${r.key}.${i}.close`) }, { label: 'Stop', click: TA(`zzb.${r.key}.${i}.stop`) }].map((x) => ({ ...x, font: 'small' }))));
-      y += 156;
+      y += step;
     }
   });
   if (list.length > 1) {

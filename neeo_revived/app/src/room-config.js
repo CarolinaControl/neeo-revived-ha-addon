@@ -137,7 +137,7 @@ export const ROOMS = [
       { id: 'scene.living_room_relax', name: 'Relax' },
       { id: 'scene.living_room_nightlight', name: 'Nightlight' }
     ],
-    blinds: [SHADES.driveway, SHADES.frontDoor, SHADES.dining],
+    blinds: [SHADES.driveway, SHADES.frontDoor, SHADES.dining, SHADES.kitchen],
     toggles: [
       { id: 'fan.living_room_ceiling_fan', name: 'Ceiling fan', icon: 'refresh' },
       { id: 'switch.christmas_tree', name: 'Christmas tree', icon: 'flower' }
