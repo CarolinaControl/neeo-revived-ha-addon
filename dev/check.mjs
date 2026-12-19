@@ -140,7 +140,7 @@ function draw(x) {
     if (m[1] === 'progressBar') return `<div class="e" style="${box}background:${col(a.backgroundColor)}"><div style="height:100%;width:${a.value}%;background:${col(a.progressBarColor)}"></div></div>`;
     if (m[1] === 'textView') return `<div class="e t" style="${box}${fs}color:${col(a.textColor)};text-align:${al}">${t}</div>`;
     const ico = a.icoChar ? `<div class="ico" style="color:${col(a.icoColor)}">${ICON[a.icoChar.slice(1)] ?? a.icoChar}</div>` : '';
-    return `<div class="e b" title="${(a.onClick ?? '').replace(/"/g, '')}" style="${box}${fs}background:${col(a.backgroundColor) ?? 'transparent'};border-radius:${a.edgeRadius ?? 0}px;color:${col(a.textColor)};flex-direction:column">${ico}<span>${t}</span></div>`;
+    return `<div class="e b" title="${(a.onClick ?? '').replace(/"/g, '')}" style="${box}${fs}background:${col(a.backgroundColor) ?? 'transparent'};border-radius:${a.edgeRadius ?? 0}px;color:${col(a.textColor)};flex-direction:column;${a.alignment === 'Left' ? 'align-items:flex-start;padding-left:14px;white-space:pre' : ''}">${ico}<span>${t}</span></div>`;
   }).join('');
 }
 const titles = Object.fromEntries([...gui.matchAll(/<screen type="Custom" id="(z\w+)"[\s\S]*?<header height="70"><textView[^>]*text="([^"]*)"/g)].map((m) => [m[1], m[2].replace(/&apos;|&#39;/g, "'")]));

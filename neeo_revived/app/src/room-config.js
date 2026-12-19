@@ -55,7 +55,7 @@ export const ROOMS = [
       {
         name: 'Frame 65', media: 'media_player.65_frame_tv', keys: { style: 'samsung', remote: 'remote.65_frame_tv' },
         layout: 'big', art: 'switch.kevin_bedroom_65_frame_tv_art_mode',
-        inputs: [['HDMI 1', 'Matrix'], ['HDMI 2', 'Google'], ['HDMI 4', 'Game']],
+        inputs: [['HDMI 1', 'Matrix'], ['HDMI 2', 'Google TV'], ['HDMI 4', 'Game']],
         matrix: { output: 5, sensor: 'sensor.orei_output_5', input: 'HDMI 1' }
       },
       {

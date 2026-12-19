@@ -18,7 +18,7 @@ import dgram from 'node:dgram';
 import { ha } from './ha.js';
 import { MATRIX, CLIMATES, ROOMS } from './room-config.js';
 
-export const GUI_LAYOUT = 203; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 204; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -56,12 +56,19 @@ const mix = (hex, to, f) => '#' + [0, 2, 4].map((i) => Math.round(parseInt(hex.s
 const text = (x, y, w, h, s, { font = 'small', color = c.ink1, align = 'Left' } = {}) =>
   `<textView x="${x}" y="${y}" height="${h}" width="${w}" alignment="${align}" font="${font}" textColor="${A(color)}" text="${esc(asc(s))}"/>`;
 /** A native text button. on = amber fill (selected / on). */
-function btn(x, y, w, h, label, click, { on = false, font = 'normal', r = 14, dim = false } = {}) {
+function btn(x, y, w, h, label, click, { on = false, font = 'normal', r = 14, dim = false, align = 'Center', pad = 0 } = {}) {
   const bg = on ? c.amber : c.surface, fg = on ? c.amberInk : dim ? c.ink2 : c.ink0;
-  return `<button x="${x}" y="${y}" height="${h}" width="${w}" alignment="Center" edgeRadius="${r}" onClick="${esc(click)}" backgroundColor="${A(bg)}" activeBackgroundColor="${A(on ? mix(c.amber, '#000000', 0.15) : c.lit)}" font="${font}" text="${esc(asc(label, 24))}" textColor="${A(fg)}" activeTextColor="${A(fg)}"/>`;
+  return `<button x="${x}" y="${y}" height="${h}" width="${w}" alignment="${align}" edgeRadius="${r}" onClick="${esc(click)}" backgroundColor="${A(bg)}" activeBackgroundColor="${A(on ? mix(c.amber, '#000000', 0.15) : c.lit)}" font="${font}" text="${esc(' '.repeat(pad) + asc(label, 24))}" textColor="${A(fg)}" activeTextColor="${A(fg)}"/>`;
 }
 // glyphs of the stock icon font `symbol` (docs/REMOTE-ASSETS.md 4)
 const SYMBOL = { tv: 'e00d', light: 'e071', thermostat: 'e032', open: 'e08a', power: 'e028', scenario: 'e01d', bed: 'e016', refresh: 'e069', script: 'e00c', movie: 'e07a', lamp: 'e073', home: 'e088', sofa: 'e04e', kitchen: 'e059', flower: 'e05e', room: 'e057', garage: 'e04f' };
+/** A square native button holding only a 58 px glyph. */
+function iconBtn(x, y, s, icon, click) {
+  return `<button x="${x}" y="${y}" height="${s}" width="${s}" onClick="${esc(click)}" backgroundColor="${A(c.surface)}" activeBackgroundColor="${A(c.lit)}" edgeRadius="18"`
+    + ` icoFont="symbol" icoChar="#${SYMBOL[icon] ?? SYMBOL.room}" icoColor="${A(c.amber)}" activeIcoColor="${A(c.amber)}" alignment="Center" text=""/>`;
+}
+/** A row: the icon on the left, the name to its right (two buttons, the same target; nothing is layered). */
+const iconRow = (y, h, icon, name, click) => iconBtn(P, y, h, icon, click) + btn(P + h + 8, y, W - 2 * P - h - 8, h, name, click, { font: 'large', align: 'Left', pad: 2, r: 18 });
 /** A native button with a 58 px glyph and a label under it. */
 function tile(x, y, w, h, icon, label, click, { on = false } = {}) {
   const bg = on ? c.amber : c.surface, fg = on ? c.amberInk : c.ink0;
@@ -140,9 +147,9 @@ def('zhome', {
   body() {
     const out = [];
     const h = Math.min(104, Math.floor((H - 130) / ROOMS.length) - 10);
-    ROOMS.forEach((r, i) => out.push(tile(P, 6 + i * (h + 10), W - 2 * P, h, r.icon, r.name, GO(`z${r.key}`, 1))));
+    ROOMS.forEach((r, i) => out.push(iconRow(6 + i * (h + 10), h, r.icon, r.name, GO(`z${r.key}`, 1))));
     const y = 6 + ROOMS.length * (h + 10) + 6;
-    out.push(tile(P, y, W - 2 * P, Math.min(100, H - y - 8), 'thermostat', 'Climate', GO('zhome_climate', 1)));
+    out.push(iconRow(y, Math.min(h, H - y - 8), 'thermostat', 'Climate', GO('zhome_climate', 1)));
     return out.join('');
   }
 });
