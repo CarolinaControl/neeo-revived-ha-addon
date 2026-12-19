@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.1 (2026-12-19)
+- Living Room: MUTE mutes and unmutes the Denon's zone 2 (VOL still zone 1). New TV option `volume.mute`.
+
 ## 0.6.0 (2026-12-19)
 - Security: the Rooms list's last row (Climate is still on every room). Camera stills two a row, each refreshed about
   every 20 s while shown; tap one for a 448 x 252 picture every 5 s, OK or Refresh for a new one now, LEFT / RIGHT or

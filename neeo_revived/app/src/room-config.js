@@ -12,7 +12,8 @@
 // A TV:
 //   name, media (its media_player: state, source, power), power: extra entities switched on and off with it
 //   keys: { style: 'samsung' | 'androidtv', remote } - where the arrow, OK, BACK, MENU and CH keys go (none: no keys)
-//   volume: { media, step } - VOL / MUTE go to this media_player (a receiver); without it they go to the keys' remote
+//   volume: { media, step, mute } - VOL / MUTE go to this media_player (a receiver); without it they go to the keys' remote;
+//     mute: another media_player for MUTE alone (e.g. the receiver's zone 2)
 //   inputs: [[source, label]] buttons that select a source on `inputsOn` (default: media)
 //   layout: 'big' = the inputs and Art as four big buttons, no power or remote-key buttons (POWER key turns it off)
 //   art: Frame art mode switch; artLabel: its big button's name (default 'Art')
@@ -114,7 +115,7 @@ export const ROOMS = [
         name: 'Living Room TV', media: 'media_player.85_qled_tv',
         power: ['media_player.living_room_denon_avr_s970h_denon_reciever', 'media_player.living_room_google_stream'],
         keys: { style: 'androidtv', remote: 'remote.living_room_google_stream' },
-        volume: { media: 'media_player.living_room_denon_avr_s970h_denon_reciever' },
+        volume: { media: 'media_player.living_room_denon_avr_s970h_denon_reciever', mute: 'media_player.living_room_denon_avr_s970h' }, // MUTE = zone 2
         inputsOn: 'media_player.living_room_denon_avr_s970h_denon_reciever',
         inputs: [['Living Room TV', 'Google TV'], ['TV Audio', 'TV Audio'], ['Game', 'Game'], ['Blu-ray', 'Blu-ray'], ['Media Player', 'Media'], ['Bluetooth', 'Bluetooth']]
       }
