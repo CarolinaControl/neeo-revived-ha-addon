@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.7 (2026-12-19)
+- Living Room: the Christmas tree tile is replaced by Ambilight, which opens its own screen: Ambilight On / Off,
+  an Ambilight brightness slider (number.tv_ambilight_brightness) and Warm white On / Off with a brightness slider
+  (light.wled). New room option `panels` (switch, number and light rows).
+
 ## 0.6.6 (2026-12-19)
 - Living Room lights: Kitchen is all the kitchen lights (cans, island, cabinets) as one row; its slider, On / Off and
   colour screen set all three. A light's `id` may be a list.

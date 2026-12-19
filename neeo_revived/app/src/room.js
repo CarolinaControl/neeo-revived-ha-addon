@@ -23,7 +23,7 @@ import { CAMERAS } from './config.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS, SECURITY } from './room-config.js';
 
-export const GUI_LAYOUT = 221; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 222; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -314,7 +314,8 @@ for (const r of ROOMS) {
         ...(r.lights?.length ? [['light', 'Lights', GO(`z${r.key}_lights`, 1), lit]] : []),
         ...(r.blinds?.length ? [['open', r.blinds.length > 4 ? 'All blinds' : 'Blinds', GO(`z${r.key}_blinds`, 1), false]] : []),
         ['thermostat', 'Climate', GO(`z${r.key}_climate`, 1), false],
-        ...(r.toggles ?? []).map((t, i) => [t.icon ?? 'room', `${t.name} ${isOn(t.id) ? 'on' : 'off'}`, TA(`zzg.${r.key}.${i}`), isOn(t.id)])
+        ...(r.toggles ?? []).map((t, i) => [t.icon ?? 'room', `${t.name} ${isOn(t.id) ? 'on' : 'off'}`, TA(`zzg.${r.key}.${i}`), isOn(t.id)]),
+        ...(r.panels ?? []).map((pn, j) => [pn.icon ?? 'room', pn.state ? `${pn.name} ${isOn(pn.state) ? 'on' : 'off'}` : pn.name, GO(`z${r.key}_p${j}`, 1), pn.state ? isOn(pn.state) : false])
       ];
       out.push(label(y, 'Room')); y += 26;
       const allOffH = r.allOff?.length ? 68 : 0;
@@ -333,6 +334,7 @@ for (const r of ROOMS) {
   if (r.lights?.length) def(`z${r.key}_lights`, { title: `${r.name} lights`, parent: `z${r.key}`, room: r.key, keys: { ...roomKeys, ...tvAll }, body: () => lightsBody(r) });
   // every light (of the first four) gets its own screen; the Lights list links to it when the light has white tones or colour
   (r.lights ?? []).slice(0, MAX_LIGHTS).forEach((l, i) => def(`z${r.key}_light${i}`, { title: l.name, parent: `z${r.key}_lights`, room: r.key, keys: { ...roomKeys, ...tvAll }, body: () => lightBody(r, i) }));
+  (r.panels ?? []).forEach((pn, j) => def(`z${r.key}_p${j}`, { title: pn.name, parent: `z${r.key}`, room: r.key, keys: { ...roomKeys, ...tvAll }, body: () => panelBody(r, j) }));
   if (r.blinds?.length) def(`z${r.key}_blinds`, { title: r.blinds.length > 4 ? 'All blinds' : `${r.name} blinds`, parent: `z${r.key}`, room: r.key, keys: { ...roomKeys, ...tvAll }, body: () => blindsBody(r) });
   def(`z${r.key}_climate`, { title: 'Climate', parent: `z${r.key}`, room: r.key, keys: { ...roomKeys, ...climateKeys(), ...tvAll }, body: climateBody });
 }
@@ -410,6 +412,39 @@ function lightsBody(r) {
     out.push(slider(40, y + step - 40, W - 80, `k.sl.${r.key}.${i}`, TA(`zzsl.${r.key}.${i}`)));
     y += step;
   });
+  return out.join('');
+}
+// ── panels: a screen of switches, number sliders and lights (e.g. a TV's ambient light) ─────────
+// A row's slider id is zzsn.<room>.<panel * 10 + row>; its knob variable k.sn.<room>.<same>.
+const panelRow = (r, n) => r?.panels?.[Math.floor(n / 10)]?.rows?.[n % 10];
+const numRange = (id) => { const lo = Number(at(id, 'min') ?? 0), hi = Number(at(id, 'max') ?? 100); return hi > lo ? [lo, hi] : [0, 100]; };
+const numKnob = (id) => {
+  const o = setLevels.get(id);
+  if (o && Date.now() < o.until) return o.v;
+  const [lo, hi] = numRange(id), v = Number(st(id));
+  return isFinite(v) ? Math.max(0, Math.min(100, Math.round(((v - lo) / (hi - lo)) * 100))) : 0;
+};
+const rowKnob = (row) => (row.number ? numKnob(row.number) : row.light ? levelOf(row.light) : null);
+function panelBody(r, j) {
+  const pn = r.panels[j], out = [];
+  let y = 6;
+  (pn.rows ?? []).slice(0, 6).forEach((row, k) => {
+    const n = j * 10 + k, id = row.switch ?? row.light ?? row.number, off = st(id) === 'unavailable';
+    if (row.switch || row.light) {
+      const p = row.light ? levelOf(id) : null, on = isOn(id);
+      out.push(text(P, y + 4, 230, 30, row.name, { font: 'normal', color: c.ink0 }));
+      out.push(text(P + 230, y + 4, 106, 30, off ? 'offline' : row.light ? (p ? `${p}%` : 'off') : on ? 'on' : 'off', { font: 'normal', color: on ? c.amber : c.ink2, align: 'Right' }));
+      out.push(btn(W - P - 100, y, 100, 40, on ? 'On' : 'Off', TA(`zzpt.${r.key}.${n}`), { on, font: 'small' }));
+      if (row.light) { out.push(slider(40, y + 64, W - 80, `k.sn.${r.key}.${n}`, TA(`zzsn.${r.key}.${n}`))); y += 104; } else y += 64;
+    } else if (row.number) {
+      const v = Number(st(id)), unit = at(id, 'unit_of_measurement') ?? '';
+      out.push(text(P, y + 4, 300, 30, row.name, { font: 'normal', color: c.ink0 }));
+      out.push(text(W - P - 120, y + 4, 120, 30, off || !isFinite(v) ? 'offline' : `${Math.round(v)}${unit}`, { font: 'normal', color: c.ink2, align: 'Right' }));
+      out.push(slider(40, y + 64, W - 80, `k.sn.${r.key}.${n}`, TA(`zzsn.${r.key}.${n}`)));
+      y += 104;
+    }
+  });
+  if (pn.note) out.push(text(P, y + 4, W - 2 * P, 24, pn.note, { color: c.ink2 }));
   return out.join('');
 }
 function lightBody(r, i) {
@@ -542,7 +577,7 @@ dgram.Socket.prototype.emit = function (ev, msg, rinfo, ...rest) {
   const raw = Buffer.isBuffer(msg) ? msg.toString('utf8') : String(msg);
   return ctx.run({ who: addr(rinfo.address), raw }, () => {
     // a slider's datagram may carry its value after the id: handle it here, whatever its shape
-    if (/zzs[lht]\.[a-z0-9]+\.\d+/.test(raw)) { sliderRaw(raw, 'udp'); return true; }
+    if (/zzs[lhtn]\.[a-z0-9]+\.\d+/.test(raw)) { sliderRaw(raw, 'udp'); return true; }
     return udpEmit.call(this, ev, msg, rinfo, ...rest);
   });
 };
@@ -602,6 +637,11 @@ function sliderVars(id) {
     const r = roomById[one[1]], l = r?.lights?.[Number(one[2])];
     return l ? [[`k.sl.${r.key}.${one[2]}`, levelOf(l.id)], ...(hasCt(l.id) ? [[`k.st.${r.key}.${one[2]}`, tonePos(l.id)]] : [])] : [];
   }
+  const pm = /^z([a-z0-9]+)_p(\d+)$/.exec(id);
+  if (pm) {
+    const r = roomById[pm[1]], j = Number(pm[2]);
+    return (r?.panels?.[j]?.rows ?? []).slice(0, 6).flatMap((row, k) => (row.number || row.light ? [[`k.sn.${r.key}.${j * 10 + k}`, rowKnob(row)]] : []));
+  }
   const m = /^z([a-z0-9]+)_(lights|blinds)$/.exec(id), r = m && roomById[m[1]];
   if (!r) return [];
   return m[2] === 'lights'
@@ -650,16 +690,31 @@ const wait = (ms) => new Promise((r) => setTimeout(r, isDry() ? 0 : ms));
 let sliderLogs = 0;
 const pendingLevel = new Map();
 function sliderRaw(raw, via) {
-  const m = /(zz(sl|sh|st)\.([a-z0-9]+)\.(\d+))/.exec(raw);
+  const m = /(zz(sl|sh|st|sn)\.([a-z0-9]+)\.(\d+))/.exec(raw);
   if (!m) return;
   const after = raw.slice(m.index + m[1].length);
   const vm = /-?\d+(?:\.\d+)?/.exec(after);
   if (sliderLogs++ < 20) log(`slider ${via} raw ${JSON.stringify(raw.slice(0, 200))} -> ${m[1]} value ${vm ? vm[0] : 'none'}`);
   if (!vm) return;
   const r = roomById[m[3]], shade = m[2] === 'sh';
+  const knob = Math.max(0, Math.min(100, Math.round(Number(vm[0]))));
+  if (m[2] === 'sn') { // a panel row: a number over its range, or a light's brightness
+    const row = panelRow(r, Number(m[4])), id = row?.number ?? row?.light;
+    if (!id) return;
+    setLevels.set(id, { v: knob, until: Date.now() + 4000 });
+    clearTimeout(pendingLevel.get(id));
+    pendingLevel.set(id, setTimeout(() => {
+      pendingLevel.delete(id);
+      if (row.number) {
+        const [lo, hi] = numRange(id), step = Number(at(id, 'step') ?? 1) || 1;
+        call('number', 'set_value', { value: Math.max(lo, Math.min(hi, Math.round((lo + (knob / 100) * (hi - lo)) / step) * step)) }, ent(id));
+      } else if (knob === 0) call('light', 'turn_off', {}, ent(id)); else call('light', 'turn_on', { brightness_pct: knob }, ent(id));
+    }, isDry() ? 0 : 250));
+    R().vars?.set(`k.sn.${r.key}.${m[4]}`, knob);
+    return;
+  }
   const e = shade ? r?.blinds?.[Number(m[4])] : r?.lights?.[Number(m[4])];
   if (!e) return;
-  const knob = Math.max(0, Math.min(100, Math.round(Number(vm[0]))));
   if (m[2] === 'st') {
     // white tone: 0 = warmest, 100 = coolest of what the light can do
     const [lo, hi] = kRange(e.id), kelvin = Math.round(lo + (knob / 100) * (hi - lo));
@@ -730,7 +785,15 @@ export function uiAction(id) {
       }
       case 'k': keyAction(p[1], p[2]); return; // keys change nothing on screen
       case 'cam': { const i = Number(p[1]); if (CAMS[i] && throttle(`cam${i}`, 1000)) camBump.set(i, Date.now()); break; }
-      case 'sl': case 'sh': case 'st': sliderRaw(ctx.getStore()?.raw && /zzs[lht]/.test(ctx.getStore().raw) ? ctx.getStore().raw : id, 'http'); return;
+      case 'sl': case 'sh': case 'st': case 'sn': sliderRaw(ctx.getStore()?.raw && /zzs[lhtn]/.test(ctx.getStore().raw) ? ctx.getStore().raw : id, 'http'); return;
+      case 'pt': {
+        const row = panelRow(r, Number(p[2])), id = row?.switch ?? row?.light;
+        if (!id || !throttle(`pt.${id}`, 400)) break;
+        if (isOn(id)) call('homeassistant', 'turn_off', {}, ent(id));
+        else if (row.light) call('light', 'turn_on', { ...(row.onData ?? {}) }, ent(id)); // onData: e.g. which colour 'on' means
+        else call('homeassistant', 'turn_on', {}, ent(id));
+        break;
+      }
       case 'lc': { const l = r?.lights?.[Number(p[2])], sw = SWATCHES[Number(p[3])]; if (l && sw) call('light', 'turn_on', { hs_color: [sw[1], sw[2]] }, ent(l.id)); break; }
       case 'lw': { const l = r?.lights?.[Number(p[2])], wv = WHITES[Number(p[3])]; if (l && wv) call('light', 'turn_on', { color_temp_kelvin: wv[1] }, ent(l.id)); break; }
       default: log(`unknown action ${id}`); return;
@@ -822,6 +885,7 @@ export const WATCH = [...new Set([
   ...ROOMS.flatMap((r) => [
     ...(r.activities ?? []).map((a) => a.id), ...(r.lights ?? []).flatMap((l) => [].concat(l.id)), ...(r.allOff ?? []), ...(r.scenes ?? []).map((s) => s.id),
     ...(r.blinds ?? []).map((b) => b.id), ...(r.toggles ?? []).map((t) => t.id),
+    ...(r.panels ?? []).flatMap((pn) => [pn.state, ...(pn.rows ?? []).map((x) => x.switch ?? x.number ?? x.light)].filter(Boolean)),
     ...(r.tvs ?? []).flatMap((t) => [t.media, ...(t.power ?? []), t.keys?.remote, t.volume?.media, t.inputsOn, t.art, t.matrix?.sensor].filter(Boolean))
   ]),
   ...CLIMATES.flatMap((x) => [x.id, x.humidity].filter(Boolean))

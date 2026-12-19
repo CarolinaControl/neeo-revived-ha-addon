@@ -514,5 +514,32 @@
    "max_color_temp_kelvin": 6535,
    "friendly_name": "Stair Light"
   }
+ },
+ "switch.tv_ambilight": {
+  "state": "off",
+  "attributes": {
+   "friendly_name": "TV Ambilight"
+  }
+ },
+ "number.tv_ambilight_brightness": {
+  "state": "100.0",
+  "attributes": {
+   "friendly_name": "TV Ambilight Brightness",
+   "min": 5.0,
+   "max": 100.0,
+   "step": 1.0,
+   "unit_of_measurement": "%"
+  }
+ },
+ "light.wled": {
+  "state": "on",
+  "attributes": {
+   "friendly_name": "WLED",
+   "brightness": 255,
+   "color_mode": "rgbw",
+   "supported_color_modes": [
+    "rgbw"
+   ]
+  }
  }
 }

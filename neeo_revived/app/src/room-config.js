@@ -8,6 +8,9 @@
 //   lights: { id, name } (up to 6; 5 fit beside 6 scenes); id may be a list: several lights as one row, scenes: { id, name } (at most 8), allOff: lights "All lights off" switches off
 //   keysTv: index of a TV that gets the remote's TV keys on every screen of the room (optional)
 //   blinds: { id, name } (at most 8), toggles: extra tiles that toggle one entity { id, name, icon }
+//   panels: extra tiles that open a screen of rows { name, icon, state (lights the tile), rows, note }; a row is
+//     { name, switch } (On / Off), { name, number } (a slider over the number's range) or { name, light, onData } (On / Off
+//     and a brightness slider; onData goes with turn_on); at most 6 rows
 //
 // A TV:
 //   name, media (its media_player: state, source, power), power: extra entities switched on and off with it
@@ -143,7 +146,17 @@ export const ROOMS = [
     blinds: [SHADES.driveway, SHADES.frontDoor, SHADES.dining, SHADES.kitchen],
     toggles: [
       { id: 'fan.living_room_ceiling_fan', name: 'Ceiling fan', icon: 'refresh' },
-      { id: 'switch.christmas_tree', name: 'Christmas tree', icon: 'flower' }
+    ],
+    panels: [
+      {
+        name: 'Ambilight', icon: 'lamp', state: 'switch.tv_ambilight',
+        rows: [
+          { name: 'Ambilight', switch: 'switch.tv_ambilight' },
+          { name: 'Ambilight brightness', number: 'number.tv_ambilight_brightness' },
+          { name: 'Warm white', light: 'light.wled', onData: { effect: 'Solid', rgbw_color: [0, 0, 0, 255] } } // WLED's white channel
+        ],
+        note: 'Warm white shows when Ambilight is off'
+      }
     ]
   },
   {

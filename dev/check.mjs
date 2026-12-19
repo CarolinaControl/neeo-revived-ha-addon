@@ -183,9 +183,9 @@ for (const x of Object.values(contents)) for (const m of x.matchAll(/image="neeo
 }
 const fontPx = { small: 16, normal: 23, normallight: 23, large: 32, largelight: 32, xlargelight: 54, symbol: 58, smallsymbol: 30 };
 const col = (v) => (v && v.length === 9 ? '#' + v.slice(3) : v);
-const ICON = { e00d: 'TV', e071: 'LIGHT', e032: 'TEMP', e08a: 'OPEN', e069: 'FAN', e034: '<', e016: 'BED', e04e: 'SOFA', e059: 'KITCHEN', e088: 'HOUSE', e05e: 'TREE' };
+const ICON = { e00d: 'TV', e071: 'LIGHT', e032: 'TEMP', e08a: 'OPEN', e069: 'FAN', e034: '<', e016: 'BED', e04e: 'SOFA', e059: 'KITCHEN', e088: 'HOUSE', e05e: 'TREE', e073: 'LAMP' };
 // stand-ins for the remote's own icon font in the preview: the nearest Lucide icon
-const LUCIDE = { e00d: 'tv', e071: 'lightbulb', e032: 'thermometer', e08a: 'blinds', e069: 'fan', e016: 'bed-double', e04e: 'sofa', e059: 'cooking-pot', e088: 'house', e05e: 'tree-pine', e028: 'power' };
+const LUCIDE = { e00d: 'tv', e071: 'lightbulb', e032: 'thermometer', e08a: 'blinds', e069: 'fan', e016: 'bed-double', e04e: 'sofa', e059: 'cooking-pot', e088: 'house', e05e: 'tree-pine', e028: 'power', e073: 'lamp' };
 const lucideSvg = (code, color) => {
   try {
     const f = join(nm, 'lucide-static/icons', `${LUCIDE[code]}.svg`);
