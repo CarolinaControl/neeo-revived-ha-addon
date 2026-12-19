@@ -22,7 +22,7 @@ import { card } from './cards.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS } from './room-config.js';
 
-export const GUI_LAYOUT = 214; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 215; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -308,7 +308,7 @@ function tvBigBody(r, i) {
   out.push(text(P, y, W - 2 * P, 26, tvSummary(tv), { font: 'normal', color: on ? c.ink0 : c.ink2 })); y += 36;
   const big = [
     ...(tv.inputs ?? []).map(([k, name], j) => ({ label: name, click: TA(`zzt.${ref}.in.${j}`), on: on && src === k, font: 'large' })),
-    ...(tv.art ? [{ label: 'Art', click: TA(`zzt.${ref}.art`), on: isOn(tv.art), font: 'large' }] : [])
+    ...(tv.art ? [{ label: tv.artLabel ?? 'Art', click: TA(`zzt.${ref}.art`), on: isOn(tv.art), font: 'large' }] : [])
   ];
   const [x, ny] = grid(y, 104, big, 2, G);
   out.push(x); y = ny + 8;

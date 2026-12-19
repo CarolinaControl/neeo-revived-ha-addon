@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.4 (2026-12-19)
+- Frame 65 big buttons renamed: Game Console and Art Mode. New TV option `artLabel` names the art button.
+
 ## 0.5.3 (2026-12-19)
 - Light colour: tap a light's name for its own screen with brightness, a warm-to-cool white slider, Warm / Neutral / Daylight, and eight colour swatches (only what the light supports).
 

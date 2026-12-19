@@ -146,7 +146,7 @@ export const ROOMS = [
 | `keys` | `{ style: 'samsung' \| 'androidtv', remote }`: where arrows, OK, BACK, MENU go |
 | `volume` | `{ media, step }`: VOL / MUTE to a receiver instead of the TV |
 | `inputs`, `inputsOn` | `[[source, label], ...]` and the `media_player` that switches them (default `media`) |
-| `art` | A Samsung Frame's art mode switch |
+| `art`, `artLabel` | A Samsung Frame's art mode switch, and the name on its big button (default `Art`) |
 | `matrix` | `{ output, sensor, input }`: the HDMI matrix output feeding it, its sensor, the TV input it is wired to |
 | `layout: 'big'` | Inputs and Art as four big buttons, no power button (POWER turns the TV off) |
 | `buttons`, `powerOnSteps` | Extra service buttons; what follows a power on (`wait`, `source`, `route`) |

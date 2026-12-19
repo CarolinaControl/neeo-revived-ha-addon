@@ -15,7 +15,7 @@
 //   volume: { media, step } - VOL / MUTE go to this media_player (a receiver); without it they go to the keys' remote
 //   inputs: [[source, label]] buttons that select a source on `inputsOn` (default: media)
 //   layout: 'big' = the inputs and Art as four big buttons, no power or remote-key buttons (POWER key turns it off)
-//   art: Frame art mode switch
+//   art: Frame art mode switch; artLabel: its big button's name (default 'Art')
 //   matrix: { output, sensor, input } - OREI output feeding the TV, its sensor, the TV input it is wired to
 //   buttons: extra buttons on the TV screen: { label, service: 'domain.service', id }
 //   powerOnSteps: what follows a power on, in order: { wait: ms } | { source: name } | { route: matrix input }
@@ -56,8 +56,8 @@ export const ROOMS = [
     tvs: [
       {
         name: 'Frame 65', media: 'media_player.65_frame_tv', keys: { style: 'samsung', remote: 'remote.65_frame_tv' },
-        layout: 'big', art: 'switch.kevin_bedroom_65_frame_tv_art_mode',
-        inputs: [['HDMI 1', 'Matrix'], ['HDMI 2', 'Google TV'], ['HDMI 4', 'Game']],
+        layout: 'big', art: 'switch.kevin_bedroom_65_frame_tv_art_mode', artLabel: 'Art Mode',
+        inputs: [['HDMI 1', 'Matrix'], ['HDMI 2', 'Google TV'], ['HDMI 4', 'Game Console']],
         matrix: { output: 5, sensor: 'sensor.orei_output_5', input: 'HDMI 1' }
       },
       {
