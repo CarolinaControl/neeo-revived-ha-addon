@@ -22,7 +22,7 @@ import { card } from './cards.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS } from './room-config.js';
 
-export const GUI_LAYOUT = 209; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 210; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -323,7 +323,7 @@ function blindsBody(r) {
     const all = (w) => (list.length > 2 ? `${w} all` : `${w} both`);
     out.push(row(Math.min(y + 6, H - 62), 56, [{ label: all('Open'), click: TA(`zzb.${r.key}.all.open`) }, { label: all('Stop'), click: TA(`zzb.${r.key}.all.stop`) }, { label: all('Close'), click: TA(`zzb.${r.key}.all.close`) }].map((x) => ({ ...x, font: 'small' }))));
   }
-  out.push(text(P, H - 2 - 22 + 0, W - 2 * P, 20, compact ? '' : 'Slider: left closed, right open', { color: c.ink2 }));
+  out.push(text(P, H - 2 - 22 + 0, W - 2 * P, 20, compact ? '' : 'Slider: left open, right closed', { color: c.ink2 }));
   return out.join('');
 }
 function climateKeys() {
@@ -436,7 +436,8 @@ function sliderVars(id) {
   if (!r) return [];
   return m[2] === 'lights'
     ? (r.lights ?? []).slice(0, 4).map((l, i) => [`k.sl.${r.key}.${i}`, levelOf(l.id)])
-    : (r.blinds ?? []).slice(0, 8).map((b, i) => [`k.sh.${r.key}.${i}`, Math.round(shadeLevelOf(b.id))]);
+    // shade sliders run open (left) to closed (right): the knob is at 100 - position
+    : (r.blinds ?? []).slice(0, 8).map((b, i) => [`k.sh.${r.key}.${i}`, 100 - Math.round(shadeLevelOf(b.id))]);
 }
 export function uiGuidata({ peek } = {}) {
   if (peek) return screenContent(SCREENS[peek] ? peek : `z${peek}`);
@@ -486,7 +487,8 @@ function sliderRaw(raw, via) {
   const r = roomById[m[3]], shade = m[2] === 'sh';
   const e = shade ? r?.blinds?.[Number(m[4])] : r?.lights?.[Number(m[4])];
   if (!e) return;
-  const v = Math.max(0, Math.min(100, Math.round(Number(vm[0]))));
+  const knob = Math.max(0, Math.min(100, Math.round(Number(vm[0]))));
+  const v = shade ? 100 - knob : knob; // shade sliders: left open, right closed
   // a light's level stands 4 s; a shade's until it gets there (at most 30 s: shades are slow)
   setLevels.set(e.id, { v, until: Date.now() + (shade ? 30_000 : 4000) });
   // a drag may send several values: the last one within 250 ms wins
@@ -496,7 +498,7 @@ function sliderRaw(raw, via) {
     if (shade) call('cover', 'set_cover_position', { position: v }, ent(e.id));
     else if (v === 0) call('light', 'turn_off', {}, ent(e.id)); else call('light', 'turn_on', { brightness_pct: v }, ent(e.id));
   }, isDry() ? 0 : 250));
-  const S = R(); S.vars?.set(`k.${m[2]}.${r.key}.${m[4]}`, v); // the remote already shows it there
+  const S = R(); S.vars?.set(`k.${m[2]}.${r.key}.${m[4]}`, knob); // the remote already shows it there
 }
 
 /** Run one TriggerAction id. Returns at once; HA calls run in the background. */
