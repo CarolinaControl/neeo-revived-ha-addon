@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.5 (2026-12-19)
+- Colour buttons on a light's screen are bigger: two a row, filling the rest of the screen.
+
 ## 0.5.4 (2026-12-19)
 - Frame 65 big buttons renamed: Game Console and Art Mode. New TV option `artLabel` names the art button.
 

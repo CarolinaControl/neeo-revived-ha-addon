@@ -22,7 +22,7 @@ import { card } from './cards.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS } from './room-config.js';
 
-export const GUI_LAYOUT = 215; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 216; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -128,8 +128,8 @@ const hsvHex = (h, s, v = 1) => {
 /** A colour swatch: the button is the colour; a white frame marks the light's current colour. */
 const swatch = (x, y, w, h, hex, name, click, sel) =>
   `<button x="${x}" y="${y}" height="${h}" width="${w}" alignment="Center" edgeRadius="14" onClick="${esc(click)}" backgroundColor="${A(hex)}" activeBackgroundColor="${A(mix(hex, '#000000', 0.25))}"`
-  + ` frameColor="${sel ? '#FFFFFFFF' : '#00000000'}" font="small" text="${esc(asc(name))}" textColor="${A(hsvLight(hex) ? '#1a1a1a' : '#ffffff')}" activeTextColor="${A(hsvLight(hex) ? '#1a1a1a' : '#ffffff')}"/>`;
-const hsvLight = (hex) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 150; };
+  + ` frameColor="${sel ? '#FFFFFFFF' : '#00000000'}" font="normal" text="${esc(asc(name))}" textColor="${A(hsvLight(hex) ? '#1a1a1a' : '#ffffff')}" activeTextColor="${A(hsvLight(hex) ? '#1a1a1a' : '#ffffff')}"/>`;
+const hsvLight = (hex) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 140; };
 /** A light's name as a link to its own screen (a frameless native button, text on the left). */
 const nameLink = (x, y, w, h, label, click) =>
   `<button x="${x}" y="${y}" height="${h}" width="${w}" alignment="Left" onClick="${esc(click)}" frameColor="#00000000" activeBackgroundColor="${A(c.lit)}" edgeRadius="10" font="normal" text="${esc(asc(label, 30))}" textColor="${A(c.ink0)}" activeTextColor="${A(c.ink0)}"/>`;
@@ -357,10 +357,12 @@ function lightBody(r, i) {
   }
   if (hasColor(id)) {
     out.push(label(y, 'Colour')); y += 26;
-    const w = Math.floor((W - 2 * P - 3 * 8) / 4);
+    // two a row, as tall as the rest of the screen allows (up to 100 px)
+    const gap = 12, rows = Math.ceil(SWATCHES.length / 2);
+    const sh = Math.max(58, Math.min(100, Math.floor((H - y - 8 + gap) / rows) - gap));
     SWATCHES.forEach(([n, h, sat], j) => {
       const sel = p > 0 && mode !== 'color_temp' && hs && Math.min(Math.abs(hs[0] - h), 360 - Math.abs(hs[0] - h)) < 15 && hs[1] > 45;
-      out.push(swatch(P + (j % 4) * (w + 8), y + Math.floor(j / 4) * 66, w, 58, hsvHex(h, sat), n, TA(`zzlc.${r.key}.${i}.${j}`), sel));
+      out.push(swatch(P + (j % 2) * (COL2 + G), y + Math.floor(j / 2) * (sh + gap), COL2, sh, hsvHex(h, sat), n, TA(`zzlc.${r.key}.${i}.${j}`), sel));
     });
   }
   return out.join('');
