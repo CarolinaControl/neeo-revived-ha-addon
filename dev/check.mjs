@@ -68,6 +68,7 @@ for (const name of room.screenNames()) {
   contents[name] = x;
   wellFormed(x, name);
   if (x.length > 12_000) fail(`${name}: ${x.length} B (over 12 kB)`);
+  let big = 0;
   for (const m of x.matchAll(/<(button|textView|progressBar)\b[^>]*>/g)) {
     const a = attrs(m[0]), xx = +a.x, y = +a.y, w = +a.width, h = +a.height;
     if (![xx, y, w, h].every(Number.isFinite)) fail(`${name}: element without geometry ${m[0].slice(0, 80)}`);
@@ -75,7 +76,10 @@ for (const name of room.screenNames()) {
     if (a.text && /[^\x20-\x7E]/.test(a.text)) fail(`${name}: non-ASCII text ${a.text}`);
     if (/image=/.test(m[0]) && !/placeholderText="[^"]+"/.test(m[0])) fail(`${name}: image button without placeholderText`);
     if (/image=/.test(m[0]) && w * h * 4 > 300_000) fail(`${name}: picture ${w}x${h} too big for its image slot`);
+    if (/image=/.test(m[0]) && w * h * 4 > 139_000) big++;
   }
+  // the remote has 16 slots of 300 000 B; more than 2 such pictures on a screen made it re-fetch them in a loop
+  if (big > 2) fail(`${name}: ${big} pictures over 139 000 B decoded (the 300 000 B slots): they will flicker`);
   for (const m of x.matchAll(/ChangeScreen\('([^']+)'/g)) if (!gui.includes(`id="${m[1]}"`)) fail(`${name}: ChangeScreen to unknown ${m[1]}`);
 }
 

@@ -22,7 +22,7 @@ import { card } from './cards.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS } from './room-config.js';
 
-export const GUI_LAYOUT = 205; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 206; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -87,10 +87,10 @@ const PIC_ICONS = { bed: 'bed-double', sofa: 'sofa', kitchen: 'cooking-pot', doo
 /** One picture button: a white icon on the left, the name in white beside it, on the firmware's own dark background
  *  (so the pressed colour still works). The placeholder shows the name until the picture has arrived. */
 function picRow(x, y, w, h, icon, name, click) {
-  const z = Math.min(44, Math.round(h * 0.42));
+  const z = Math.min(40, Math.round(h * 0.45));
   const url = card({ w, h, ops: [
     { o: 'i', n: icon, x: 26, y: Math.round((h - z) / 2), z, c: c.ink0 },
-    { o: 't', x: 26 + z + 22, y: Math.round(h / 2 + 11), w: w - (26 + z + 22) - 16, s: name, z: 30, wt: 600, c: c.ink0 }
+    { o: 't', x: 26 + z + 22, y: Math.round(h / 2 + 10), w: w - (26 + z + 22) - 16, s: name, z: 28, wt: 600, c: c.ink0 }
   ] });
   return `<button image="${url}" placeholderText="${esc(asc(name) || '.')}" placeholderTextColor="${A(c.ink2)}" onClick="${esc(click)}" x="${x}" y="${y}" width="${w}" height="${h}"`
     + ` backgroundColor="${A(c.surface)}" activeBackgroundColor="${A(c.lit)}" edgeRadius="18"/>`;
@@ -173,10 +173,11 @@ def('zhome', {
   title: 'Rooms', parent: null, room: null, keys: { ...SETTINGS },
   body() {
     const out = [];
-    const h = Math.min(104, Math.floor((H - 130) / ROOMS.length) - 10);
-    ROOMS.forEach((r, i) => out.push(picRow(P, 6 + i * (h + 10), W - 2 * P, h, ROOM_PIC[r.icon] ?? 'home', r.name, GO(`z${r.key}`, 1))));
-    const y = 6 + ROOMS.length * (h + 10) + 6;
-    out.push(picRow(P, y, W - 2 * P, Math.min(h, H - y - 8), 'thermometer', 'Climate', GO('zhome_climate', 1)));
+    // 448 x 76 = 136 192 B decoded: the 139 000 B image slots (forty of them). Taller rows fall in the sixteen 300 000 B
+    // slots, and five of those at once made the remote drop and re-fetch them in a loop (flicker; KNOWLEDGE round 9).
+    const h = 76, gap = 14;
+    ROOMS.forEach((r, i) => out.push(picRow(P, 10 + i * (h + gap), W - 2 * P, h, ROOM_PIC[r.icon] ?? 'home', r.name, GO(`z${r.key}`, 1))));
+    out.push(picRow(P, 10 + ROOMS.length * (h + gap) + 10, W - 2 * P, h, 'thermometer', 'Climate', GO('zhome_climate', 1)));
     return out.join('');
   }
 });
