@@ -32,7 +32,7 @@ starts on a **Rooms** list: Kevin's Room, Living Room, Kitchen and Front Door, p
 (activities and tiles), a screen per TV (power, art mode, inputs, OREI matrix sources, remote keys), Lights (scenes and
 levels), Blinds and Climate. They use only the remote's built-in fonts and icons, so stock remote firmware is enough.
 
-Keys: HOME = Rooms, HOME held = the last room used, CH+ / CH- = next / previous room, MENU held on Rooms or a room's home = the remote's Settings (Reload).
+Keys: HOME = back one screen, HOME held = the Rooms list, CH+ / CH- = next / previous room, MENU held on Rooms or a room's home = the remote's Settings (Reload).
 On a TV screen the arrows, OK, BACK, MENU, VOL and CH go to that TV; elsewhere VOL / MUTE drive the room's main TV and
 POWER switches it.
 

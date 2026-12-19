@@ -8,7 +8,7 @@
 // 70 px header, one empty live area `<id>_live`); what it shows is sent in guidata as <screenContent id="<id>_live">,
 // for the screen the remote is on, when it changed (or every 30 s). The remote says where it is with each screen's
 // onLoad TriggerAction('zzon.<id>').
-// Keys everywhere: HOME = Rooms, HOME held = the last room used, CH+ / CH- = next / previous room, MENU held (Rooms and room homes) = the remote's Settings.
+// Keys everywhere: HOME = back one screen, HOME held = the Rooms list, CH+ / CH- = next / previous room, MENU held (Rooms and room homes) = the remote's Settings.
 // Firmware rules kept (docs/KNOWLEDGE.md 8e/8g): ASCII text only, no [[variables]], every ChangeScreen target exists.
 
 import { readFileSync } from 'node:fs';
@@ -22,7 +22,7 @@ import { card } from './cards.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS } from './room-config.js';
 
-export const GUI_LAYOUT = 210; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 211; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -258,7 +258,7 @@ function tvBody(r, i) {
   }
   if (tv.keys && y + 108 <= H) {
     out.push(row(y, 52, [{ label: 'Home', click: K(ref, 'home'), font: 'small' }, { label: 'Back', click: K(ref, 'back'), font: 'small' }, { label: 'Mute', click: K(ref, 'mute'), font: 'small' }])); y += 60;
-    out.push(text(P, y, W - 2 * P, 24, 'Arrows, OK, BACK, MENU, VOL: this TV. CH: rooms', { color: c.ink2 }));
+    out.push(text(P, y, W - 2 * P, 24, 'Arrows, OK, BACK, MENU, VOL: this TV. HOME: back', { color: c.ink2 }));
   } else if (tv.keys) out.push(text(P, Math.min(y, H - 26), W - 2 * P, 24, 'Arrows, OK, BACK, MENU, VOL: this TV', { color: c.ink2 }));
   return out.join('');
 }
@@ -364,7 +364,8 @@ export function uiGuiXml() {
   for (const [id, d] of Object.entries(SCREENS)) {
     const back = d.parent ? GO(d.parent, -1) : null;
     const keys = {
-      HOME: { p: GO('zhome', id === 'zhome' ? 0 : -1), lp: TA('zzlast') },
+      // HOME = back one screen (as the header arrow); held = the Rooms list from anywhere
+      HOME: { ...(back ? { p: back } : {}), ...(id === 'zhome' ? {} : { lp: GO('zhome', -1) }) },
       POWER: { lp: "ShowPopup('PowerOffConfirm')" },
       ...(back ? { BACK: { p: back } } : {}),
       ...d.keys,
