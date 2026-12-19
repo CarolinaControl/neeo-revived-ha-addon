@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.8 (2026-12-19)
+- Living Room lights: the scenes are the Main Floor dashboard's three (Lights Bright, Mood Lights, Lights Off), and
+  the All off button beside them is gone (room option `scenesAllOff: false`).
+
 ## 0.6.7 (2026-12-19)
 - Living Room: the Christmas tree tile is replaced by Ambilight, which opens its own screen: Ambilight On / Off,
   an Ambilight brightness slider (number.tv_ambilight_brightness) and Warm white On / Off with a brightness slider

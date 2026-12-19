@@ -23,7 +23,7 @@ import { CAMERAS } from './config.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS, SECURITY } from './room-config.js';
 
-export const GUI_LAYOUT = 222; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 223; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -393,7 +393,7 @@ function tvBigBody(r, i) {
 function lightsBody(r) {
   const out = [];
   let y = 6;
-  const items = [...(r.scenes ?? []).map((s, i) => ({ label: s.name, click: TA(`zzsc.${r.key}.${i}`), font: 'small' })), { label: 'All off', click: TA(`zzlt.${r.key}.alloff`), font: 'small' }];
+  const items = [...(r.scenes ?? []).map((s, i) => ({ label: s.name, click: TA(`zzsc.${r.key}.${i}`), font: 'small' })), ...(r.scenesAllOff === false ? [] : [{ label: 'All off', click: TA(`zzlt.${r.key}.alloff`), font: 'small' }])];
   out.push(label(y, (r.scenes ?? []).length ? 'Scenes' : 'All')); y += 26;
   const many = (r.lights ?? []).length > 4;
   const [x, ny] = grid(y, many ? 46 : 54, items, 3);

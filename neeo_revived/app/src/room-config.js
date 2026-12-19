@@ -5,7 +5,8 @@
 //   key, name, icon (a glyph name of room.js SYMBOL)
 //   activities: big buttons on the room's home: { name, id } (script / scene turned on)
 //   tvs: see TV below. The first one is the room's main TV: POWER switches it, VOL / MUTE drive it.
-//   lights: { id, name } (up to 6; 5 fit beside 6 scenes); id may be a list: several lights as one row, scenes: { id, name } (at most 8), allOff: lights "All lights off" switches off
+//   lights: { id, name } (up to 6; 5 fit beside 6 scenes); id may be a list: several lights as one row, scenes: { id, name } (at most 8), allOff: lights "All lights off" switches off;
+//   scenesAllOff: false drops the All off button beside the scenes on the Lights screen
 //   keysTv: index of a TV that gets the remote's TV keys on every screen of the room (optional)
 //   blinds: { id, name } (at most 8), toggles: extra tiles that toggle one entity { id, name, icon }
 //   panels: extra tiles that open a screen of rows { name, icon, state (lights the tile), rows, note }; a row is
@@ -136,13 +137,13 @@ export const ROOMS = [
       { id: ['light.kitchen', 'light.kitchen_counter', 'light.cabinent'], name: 'Kitchen' } // cans, island, cabinets
     ],
     allOff: ['light.living_room', 'light.dining_room', 'light.foyer_light_2', 'light.hue_color_downlight_1_2', 'light.kitchen', 'light.kitchen_counter', 'light.cabinent'],
+    // the three at the top of the tablet's Main Floor dashboard; Lights Off stands in for the All off button
     scenes: [
-      { id: 'scene.living_room_energize', name: 'Energize' },
-      { id: 'scene.living_room_concentrate', name: 'Focus' },
-      { id: 'scene.living_room_read', name: 'Read' },
-      { id: 'scene.living_room_relax', name: 'Relax' },
-      { id: 'scene.living_room_nightlight', name: 'Nightlight' }
+      { id: 'scene.downstairs_bright_2', name: 'Lights Bright' },
+      { id: 'scene.downstairs_mood', name: 'Mood Lights' },
+      { id: 'scene.downstairs_lights_off', name: 'Lights Off' }
     ],
+    scenesAllOff: false,
     blinds: [SHADES.driveway, SHADES.frontDoor, SHADES.dining, SHADES.kitchen],
     toggles: [
       { id: 'fan.living_room_ceiling_fan', name: 'Ceiling fan', icon: 'refresh' },
