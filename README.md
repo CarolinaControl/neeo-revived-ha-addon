@@ -1,7 +1,7 @@
 <p align="center"><img src="neeo_revived/logo.png" alt="NEEO Revived" width="250"></p>
 
 <p align="center"><b>Give the NEEO remote a second life as a Home Assistant remote.</b><br>
-A Home Assistant add-on that serves the NEEO remote its own screens: rooms, TVs, lights, shades and climate,<br>
+A Home Assistant add-on that serves the NEEO remote its own screens: rooms, TVs, lights, shades, climate and cameras,<br>
 driven live by Home Assistant. No cloud, no NEEO app, stock remote firmware.</p>
 
 <p align="center"><img src="docs/screenshots/hero.png" alt="Rooms, a room, a TV and the lights on the NEEO remote" width="100%"></p>
@@ -23,6 +23,8 @@ entities. The Brain stays on the network for what only it can do (its radio pair
   and Daylight), and eight colours. Each light shows only what it can do.
 - **Shades.** A slider per shade (left open, right closed), Open / Close / Stop, and all at once.
 - **Climate.** Current temperature, the setting with − / +, and modes, for any number of thermostats or heaters.
+- **Security.** Up to 8 cameras as stills, two a row, from the Rooms list. Tap one for a larger picture that
+  refreshes every 5 seconds; OK refreshes it now, the arrows go to the next camera.
 - **Live state.** Everything follows Home Assistant: change a light in the app and the remote's slider moves.
 - **Several remotes.** Each remote keeps its own place in the screens.
 - **Safe to try.** One switch (`mode: relay`) hands the remote straight back to the Brain's own screens.
@@ -49,9 +51,21 @@ Every light that can change colour has a **>** after its name. Tap it:
 The white slider runs across the light's own range (here 2000 K to 6535 K); the colour that is on has a white frame.
 A light that only dims gets no **>** and no colour screen.
 
+### Security
+
+The last row on the Rooms list. Each still refreshes about every 20 seconds while the screen is open, one camera at
+a time, so the remote's Wi-Fi is never flooded; nothing is fetched while no remote is looking.
+
+| Cameras | One camera |
+|:---:|:---:|
+| <img src="docs/screenshots/security.png" width="240"> | <img src="docs/screenshots/camera.png" width="240"> |
+
+Pictures are Home Assistant camera snapshots (`camera_proxy`), sent to the remote as small JPEGs: 216 × 150 in the
+grid, 448 × 252 for one camera. They are stills, not video: the remote's Wi-Fi is too slow for a live stream.
+
 <sub>Rendered from the add-on's own output with a snapshot of a real house (`dev/check.mjs`). On the remote, text uses
 its built-in font and the icons come from its own icon set; the room buttons on the Rooms list are pictures the
-add-on draws, exactly as shown.</sub>
+add-on draws, exactly as shown. The camera pictures here are drawn stand-ins.</sub>
 
 ## Requirements
 
@@ -59,7 +73,7 @@ add-on draws, exactly as shown.</sub>
 - **A NEEO Brain** on firmware 0.53.x, on the same network, with a **reserved IP address** in your router.
 - **A NEEO remote** paired to that Brain (it updates itself to the Brain's remote firmware, 0.53.8).
 - Your devices already in Home Assistant: lights, covers, `media_player` and `remote` entities for the TVs, climate,
-  scripts or scenes for activities. For an OREI HDMI matrix, a service that routes an input to an output
+  cameras, scripts or scenes for activities. For an OREI HDMI matrix, a service that routes an input to an output
   (by default `pyscript.orei_set_route` with `input_id` and `output_id`).
 
 Tip: try it with a **spare** Brain and remote first, so a working NEEO setup is never touched.
@@ -103,6 +117,7 @@ in place of `public_host` and pair the remote again.
 | **POWER** | The room's main TV on / off; held: the remote's own power-off |
 | On a TV screen | Arrows, OK, BACK and MENU go to that TV; POWER turns it off |
 | On Climate | Up / down change the first thermostat |
+| On a camera | OK refreshes the picture; LEFT / RIGHT previous / next camera |
 
 ## Your house
 
@@ -151,7 +166,8 @@ export const ROOMS = [
 | `layout: 'big'` | Inputs and Art as four big buttons, no power button (POWER turns the TV off) |
 | `buttons`, `powerOnSteps` | Extra service buttons; what follows a power on (`wait`, `source`, `route`) |
 
-`MATRIX` names the matrix's sources and service, `CLIMATES` lists the thermostats. After a change, bump `version` in
+`MATRIX` names the matrix's sources and service, `CLIMATES` lists the thermostats, `SECURITY` the cameras (up to 8,
+`{ id, name }`; none: no Security row). After a change, bump `version` in
 [`neeo_revived/config.yaml`](neeo_revived/config.yaml), push, and update the add-on in Home Assistant.
 
 **Check before you push:** `node dev/check.mjs <a folder with the app's node_modules>` builds every screen against
@@ -172,7 +188,7 @@ reachable), dry-runs every button and key, and writes `dev/preview.html`.
 
 In use in one house, with one remote, since 18 December 2026. Verified on the remote: the Rooms list, room and TV
 screens, activities, TV keys, and the light sliders. Checked locally but not yet confirmed on the remote: light
-colour, shade sliders, every room's TV keys, and several remotes at once. The room setup is a file in a fork, not
+colour, camera stills, shade sliders, every room's TV keys, and several remotes at once. The room setup is a file in a fork, not
 yet a form in Home Assistant.
 
 ## Repository

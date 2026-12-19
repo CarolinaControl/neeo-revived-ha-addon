@@ -1,6 +1,6 @@
 # NEEO Revived
 
-Serves the NEEO remote its own screens from Home Assistant: rooms, TVs, lights, shades and climate. The NEEO Brain
+Serves the NEEO remote its own screens from Home Assistant: rooms, TVs, lights, shades, climate and cameras. The NEEO Brain
 stays on the network for pairing; the remote talks to this add-on.
 
 Full guide with screenshots: <https://github.com/CarolinaControl/neeo-revived-ha-addon>

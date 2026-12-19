@@ -26,7 +26,23 @@ process.env.NEEO_DRYRUN = '1';
 const { ha } = await import(pathToFileURL(join(tmp, 'src/ha.js')));
 const snap = JSON.parse(readFileSync(join(here, 'states.json'), 'utf8'));
 for (const [id, s] of Object.entries(snap)) if (!id.startsWith('_')) ha.states.set(id, { entity_id: id, ...s });
+// camera snapshots: a drawn stand-in (sky, horizon, ground; a different light per camera), never real footage
+{
+  const sharp = (await import('node:module')).createRequire(join(tmp, 'src/room.js'))('sharp');
+  ha.fetchBuffer = async (path) => {
+    const m = /camera_proxy\/(.+)$/.exec(path);
+    if (!m) throw new Error('no Home Assistant here');
+    let h = 0; for (const ch of m[1]) h = (h * 31 + ch.charCodeAt(0)) % 360;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><defs>
+      <linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="hsl(${h},35%,38%)"/><stop offset="1" stop-color="hsl(${(h + 30) % 360},30%,68%)"/></linearGradient>
+      <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="hsl(${(h + 90) % 360},18%,30%)"/><stop offset="1" stop-color="hsl(${(h + 90) % 360},14%,16%)"/></linearGradient></defs>
+      <rect width="640" height="360" fill="url(#s)"/><path d="M0 220 L140 170 L260 205 L420 150 L640 210 V360 H0Z" fill="url(#g)"/>
+      <rect x="${60 + (h % 300)}" y="235" width="120" height="70" rx="6" fill="hsl(${h},10%,22%)"/></svg>`;
+    return sharp(Buffer.from(svg)).jpeg().toBuffer();
+  };
+}
 const room = await import(pathToFileURL(join(tmp, 'src/room.js')));
+const cardsMod = await import(pathToFileURL(join(tmp, 'src/cards.js')));
 const logs = [];
 room.setUiLog((l) => logs.push(l));
 const missing = room.WATCH.filter((id) => !ha.states.has(id));
@@ -72,17 +88,24 @@ for (const name of room.screenNames()) {
   for (const m of x.matchAll(/value="\[\[([^\]]+)\]\]"/g)) if (!(m[1] in varsOf[name])) fail(`${name}: variable ${m[1]} not sent in guidata`);
   wellFormed(x, name);
   if (x.length > 12_000) fail(`${name}: ${x.length} B (over 12 kB)`);
-  let big = 0;
+  let big = 0, huge = 0;
   for (const m of x.matchAll(/<(button|textView|progressBar|scrollBar)\b[^>]*>/g)) {
     const a = attrs(m[0]), xx = +a.x, y = +a.y, w = +a.width, h = +a.height;
     if (![xx, y, w, h].every(Number.isFinite)) fail(`${name}: element without geometry ${m[0].slice(0, 80)}`);
     if (xx < 0 || y < 0 || xx + w > 480 || y + h > 700) fail(`${name}: out of bounds ${xx},${y} ${w}x${h} ${a.text ?? ''}`);
     if (a.text && /[^\x20-\x7E]/.test(a.text)) fail(`${name}: non-ASCII text ${a.text}`);
     if (m[1] === 'button' && /image=/.test(m[0]) && !/placeholderText="[^"]+"/.test(m[0])) fail(`${name}: image button without placeholderText`);
-    if (m[1] === 'button' && /image=/.test(m[0]) && w * h * 4 > 300_000) fail(`${name}: picture ${w}x${h} too big for its image slot`);
-    if (m[1] === 'button' && /image=/.test(m[0]) && w * h * 4 > 139_000) big++;
+    if (m[1] === 'button' && /image=/.test(m[0])) {
+      // decoded size: 3 bytes a pixel for a card sent as JPEG or 3-byte 4ZL (q), else 4 (cards.js specBpp)
+      const spec = cardsMod.cardSpec(String(a.image).split('/').pop());
+      const bytes = w * h * (spec?.q ? 3 : 4);
+      if (bytes > 720_000) fail(`${name}: picture ${w}x${h} too big for any image slot`);
+      if (bytes > 300_000) huge++;
+      if (bytes > 139_000) big++;
+    }
   }
   // the remote has 16 slots of 300 000 B; more than 2 such pictures on a screen made it re-fetch them in a loop
+  if (huge > 1) fail(`${name}: ${huge} pictures over 300 000 B decoded (one 720 kB slot each)`);
   if (big > 2) fail(`${name}: ${big} pictures over 139 000 B decoded (the 300 000 B slots): they will flicker`);
   for (const m of x.matchAll(/ChangeScreen\('([^']+)'/g)) if (!gui.includes(`id="${m[1]}"`)) fail(`${name}: ChangeScreen to unknown ${m[1]}`);
 }

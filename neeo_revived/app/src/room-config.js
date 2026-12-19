@@ -25,6 +25,22 @@ export const MATRIX = {
   sources: { 1: 'Google TV 1', 2: 'Google TV 2', 3: 'Magic Mirror', 4: 'Dashboard', 5: 'Security Cams', 6: 'Wall Plate 1', 7: 'Wall Plate 2', 8: 'Wall Plate 3' }
 };
 
+// The Security screen (last on the Rooms list): camera stills, two a row, up to 8. A camera opens on its own with a
+// larger picture. Pictures come from Home Assistant's camera snapshots (camera_proxy).
+export const SECURITY = {
+  name: 'Security',
+  cameras: [
+    { id: 'camera.doorbell_lite_high_resolution_channel', name: 'Front Door' },
+    { id: 'camera.back_of_house', name: 'Back of House' },
+    { id: 'camera.10_0_1_97', name: 'Rooftop 1' },
+    { id: 'camera.stairs_camera', name: 'Stairs' },
+    { id: 'camera.backyard_2', name: 'Backyard' },
+    { id: 'camera.10_0_1_98', name: 'Rooftop 2' },
+    { id: 'camera.driveway_camera', name: 'Driveway' },
+    { id: 'camera.mailbox_2', name: 'Mailbox' }
+  ]
+};
+
 // The Climate screen, top to bottom (reached from every room). UP / DOWN change the first, CH+ / CH- the second.
 export const CLIMATES = [
   { id: 'climate.nest_learning_thermostat_4th_gen', name: 'NEST', humidity: 'sensor.nest_learning_thermostat_4th_gen_humidity', step: 1, unit: 'F' },

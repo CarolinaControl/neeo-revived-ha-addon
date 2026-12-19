@@ -18,11 +18,12 @@ import dgram from 'node:dgram';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { ha } from './ha.js';
-import { card } from './cards.js';
+import { card, prewarm } from './cards.js';
+import { CAMERAS } from './config.js';
 import { ICONS } from './icons.js';
-import { MATRIX, CLIMATES, ROOMS } from './room-config.js';
+import { MATRIX, CLIMATES, ROOMS, SECURITY } from './room-config.js';
 
-export const GUI_LAYOUT = 216; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 217; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -76,7 +77,7 @@ const iconRow = (y, h, icon, name, click) => iconBtn(P, y, h, icon, click) + btn
 
 // Pictures (cards.js draws them, brain.js serves them at neeo/c/<hash>): icon and text in one button, which the
 // firmware's own button cannot do (its icon always sits above its text). Lucide icons the upstream set lacks:
-const PIC_ICONS = { bed: 'bed-double', sofa: 'sofa', kitchen: 'cooking-pot', door: 'door-open', thermometer: 'thermometer' };
+const PIC_ICONS = { bed: 'bed-double', sofa: 'sofa', kitchen: 'cooking-pot', door: 'door-open', thermometer: 'thermometer', cctv: 'cctv' };
 {
   const dir = path.join(path.dirname(createRequire(import.meta.url).resolve('lucide-static/package.json')), 'icons');
   for (const [ours, lucide] of Object.entries(PIC_ICONS)) {
@@ -222,11 +223,68 @@ def('zhome', {
     // slots, and five of those at once made the remote drop and re-fetch them in a loop (flicker; KNOWLEDGE round 9).
     const h = 76, gap = 14;
     ROOMS.forEach((r, i) => out.push(picRow(P, 10 + i * (h + gap), W - 2 * P, h, ROOM_PIC[r.icon] ?? 'home', r.name, GO(`z${r.key}`, 1))));
-    out.push(picRow(P, 10 + ROOMS.length * (h + gap) + 10, W - 2 * P, h, 'thermometer', 'Climate', GO('zhome_climate', 1)));
+    if (CAMS.length) out.push(picRow(P, 10 + ROOMS.length * (h + gap) + 10, W - 2 * P, h, 'cctv', SECURITY.name, GO('zsecurity', 1)));
     return out.join('');
   }
 });
-def('zhome_climate', { title: 'Climate', parent: 'zhome', room: null, keys: climateKeys(), body: climateBody });
+
+// ── security: camera stills ───────────────────────────────────────────
+// Stills, not video (upstream measured it: near-live frames kept the remote's Wi-Fi busy and keys went unanswered). Each
+// picture is a card holding a Home Assistant snapshot, sent as a baseline JPEG (15 to 40 kB; the remote decodes it to
+// 3 bytes a pixel: 216 x 150 lands in the 139 kB slots, 448 x 252 in a 720 kB one). A picture's source carries a time
+// bucket, so a new bucket is a new card URL and the remote fetches it; only the screen a remote is on is built, so
+// nothing is fetched for a remote that is elsewhere or asleep. The grid turns over one camera about every 2.5 s
+// (each camera every 20 s); an open camera every 5 s, and OK / Refresh at once.
+const CAMS = (SECURITY?.cameras ?? []).slice(0, 8);
+for (const cm of CAMS) if (!CAMERAS.some((x) => x.id === cm.id)) CAMERAS.push(cm); // cards.js only fetches listed cameras
+const GRID_MS = 20_000, VIEW_MS = 5000;
+const camBump = new Map(); // camera index -> time of its last Refresh
+const gridKey = (i) => `g${Math.floor((Date.now() + i * (GRID_MS / Math.max(1, CAMS.length))) / GRID_MS)}`;
+const viewKey = (i) => `v${Math.floor(Date.now() / VIEW_MS)}.${camBump.get(i) ?? 0}`;
+// the page behind the live area (header 70 px, gradient over the 800 px screen): JPEG is opaque, so the corners get it
+const pageAt = (y) => mix(c.gradTop, c.gradBottom, Math.max(0, Math.min(1, (70 + y) / 800)));
+function camPic(x, y, w, h, i, key, name, click) {
+  const cm = CAMS[i];
+  const url = card({ w, h, q: 'j', p: true, ops: [
+    { o: 'g', x: 0, y: 0, w, h, c0: pageAt(y), c1: pageAt(y + h) },
+    { o: 'r', x: 0, y: 0, w, h, r: 14, c: c.surface },
+    { o: 'im', u: `cam:${cm.id}|${key}`, x: 0, y: 0, w, h, r: 14 },
+    ...(name ? [{ o: 'r', x: 0, y: h - 32, w, h: 32, r: 14, c: '#000000', op: 0.55, bo: true },
+      { o: 't', x: 12, y: h - 10, w: w - 24, s: name, z: 18, wt: 600, c: '#ffffff' }] : [])
+  ] });
+  prewarm(url); // fetch and encode now, before the remote asks
+  return `<button image="${url}" placeholderText="${esc(asc(cm.name) || '.')}" placeholderTextColor="${A(c.ink2)}" onClick="${esc(click)}" x="${x}" y="${y}" width="${w}" height="${h}"`
+    + ` backgroundColor="${A(c.surface)}" activeBackgroundColor="${A(c.lit)}" edgeRadius="14"/>`;
+}
+const clock = (ms) => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+if (CAMS.length) {
+  def('zsecurity', {
+    title: SECURITY.name, parent: 'zhome', room: null, keys: { ...SETTINGS },
+    body() {
+      const ph = 150, gap = 10;
+      return CAMS.map((cm, i) => camPic(P + (i % 2) * (COL2 + G), 6 + Math.floor(i / 2) * (ph + gap), COL2, ph, i, gridKey(i), cm.name, GO(`zsecurity_cam${i}`, 1))).join('');
+    }
+  });
+  CAMS.forEach((cm, i) => {
+    const n = CAMS.length, prev = (i - 1 + n) % n, next = (i + 1) % n;
+    def(`zsecurity_cam${i}`, {
+      title: cm.name, parent: 'zsecurity', room: null,
+      keys: { LEFT: { p: GO(`zsecurity_cam${prev}`, -1) }, RIGHT: { p: GO(`zsecurity_cam${next}`, 1) }, OK: { p: TA(`zzcam.${i}`) } },
+      body() {
+        const out = [], key = viewKey(i);
+        let y = 6;
+        out.push(camPic(P, y, W - 2 * P, 252, i, key, null, TA(`zzcam.${i}`))); y += 252 + 8;
+        const at = Math.max(Math.floor(Date.now() / VIEW_MS) * VIEW_MS, camBump.get(i) ?? 0);
+        out.push(text(P, y, W - 2 * P, 24, `Updated ${clock(at)}`, { color: c.ink2 })); y += 34;
+        out.push(row(y, 56, [{ label: '< Prev', click: GO(`zsecurity_cam${prev}`, -1) }, { label: 'Refresh', click: TA(`zzcam.${i}`) }, { label: 'Next >', click: GO(`zsecurity_cam${next}`, 1) }])); y += 56 + 16;
+        out.push(label(y, 'Cameras')); y += 26;
+        const [g] = grid(y, 50, CAMS.map((o, j) => ({ label: o.name, click: GO(`zsecurity_cam${j}`, j < i ? -1 : 1), on: j === i, font: 'small' })), 2, 8);
+        out.push(g);
+        return out.join('');
+      }
+    });
+  });
+}
 
 for (const r of ROOMS) {
   const main = r.tvs?.[0], mainRef = tvRef(r, 0);
@@ -655,6 +713,7 @@ export function uiAction(id) {
         break;
       }
       case 'k': keyAction(p[1], p[2]); return; // keys change nothing on screen
+      case 'cam': { const i = Number(p[1]); if (CAMS[i] && throttle(`cam${i}`, 1000)) camBump.set(i, Date.now()); break; }
       case 'sl': case 'sh': case 'st': sliderRaw(ctx.getStore()?.raw && /zzs[lht]/.test(ctx.getStore().raw) ? ctx.getStore().raw : id, 'http'); return;
       case 'lc': { const l = r?.lights?.[Number(p[2])], sw = SWATCHES[Number(p[3])]; if (l && sw) call('light', 'turn_on', { hs_color: [sw[1], sw[2]] }, ent(l.id)); break; }
       case 'lw': { const l = r?.lights?.[Number(p[2])], wv = WHITES[Number(p[3])]; if (l && wv) call('light', 'turn_on', { color_temp_kelvin: wv[1] }, ent(l.id)); break; }

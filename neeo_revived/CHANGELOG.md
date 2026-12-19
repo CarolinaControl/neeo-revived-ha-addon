@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0 (2026-12-19)
+- Security: the Rooms list's last row (Climate is still on every room). Camera stills two a row, each refreshed about
+  every 20 s while shown; tap one for a 448 x 252 picture every 5 s, OK or Refresh for a new one now, LEFT / RIGHT or
+  Prev / Next for the other cameras. Pictures are JPEG cards from Home Assistant snapshots. Cameras in room-config.js
+  `SECURITY`.
+
 ## 0.5.5 (2026-12-19)
 - Colour buttons on a light's screen are bigger: two a row, filling the rest of the screen.
 
