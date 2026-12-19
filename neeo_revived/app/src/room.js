@@ -22,7 +22,7 @@ import { card } from './cards.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS } from './room-config.js';
 
-export const GUI_LAYOUT = 206; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 207; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -103,6 +103,9 @@ function tile(x, y, w, h, icon, label, click, { on = false } = {}) {
     + ` icoFont="symbol" icoChar="#${SYMBOL[icon] ?? SYMBOL.room}" icoColor="${A(fg)}" activeIcoColor="${A(fg)}"`
     + ` alignment="Center" font="small" text="${esc(asc(label, 24))}" textColor="${A(fg)}" activeTextColor="${A(fg)}"/>`;
 }
+/** The firmware's own slider (element `scrollBar`, as the stock brain writes it; knob = the remote's slider.png).
+ *  onValueChange sends the action; how the remote reports the value is read from the raw request (see slider capture). */
+const slider = (x, y, w, v, change) => `<scrollBar value="${Math.max(0, Math.min(100, Math.round(v)))}" minValue="0" maxValue="100" image="slider.png" onValueChange="${esc(change)}" x="${x}" y="${y}" width="${w}" height="4" barColor="${A(c.amber)}" inactiveBarColor="${A(c.track)}"/>`;
 const label = (y, s) => text(P, y, W - 2 * P, 22, s.toUpperCase(), { color: c.ink2 });
 const bar = (x, y, w, h, pct) => `<progressBar progressBarColor="${A(c.amber)}" backgroundColor="${A(c.track)}" frameColor="${A(c.track)}" x="${x}" y="${y}" height="${h}" width="${w}" value="${Math.max(0, Math.min(100, Math.round(pct)))}"/>`;
 /** n buttons in a row across the page (or from x0, w0). */
@@ -277,10 +280,10 @@ function lightsBody(r) {
   out.push(label(y, 'Lights')); y += 28;
   (r.lights ?? []).slice(0, 4).forEach((l, i) => {
     const p = pctOf(l.id), off = st(l.id) === 'unavailable';
-    out.push(text(P, y, 300, 30, l.name, { font: 'normal', color: c.ink0 }));
-    out.push(text(W - P - 140, y, 140, 30, off ? 'offline' : p ? `${p}%` : 'off', { font: 'normal', color: p ? c.amber : c.ink2, align: 'Right' }));
-    out.push(bar(P, y + 34, W - 2 * P, 4, p));
-    out.push(row(y + 46, 46, [0, 25, 50, 100].map((lv) => ({ label: lv ? `${lv}%` : 'Off', click: TA(`zzlt.${r.key}.${i}.${lv}`), on: lv ? p > 0 && Math.abs(p - lv) <= 3 : p === 0, font: 'small' }))));
+    out.push(text(P, y + 4, 230, 30, l.name, { font: 'normal', color: c.ink0 }));
+    out.push(text(P + 230, y + 4, 106, 30, off ? 'offline' : p ? `${p}%` : 'off', { font: 'normal', color: p ? c.amber : c.ink2, align: 'Right' }));
+    out.push(btn(W - P - 100, y, 100, 40, p ? 'On' : 'Off', TA(`zzlt.${r.key}.${i}.toggle`), { on: p > 0, font: 'small' }));
+    out.push(slider(40, y + 64, W - 80, p, TA(`zzsl.${r.key}.${i}`)));
     y += 104;
   });
   return out.join('');
@@ -371,11 +374,17 @@ const ctx = new AsyncLocalStorage();
 const addr = (a) => String(a ?? '').replace(/^::ffff:/, '') || 'default';
 const httpEmit = http.Server.prototype.emit;
 http.Server.prototype.emit = function (ev, req, ...rest) {
-  return ev === 'request' && req?.socket ? ctx.run({ who: addr(req.socket.remoteAddress) }, () => httpEmit.call(this, ev, req, ...rest)) : httpEmit.call(this, ev, req, ...rest);
+  return ev === 'request' && req?.socket ? ctx.run({ who: addr(req.socket.remoteAddress), raw: req.url }, () => httpEmit.call(this, ev, req, ...rest)) : httpEmit.call(this, ev, req, ...rest);
 };
 const udpEmit = dgram.Socket.prototype.emit;
 dgram.Socket.prototype.emit = function (ev, msg, rinfo, ...rest) {
-  return ev === 'message' && rinfo ? ctx.run({ who: addr(rinfo.address) }, () => udpEmit.call(this, ev, msg, rinfo, ...rest)) : udpEmit.call(this, ev, msg, rinfo, ...rest);
+  if (ev !== 'message' || !rinfo) return udpEmit.call(this, ev, msg, rinfo, ...rest);
+  const raw = Buffer.isBuffer(msg) ? msg.toString('utf8') : String(msg);
+  return ctx.run({ who: addr(rinfo.address), raw }, () => {
+    // a slider's datagram may carry its value after the id: handle it here, whatever its shape
+    if (/zzsl\.[a-z0-9]+\.\d+/.test(raw)) { sliderRaw(raw, 'udp'); return true; }
+    return udpEmit.call(this, ev, msg, rinfo, ...rest);
+  });
 };
 const REMOTES = new Map(); // address -> { cur, sent, lastRoom, push, seen }
 const who = () => ctx.getStore()?.who ?? 'default';
@@ -430,6 +439,30 @@ function call(domain, service, data = {}, target) {
 const ent = (entity_id) => ({ entity_id });
 const wait = (ms) => new Promise((r) => setTimeout(r, isDry() ? 0 : ms));
 
+// ── sliders ───────────────────────────────────────────────────────────
+// The value's place in the remote's message is not documented: take the first number after the id (path, query or
+// datagram), and log the raw message the first times so its real shape is on record.
+let sliderLogs = 0;
+const pendingLevel = new Map();
+function sliderRaw(raw, via) {
+  const m = /(zzsl\.([a-z0-9]+)\.(\d+))/.exec(raw);
+  if (!m) return;
+  const after = raw.slice(m.index + m[1].length);
+  const vm = /-?\d+(?:\.\d+)?/.exec(after);
+  if (sliderLogs++ < 20) log(`slider ${via} raw ${JSON.stringify(raw.slice(0, 200))} -> ${m[1]} value ${vm ? vm[0] : 'none'}`);
+  if (!vm) return;
+  const r = roomById[m[2]], l = r?.lights?.[Number(m[3])];
+  if (!l) return;
+  const v = Math.max(0, Math.min(100, Math.round(Number(vm[0]))));
+  // a drag may send several values: the last one within 250 ms wins
+  clearTimeout(pendingLevel.get(l.id));
+  pendingLevel.set(l.id, setTimeout(() => {
+    pendingLevel.delete(l.id);
+    if (v === 0) call('light', 'turn_off', {}, ent(l.id)); else call('light', 'turn_on', { brightness_pct: v }, ent(l.id));
+  }, isDry() ? 0 : 250));
+  const S = R(); S.sent.delete(S.cur);
+}
+
 /** Run one TriggerAction id. Returns at once; HA calls run in the background. */
 export function uiAction(id) {
   const S = R();
@@ -450,7 +483,9 @@ export function uiAction(id) {
       case 'lt': {
         if (!r) break;
         if (p[2] === 'alloff') { const on = (r.allOff ?? []).filter(isOn); if (on.length) call('light', 'turn_off', {}, ent(on)); break; }
-        const l = r.lights?.[Number(p[2])], lv = Number(p[3]);
+        const l = r.lights?.[Number(p[2])];
+        if (l && p[3] === 'toggle') { call('light', isOn(l.id) ? 'turn_off' : 'turn_on', {}, ent(l.id)); break; }
+        const lv = Number(p[3]);
         if (!l || ![0, 25, 50, 100].includes(lv)) break;
         if (lv === 0) call('light', 'turn_off', {}, ent(l.id)); else call('light', 'turn_on', { brightness_pct: lv }, ent(l.id));
         break;
@@ -475,6 +510,7 @@ export function uiAction(id) {
         break;
       }
       case 'k': keyAction(p[1], p[2]); return; // keys change nothing on screen
+      case 'sl': sliderRaw(ctx.getStore()?.raw && /zzsl/.test(ctx.getStore().raw) ? ctx.getStore().raw : id, 'http'); return;
       default: log(`unknown action ${id}`); return;
     }
   } catch (e) { log(`action ${id} failed: ${e.message}`); }

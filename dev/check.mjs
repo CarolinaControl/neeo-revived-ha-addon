@@ -69,14 +69,14 @@ for (const name of room.screenNames()) {
   wellFormed(x, name);
   if (x.length > 12_000) fail(`${name}: ${x.length} B (over 12 kB)`);
   let big = 0;
-  for (const m of x.matchAll(/<(button|textView|progressBar)\b[^>]*>/g)) {
+  for (const m of x.matchAll(/<(button|textView|progressBar|scrollBar)\b[^>]*>/g)) {
     const a = attrs(m[0]), xx = +a.x, y = +a.y, w = +a.width, h = +a.height;
     if (![xx, y, w, h].every(Number.isFinite)) fail(`${name}: element without geometry ${m[0].slice(0, 80)}`);
     if (xx < 0 || y < 0 || xx + w > 480 || y + h > 700) fail(`${name}: out of bounds ${xx},${y} ${w}x${h} ${a.text ?? ''}`);
     if (a.text && /[^\x20-\x7E]/.test(a.text)) fail(`${name}: non-ASCII text ${a.text}`);
-    if (/image=/.test(m[0]) && !/placeholderText="[^"]+"/.test(m[0])) fail(`${name}: image button without placeholderText`);
-    if (/image=/.test(m[0]) && w * h * 4 > 300_000) fail(`${name}: picture ${w}x${h} too big for its image slot`);
-    if (/image=/.test(m[0]) && w * h * 4 > 139_000) big++;
+    if (m[1] === 'button' && /image=/.test(m[0]) && !/placeholderText="[^"]+"/.test(m[0])) fail(`${name}: image button without placeholderText`);
+    if (m[1] === 'button' && /image=/.test(m[0]) && w * h * 4 > 300_000) fail(`${name}: picture ${w}x${h} too big for its image slot`);
+    if (m[1] === 'button' && /image=/.test(m[0]) && w * h * 4 > 139_000) big++;
   }
   // the remote has 16 slots of 300 000 B; more than 2 such pictures on a screen made it re-fetch them in a loop
   if (big > 2) fail(`${name}: ${big} pictures over 139 000 B decoded (the 300 000 B slots): they will flicker`);
@@ -127,6 +127,12 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
   if (/pushAction/.test(a2.g) || a2.cur !== 'zkevin_lights') fail('two remotes: A was moved by B');
   const seen = room.remotes().map((x) => x.who);
   if (!seen.includes('127.0.0.2') || !seen.includes('127.0.0.3')) fail(`two remotes: seen ${seen.join(', ')}`);
+  // a slider's value after its id, however the remote sends it
+  for (const [from, raw] of [['127.0.0.2', 'zzsl.kevin.1/42'], ['127.0.0.2', 'zzsl.kevin.2?value=7']]) await send(from, raw);
+  await get('127.0.0.2', '/act?id=zzsl.kevin.3/63');
+  await new Promise((r) => setTimeout(r, 30));
+  for (const want of ['brightness_pct":42,"entity_id":"light.hue_color_lamp_1', 'brightness_pct":7,"entity_id":"light.hue_color_downlight_1_8', 'brightness_pct":63,"entity_id":"light.hue_color_downlight_1_9'])
+    if (!logs.some((l) => l.includes(want))) fail(`slider: no call with ${want}`);
   srv.close(); udp.close();
   console.log(`two remotes: ${room.remotes().filter((x) => /^127\.0\.0\.[23]$/.test(x.who)).map((x) => `${x.who} on ${x.cur} (last room ${x.lastRoom})`).join('; ')}`);
 }
@@ -142,12 +148,13 @@ const fontPx = { small: 16, normal: 23, normallight: 23, large: 32, largelight: 
 const col = (v) => (v && v.length === 9 ? '#' + v.slice(3) : v);
 const ICON = { e00d: 'TV', e071: 'LIGHT', e032: 'TEMP', e08a: 'OPEN', e069: 'FAN', e034: '<', e016: 'BED', e04e: 'SOFA', e059: 'KITCHEN', e088: 'HOUSE', e05e: 'TREE' };
 function draw(x) {
-  return [...x.matchAll(/<(button|textView|progressBar)\b[^>]*>/g)].map((m) => {
+  return [...x.matchAll(/<(button|textView|progressBar|scrollBar)\b[^>]*>/g)].map((m) => {
     const a = attrs(m[0]);
     const box = `left:${a.x}px;top:${a.y}px;width:${a.width}px;height:${a.height}px;`;
     const t = (a.text ?? '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<');
     const fs = `font-size:${fontPx[a.font] ?? 16}px;font-weight:${/light/.test(a.font ?? '') || a.font === 'small' ? 300 : 600};`;
     const al = a.alignment === 'Center' ? 'center' : a.alignment === 'Right' ? 'right' : 'left';
+    if (m[1] === 'scrollBar') return `<div class="e" style="${box}background:${col(a.inactiveBarColor)}"><div style="height:100%;width:${a.value}%;background:${col(a.barColor)}"></div><div style="position:absolute;left:calc(${a.value}% - 17px);top:-16px;width:35px;height:35px;border-radius:50%;background:#e8e8e8;box-shadow:0 1px 4px #000"></div></div>`;
     if (m[1] === 'progressBar') return `<div class="e" style="${box}background:${col(a.backgroundColor)}"><div style="height:100%;width:${a.value}%;background:${col(a.progressBarColor)}"></div></div>`;
     if (m[1] === 'textView') return `<div class="e t" style="${box}${fs}color:${col(a.textColor)};text-align:${al}">${t}</div>`;
     const pic = a.image && pics[a.image.split('/').pop()];
@@ -161,7 +168,7 @@ const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Kevin's Ro
 body{background:#111;color:#ddd;font-family:system-ui,sans-serif;margin:24px}h1{font-weight:500;font-size:20px}p{color:#999;max-width:900px}
 .wrap{display:flex;flex-wrap:wrap;gap:28px}.rem{width:480px;height:800px;position:relative;border-radius:28px;overflow:hidden;background:linear-gradient(#1d1d1d,#000);box-shadow:0 0 0 10px #333}
 .sb{height:30px;background:#1d1d1d}.hd{height:70px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:23px;color:#fff;position:relative}.hd .bk{position:absolute;left:30px;font-size:26px}
-.live{position:absolute;top:100px;left:0;width:480px;height:700px}.e{position:absolute;box-sizing:border-box;overflow:hidden}.t{white-space:nowrap;line-height:1.1}
+.live{position:absolute;top:100px;left:0;width:480px;height:700px}.e{position:absolute;box-sizing:border-box;overflow:visible}.t{white-space:nowrap;line-height:1.1}
 .b{display:flex;align-items:center;justify-content:center;text-align:center}.ico{font-size:13px;letter-spacing:1px;opacity:.85;margin-bottom:4px;font-weight:700}
 .cap{font-size:13px;color:#888;margin-top:14px;text-align:center}</style></head><body>
 <h1>The remote's screens, rendered from the add-on's own output</h1>
