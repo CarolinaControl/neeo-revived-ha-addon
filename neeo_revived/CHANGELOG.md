@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.5 (2026-12-19)
+- Living Room lights: Living room, Dining room, Foyer, Stairs and Kitchen (Light guide removed).
+- A Lights screen takes up to six lights: with more than four, the scene buttons are shorter and the rows tighten
+  (each light keeps its name, On / Off and slider).
+
 ## 0.6.4 (2026-12-19)
 - Living Room blinds: the kitchen shade too (four shades).
 - A room's blinds screen keeps Open / Close / Stop per shade up to four shades (was three); only more than four

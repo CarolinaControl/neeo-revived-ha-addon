@@ -502,5 +502,17 @@
  "script.revived_kevin_goodnight": {
   "state": "off",
   "attributes": {}
+ },
+ "light.hue_color_downlight_1_2": {
+  "state": "off",
+  "attributes": {
+   "supported_color_modes": [
+    "color_temp",
+    "xy"
+   ],
+   "min_color_temp_kelvin": 2000,
+   "max_color_temp_kelvin": 6535,
+   "friendly_name": "Stair Light"
+  }
  }
 }

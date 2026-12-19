@@ -23,7 +23,7 @@ import { CAMERAS } from './config.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS, SECURITY } from './room-config.js';
 
-export const GUI_LAYOUT = 219; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 220; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -139,6 +139,7 @@ const nameLink = (x, y, w, h, label, click) =>
  *  onValueChange sends the action; how the remote reports the value is read from the raw request (see slider capture). */
 // The position goes through a variable, as the stock brain does it (a plain number is not kept: the knob sat at 0):
 // value="[[k.sl.<room>.<i>]]" here, and <element key="k.sl.<room>.<i>">57</element> in guidata (sliderVars).
+const MAX_LIGHTS = 6; // rows on a Lights screen (each light's own screen too)
 const slider = (x, y, w, key, change) => `<scrollBar value="[[${key}]]" minValue="0" maxValue="100" image="slider.png" onValueChange="${esc(change)}" x="${x}" y="${y}" width="${w}" height="4" barColor="${A(c.amber)}" inactiveBarColor="${A(c.track)}"/>`;
 const label = (y, s) => text(P, y, W - 2 * P, 22, s.toUpperCase(), { color: c.ink2 });
 const bar = (x, y, w, h, pct) => `<progressBar progressBarColor="${A(c.amber)}" backgroundColor="${A(c.track)}" frameColor="${A(c.track)}" x="${x}" y="${y}" height="${h}" width="${w}" value="${Math.max(0, Math.min(100, Math.round(pct)))}"/>`;
@@ -329,7 +330,7 @@ for (const r of ROOMS) {
   }));
   if (r.lights?.length) def(`z${r.key}_lights`, { title: `${r.name} lights`, parent: `z${r.key}`, room: r.key, keys: { ...roomKeys, ...tvAll }, body: () => lightsBody(r) });
   // every light (of the first four) gets its own screen; the Lights list links to it when the light has white tones or colour
-  (r.lights ?? []).slice(0, 4).forEach((l, i) => def(`z${r.key}_light${i}`, { title: l.name, parent: `z${r.key}_lights`, room: r.key, keys: { ...roomKeys, ...tvAll }, body: () => lightBody(r, i) }));
+  (r.lights ?? []).slice(0, MAX_LIGHTS).forEach((l, i) => def(`z${r.key}_light${i}`, { title: l.name, parent: `z${r.key}_lights`, room: r.key, keys: { ...roomKeys, ...tvAll }, body: () => lightBody(r, i) }));
   if (r.blinds?.length) def(`z${r.key}_blinds`, { title: r.blinds.length > 4 ? 'All blinds' : `${r.name} blinds`, parent: `z${r.key}`, room: r.key, keys: { ...roomKeys, ...tvAll }, body: () => blindsBody(r) });
   def(`z${r.key}_climate`, { title: 'Climate', parent: `z${r.key}`, room: r.key, keys: { ...roomKeys, ...climateKeys(), ...tvAll }, body: climateBody });
 }
@@ -390,17 +391,22 @@ function lightsBody(r) {
   let y = 6;
   const items = [...(r.scenes ?? []).map((s, i) => ({ label: s.name, click: TA(`zzsc.${r.key}.${i}`), font: 'small' })), { label: 'All off', click: TA(`zzlt.${r.key}.alloff`), font: 'small' }];
   out.push(label(y, (r.scenes ?? []).length ? 'Scenes' : 'All')); y += 26;
-  const [x, ny] = grid(y, 54, items, 3);
+  const many = (r.lights ?? []).length > 4;
+  const [x, ny] = grid(y, many ? 46 : 54, items, 3);
   out.push(x); y = ny + 8;
   out.push(label(y, 'Lights')); y += 28;
-  (r.lights ?? []).slice(0, 4).forEach((l, i) => {
+  // rows tighten for 5 or 6 lights, down to 96 px (name and On/Off, then the slider clear of them); fewer if it won't fit
+  let list = (r.lights ?? []).slice(0, MAX_LIGHTS);
+  while (list.length > 1 && (H - 24 - y) / list.length < 96) list = list.slice(0, -1);
+  const step = Math.min(104, Math.floor((H - 24 - y) / Math.max(1, list.length)));
+  list.forEach((l, i) => {
     const p = levelOf(l.id), off = st(l.id) === 'unavailable';
     if (hasTone(l.id)) out.push(nameLink(P, y, 230, 40, `${l.name}  >`, GO(`z${r.key}_light${i}`, 1)));
     else out.push(text(P, y + 4, 230, 30, l.name, { font: 'normal', color: c.ink0 }));
     out.push(text(P + 230, y + 4, 106, 30, off ? 'offline' : p ? `${p}%` : 'off', { font: 'normal', color: p ? c.amber : c.ink2, align: 'Right' }));
     out.push(btn(W - P - 100, y, 100, 40, p ? 'On' : 'Off', TA(`zzlt.${r.key}.${i}.toggle`), { on: p > 0, font: 'small' }));
-    out.push(slider(40, y + 64, W - 80, `k.sl.${r.key}.${i}`, TA(`zzsl.${r.key}.${i}`)));
-    y += 104;
+    out.push(slider(40, y + step - 40, W - 80, `k.sl.${r.key}.${i}`, TA(`zzsl.${r.key}.${i}`)));
+    y += step;
   });
   return out.join('');
 }
@@ -597,7 +603,7 @@ function sliderVars(id) {
   const m = /^z([a-z0-9]+)_(lights|blinds)$/.exec(id), r = m && roomById[m[1]];
   if (!r) return [];
   return m[2] === 'lights'
-    ? (r.lights ?? []).slice(0, 4).map((l, i) => [`k.sl.${r.key}.${i}`, levelOf(l.id)])
+    ? (r.lights ?? []).slice(0, MAX_LIGHTS).map((l, i) => [`k.sl.${r.key}.${i}`, levelOf(l.id)])
     // shade sliders run open (left) to closed (right): the knob is at 100 - position
     : (r.blinds ?? []).slice(0, 8).map((b, i) => [`k.sh.${r.key}.${i}`, 100 - Math.round(shadeLevelOf(b.id))]);
 }

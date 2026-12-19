@@ -5,7 +5,7 @@
 //   key, name, icon (a glyph name of room.js SYMBOL)
 //   activities: big buttons on the room's home: { name, id } (script / scene turned on)
 //   tvs: see TV below. The first one is the room's main TV: POWER switches it, VOL / MUTE drive it.
-//   lights: { id, name } (at most 4 fit), scenes: { id, name } (at most 8), allOff: lights "All lights off" switches off
+//   lights: { id, name } (up to 6; 5 fit beside 6 scenes), scenes: { id, name } (at most 8), allOff: lights "All lights off" switches off
 //   keysTv: index of a TV that gets the remote's TV keys on every screen of the room (optional)
 //   blinds: { id, name } (at most 8), toggles: extra tiles that toggle one entity { id, name, icon }
 //
@@ -127,9 +127,12 @@ export const ROOMS = [
     ],
     lights: [
       { id: 'light.living_room', name: 'Living room' },
-      { id: 'light.living_room_2', name: 'Light guide' }
+      { id: 'light.dining_room', name: 'Dining room' },
+      { id: 'light.foyer_light_2', name: 'Foyer' },
+      { id: 'light.hue_color_downlight_1_2', name: 'Stairs' },
+      { id: 'light.kitchen', name: 'Kitchen' }
     ],
-    allOff: ['light.living_room', 'light.living_room_2'],
+    allOff: ['light.living_room', 'light.dining_room', 'light.foyer_light_2', 'light.hue_color_downlight_1_2', 'light.kitchen'],
     scenes: [
       { id: 'scene.living_room_energize', name: 'Energize' },
       { id: 'scene.living_room_concentrate', name: 'Focus' },
