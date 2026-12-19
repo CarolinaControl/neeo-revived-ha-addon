@@ -22,7 +22,7 @@ import { card } from './cards.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS } from './room-config.js';
 
-export const GUI_LAYOUT = 207; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 208; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -105,7 +105,9 @@ function tile(x, y, w, h, icon, label, click, { on = false } = {}) {
 }
 /** The firmware's own slider (element `scrollBar`, as the stock brain writes it; knob = the remote's slider.png).
  *  onValueChange sends the action; how the remote reports the value is read from the raw request (see slider capture). */
-const slider = (x, y, w, v, change) => `<scrollBar value="${Math.max(0, Math.min(100, Math.round(v)))}" minValue="0" maxValue="100" image="slider.png" onValueChange="${esc(change)}" x="${x}" y="${y}" width="${w}" height="4" barColor="${A(c.amber)}" inactiveBarColor="${A(c.track)}"/>`;
+// The position goes through a variable, as the stock brain does it (a plain number is not kept: the knob sat at 0):
+// value="[[k.sl.<room>.<i>]]" here, and <element key="k.sl.<room>.<i>">57</element> in guidata (sliderVars).
+const slider = (x, y, w, key, change) => `<scrollBar value="[[${key}]]" minValue="0" maxValue="100" image="slider.png" onValueChange="${esc(change)}" x="${x}" y="${y}" width="${w}" height="4" barColor="${A(c.amber)}" inactiveBarColor="${A(c.track)}"/>`;
 const label = (y, s) => text(P, y, W - 2 * P, 22, s.toUpperCase(), { color: c.ink2 });
 const bar = (x, y, w, h, pct) => `<progressBar progressBarColor="${A(c.amber)}" backgroundColor="${A(c.track)}" frameColor="${A(c.track)}" x="${x}" y="${y}" height="${h}" width="${w}" value="${Math.max(0, Math.min(100, Math.round(pct)))}"/>`;
 /** n buttons in a row across the page (or from x0, w0). */
@@ -124,6 +126,9 @@ function grid(y, h, items, per, gap = 8) {
 const st = (id) => ha.state(id, 'unavailable');
 const at = (id, k) => ha.attr(id, k);
 const isOn = (id) => st(id) === 'on';
+// a level just set from a slider stands for 4 s, so the knob does not jump back while Home Assistant catches up
+const setLevels = new Map(); // light -> { v, until }
+const levelOf = (id) => { const o = setLevels.get(id); return o && Date.now() < o.until ? o.v : pctOf(id); };
 const pctOf = (id) => (isOn(id) ? Math.round(((at(id, 'brightness') ?? 255) / 255) * 100) : 0);
 const deg = (v) => (v == null || v === '' || isNaN(Number(v)) ? '--' : String(Math.round(Number(v))));
 const matrixIn = (tv) => (tv.matrix ? Number(/(\d+)/.exec(st(tv.matrix.sensor))?.[1]) || null : null);
@@ -279,11 +284,11 @@ function lightsBody(r) {
   out.push(x); y = ny + 8;
   out.push(label(y, 'Lights')); y += 28;
   (r.lights ?? []).slice(0, 4).forEach((l, i) => {
-    const p = pctOf(l.id), off = st(l.id) === 'unavailable';
+    const p = levelOf(l.id), off = st(l.id) === 'unavailable';
     out.push(text(P, y + 4, 230, 30, l.name, { font: 'normal', color: c.ink0 }));
     out.push(text(P + 230, y + 4, 106, 30, off ? 'offline' : p ? `${p}%` : 'off', { font: 'normal', color: p ? c.amber : c.ink2, align: 'Right' }));
     out.push(btn(W - P - 100, y, 100, 40, p ? 'On' : 'Off', TA(`zzlt.${r.key}.${i}.toggle`), { on: p > 0, font: 'small' }));
-    out.push(slider(40, y + 64, W - 80, p, TA(`zzsl.${r.key}.${i}`)));
+    out.push(slider(40, y + 64, W - 80, `k.sl.${r.key}.${i}`, TA(`zzsl.${r.key}.${i}`)));
     y += 104;
   });
   return out.join('');
@@ -413,6 +418,11 @@ export function screenContent(id) {
   const d = SCREENS[id];
   return d ? `<screenContent id="${id}_live">${d.body()}</screenContent>` : '';
 }
+/** [[key, value]] of the sliders on a screen. */
+function sliderVars(id) {
+  const m = /^z([a-z0-9]+)_lights$/.exec(id), r = m && roomById[m[1]];
+  return r ? (r.lights ?? []).slice(0, 4).map((l, i) => [`k.sl.${r.key}.${i}`, levelOf(l.id)]) : [];
+}
 export function uiGuidata({ peek } = {}) {
   if (peek) return screenContent(SCREENS[peek] ? peek : `z${peek}`);
   const S = R();
@@ -422,10 +432,17 @@ export function uiGuidata({ peek } = {}) {
   if (!SCREENS[id]) return push;
   let x;
   try { x = screenContent(id); } catch (e) { log(`build ${id} failed: ${e.message}`); return push; }
+  const vars = sliderVars(id);
   const last = S.sent.get(id);
-  if (last && last.x === x && Date.now() - last.at < RESEND_MS) return push;
+  if (last && last.x === x && Date.now() - last.at < RESEND_MS) {
+    // the layout is unchanged: send only the slider positions that moved
+    const moved = vars.filter(([k, v]) => S.vars?.get(k) !== v);
+    for (const [k, v] of moved) (S.vars ??= new Map()).set(k, v);
+    return moved.map(([k, v]) => `<element key="${k}">${v}</element>`).join('') + push;
+  }
   S.sent.set(id, { x, at: Date.now() });
-  return x + push;
+  for (const [k, v] of vars) (S.vars ??= new Map()).set(k, v);
+  return x + vars.map(([k, v]) => `<element key="${k}">${v}</element>`).join('') + push;
 }
 
 // ── actions ───────────────────────────────────────────────────────────
@@ -454,13 +471,14 @@ function sliderRaw(raw, via) {
   const r = roomById[m[2]], l = r?.lights?.[Number(m[3])];
   if (!l) return;
   const v = Math.max(0, Math.min(100, Math.round(Number(vm[0]))));
+  setLevels.set(l.id, { v, until: Date.now() + 4000 });
   // a drag may send several values: the last one within 250 ms wins
   clearTimeout(pendingLevel.get(l.id));
   pendingLevel.set(l.id, setTimeout(() => {
     pendingLevel.delete(l.id);
     if (v === 0) call('light', 'turn_off', {}, ent(l.id)); else call('light', 'turn_on', { brightness_pct: v }, ent(l.id));
   }, isDry() ? 0 : 250));
-  const S = R(); S.sent.delete(S.cur);
+  const S = R(); S.vars?.set(`k.sl.${r.key}.${m[3]}`, v); // the remote already shows it there
 }
 
 /** Run one TriggerAction id. Returns at once; HA calls run in the background. */

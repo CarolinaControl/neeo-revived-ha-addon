@@ -62,10 +62,14 @@ wellFormed(gui, 'gui_xml');
 for (const m of gui.matchAll(/\stext="([^"]*)"/g)) if (/[^\x20-\x7E]/.test(m[1])) fail(`gui_xml non-ASCII text ${m[1]}`);
 
 // ── every screen's live content ──
-const contents = {};
+const contents = {}, varsOf = {};
 for (const name of room.screenNames()) {
   const x = room.screenContent(name);
   contents[name] = x;
+  room.uiReset(); room.uiAction(`zzon.${name}`);
+  const g = room.uiGuidata();
+  varsOf[name] = Object.fromEntries([...g.matchAll(/<element key="([^"]+)">([^<]*)<\/element>/g)].map((m) => [m[1], m[2]]));
+  for (const m of x.matchAll(/value="\[\[([^\]]+)\]\]"/g)) if (!(m[1] in varsOf[name])) fail(`${name}: variable ${m[1]} not sent in guidata`);
   wellFormed(x, name);
   if (x.length > 12_000) fail(`${name}: ${x.length} B (over 12 kB)`);
   let big = 0;
@@ -147,9 +151,11 @@ for (const x of Object.values(contents)) for (const m of x.matchAll(/image="neeo
 const fontPx = { small: 16, normal: 23, normallight: 23, large: 32, largelight: 32, xlargelight: 54, symbol: 58, smallsymbol: 30 };
 const col = (v) => (v && v.length === 9 ? '#' + v.slice(3) : v);
 const ICON = { e00d: 'TV', e071: 'LIGHT', e032: 'TEMP', e08a: 'OPEN', e069: 'FAN', e034: '<', e016: 'BED', e04e: 'SOFA', e059: 'KITCHEN', e088: 'HOUSE', e05e: 'TREE' };
+let cur = '';
 function draw(x) {
   return [...x.matchAll(/<(button|textView|progressBar|scrollBar)\b[^>]*>/g)].map((m) => {
     const a = attrs(m[0]);
+    if (/^\[\[/.test(a.value ?? '')) a.value = (varsOf[cur] ?? {})[a.value.slice(2, -2)] ?? 0;
     const box = `left:${a.x}px;top:${a.y}px;width:${a.width}px;height:${a.height}px;`;
     const t = (a.text ?? '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<');
     const fs = `font-size:${fontPx[a.font] ?? 16}px;font-weight:${/light/.test(a.font ?? '') || a.font === 'small' ? 300 : 600};`;
@@ -173,7 +179,7 @@ body{background:#111;color:#ddd;font-family:system-ui,sans-serif;margin:24px}h1{
 .cap{font-size:13px;color:#888;margin-top:14px;text-align:center}</style></head><body>
 <h1>The remote's screens, rendered from the add-on's own output</h1>
 <p>Each panel is 480x800, the remote's screen. Fonts are stand-ins for the remote's built-in ones, and icon glyphs are shown as words. Live state is a Home Assistant snapshot from 18 Dec, 17:50.</p>
-<div class="wrap">${room.screenNames().map((n) => `<div><div class="rem"><div class="sb"></div><div class="hd">${n === 'zhome' ? '' : '<span class="bk">&lsaquo;</span>'}${titles[n] ?? n}</div><div class="live">${draw(contents[n])}</div></div><div class="cap">${n}</div></div>`).join('')}</div></body></html>`;
+<div class="wrap">${room.screenNames().map((n) => `<div><div class="rem"><div class="sb"></div><div class="hd">${n === 'zhome' ? '' : '<span class="bk">&lsaquo;</span>'}${titles[n] ?? n}</div><div class="live">${(cur = n, draw(contents[n]))}</div></div><div class="cap">${n}</div></div>`).join('')}</div></body></html>`;
 writeFileSync(join(here, 'preview.html'), html);
 
 console.log(`gui_xml ${gui.length} B; screens ${room.screenNames().join(', ')}; content sizes ${Object.entries(contents).map(([n, x]) => `${n} ${x.length}`).join(', ')}`);
