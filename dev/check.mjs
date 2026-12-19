@@ -134,8 +134,9 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
   // a slider's value after its id, however the remote sends it
   for (const [from, raw] of [['127.0.0.2', 'zzsl.kevin.1/42'], ['127.0.0.2', 'zzsl.kevin.2?value=7']]) await send(from, raw);
   await get('127.0.0.2', '/act?id=zzsl.kevin.3/63');
+  await send('127.0.0.2', 'zzsh.front.4?value=33.6');
   await new Promise((r) => setTimeout(r, 30));
-  for (const want of ['brightness_pct":42,"entity_id":"light.hue_color_lamp_1', 'brightness_pct":7,"entity_id":"light.hue_color_downlight_1_8', 'brightness_pct":63,"entity_id":"light.hue_color_downlight_1_9'])
+  for (const want of ['brightness_pct":42,"entity_id":"light.hue_color_lamp_1', 'brightness_pct":7,"entity_id":"light.hue_color_downlight_1_8', 'brightness_pct":63,"entity_id":"light.hue_color_downlight_1_9', 'position":34,"entity_id":"cover.shade_driveway_cover'])
     if (!logs.some((l) => l.includes(want))) fail(`slider: no call with ${want}`);
   srv.close(); udp.close();
   console.log(`two remotes: ${room.remotes().filter((x) => /^127\.0\.0\.[23]$/.test(x.who)).map((x) => `${x.who} on ${x.cur} (last room ${x.lastRoom})`).join('; ')}`);

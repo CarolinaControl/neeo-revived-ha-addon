@@ -22,7 +22,7 @@ import { card } from './cards.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS } from './room-config.js';
 
-export const GUI_LAYOUT = 208; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 209; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -128,6 +128,12 @@ const at = (id, k) => ha.attr(id, k);
 const isOn = (id) => st(id) === 'on';
 // a level just set from a slider stands for 4 s, so the knob does not jump back while Home Assistant catches up
 const setLevels = new Map(); // light -> { v, until }
+const posOf = (id) => { const p = at(id, 'current_position'); return p != null ? Number(p) : st(id) === 'open' ? 100 : 0; };
+const shadeLevelOf = (id) => {
+  const o = setLevels.get(id), p = posOf(id);
+  if (o && Date.now() < o.until && Math.abs(p - o.v) > 2) return o.v;
+  return p;
+};
 const levelOf = (id) => { const o = setLevels.get(id); return o && Date.now() < o.until ? o.v : pctOf(id); };
 const pctOf = (id) => (isOn(id) ? Math.round(((at(id, 'brightness') ?? 255) / 255) * 100) : 0);
 const deg = (v) => (v == null || v === '' || isNaN(Number(v)) ? '--' : String(Math.round(Number(v))));
@@ -295,23 +301,29 @@ function lightsBody(r) {
 }
 function blindsBody(r) {
   const out = [], list = r.blinds.slice(0, 8);
-  const rh = list.length > 3 ? 62 : 120;
+  const compact = list.length > 3;
   let y = 6;
   list.forEach((b, i) => {
-    if (list.length > 3) {
-      // compact: name and state on the left, Open / Close / Stop on the right
-      out.push(text(P, y + 4, 168, 26, b.name, { font: 'small', color: c.ink0 }));
-      out.push(text(P, y + 28, 168, 22, shadeText(b.id), { font: 'small', color: c.ink2 }));
-      out.push(row(y, 54, [{ label: 'Open', click: TA(`zzb.${r.key}.${i}.open`) }, { label: 'Close', click: TA(`zzb.${r.key}.${i}.close`) }, { label: 'Stop', click: TA(`zzb.${r.key}.${i}.stop`) }].map((x) => ({ ...x, font: 'small' })), 6, P + 176, W - 2 * P - 176));
+    const k = `k.sh.${r.key}.${i}`, act = TA(`zzsh.${r.key}.${i}`);
+    if (compact) {
+      // name and state on the left, the slider on the right
+      out.push(text(P, y + 2, 168, 26, b.name, { font: 'small', color: c.ink0 }));
+      out.push(text(P, y + 26, 168, 22, shadeText(b.id), { font: 'small', color: c.ink2 }));
+      out.push(slider(P + 196, y + 26, W - 2 * P - 196 - 20, k, act));
+      y += 64;
     } else {
       out.push(text(P, y, 300, 30, b.name, { font: 'normal', color: c.ink0 }));
       out.push(text(W - P - 160, y, 160, 30, shadeText(b.id), { font: 'normal', color: c.ink2, align: 'Right' }));
-      out.push(bar(P, y + 34, W - 2 * P, 4, at(b.id, 'current_position') ?? (st(b.id) === 'open' ? 100 : 0)));
-      out.push(row(y + 46, 56, [{ label: 'Open', click: TA(`zzb.${r.key}.${i}.open`) }, { label: '50%', click: TA(`zzb.${r.key}.${i}.half`) }, { label: 'Close', click: TA(`zzb.${r.key}.${i}.close`) }, { label: 'Stop', click: TA(`zzb.${r.key}.${i}.stop`) }].map((x) => ({ ...x, font: 'small' }))));
+      out.push(slider(40, y + 58, W - 80, k, act));
+      out.push(row(y + 88, 52, [{ label: 'Open', click: TA(`zzb.${r.key}.${i}.open`) }, { label: 'Close', click: TA(`zzb.${r.key}.${i}.close`) }, { label: 'Stop', click: TA(`zzb.${r.key}.${i}.stop`) }].map((x) => ({ ...x, font: 'small' }))));
+      y += 156;
     }
-    y += rh;
   });
-  if (list.length > 1) out.push(row(Math.min(y + 4, H - 64), 56, [{ label: list.length > 3 ? 'Open all' : 'Open both', click: TA(`zzb.${r.key}.all.open`) }, { label: list.length > 3 ? 'Close all' : 'Close both', click: TA(`zzb.${r.key}.all.close`) }]));
+  if (list.length > 1) {
+    const all = (w) => (list.length > 2 ? `${w} all` : `${w} both`);
+    out.push(row(Math.min(y + 6, H - 62), 56, [{ label: all('Open'), click: TA(`zzb.${r.key}.all.open`) }, { label: all('Stop'), click: TA(`zzb.${r.key}.all.stop`) }, { label: all('Close'), click: TA(`zzb.${r.key}.all.close`) }].map((x) => ({ ...x, font: 'small' }))));
+  }
+  out.push(text(P, H - 2 - 22 + 0, W - 2 * P, 20, compact ? '' : 'Slider: left closed, right open', { color: c.ink2 }));
   return out.join('');
 }
 function climateKeys() {
@@ -387,7 +399,7 @@ dgram.Socket.prototype.emit = function (ev, msg, rinfo, ...rest) {
   const raw = Buffer.isBuffer(msg) ? msg.toString('utf8') : String(msg);
   return ctx.run({ who: addr(rinfo.address), raw }, () => {
     // a slider's datagram may carry its value after the id: handle it here, whatever its shape
-    if (/zzsl\.[a-z0-9]+\.\d+/.test(raw)) { sliderRaw(raw, 'udp'); return true; }
+    if (/zzs[lh]\.[a-z0-9]+\.\d+/.test(raw)) { sliderRaw(raw, 'udp'); return true; }
     return udpEmit.call(this, ev, msg, rinfo, ...rest);
   });
 };
@@ -420,8 +432,11 @@ export function screenContent(id) {
 }
 /** [[key, value]] of the sliders on a screen. */
 function sliderVars(id) {
-  const m = /^z([a-z0-9]+)_lights$/.exec(id), r = m && roomById[m[1]];
-  return r ? (r.lights ?? []).slice(0, 4).map((l, i) => [`k.sl.${r.key}.${i}`, levelOf(l.id)]) : [];
+  const m = /^z([a-z0-9]+)_(lights|blinds)$/.exec(id), r = m && roomById[m[1]];
+  if (!r) return [];
+  return m[2] === 'lights'
+    ? (r.lights ?? []).slice(0, 4).map((l, i) => [`k.sl.${r.key}.${i}`, levelOf(l.id)])
+    : (r.blinds ?? []).slice(0, 8).map((b, i) => [`k.sh.${r.key}.${i}`, Math.round(shadeLevelOf(b.id))]);
 }
 export function uiGuidata({ peek } = {}) {
   if (peek) return screenContent(SCREENS[peek] ? peek : `z${peek}`);
@@ -462,23 +477,26 @@ const wait = (ms) => new Promise((r) => setTimeout(r, isDry() ? 0 : ms));
 let sliderLogs = 0;
 const pendingLevel = new Map();
 function sliderRaw(raw, via) {
-  const m = /(zzsl\.([a-z0-9]+)\.(\d+))/.exec(raw);
+  const m = /(zz(sl|sh)\.([a-z0-9]+)\.(\d+))/.exec(raw);
   if (!m) return;
   const after = raw.slice(m.index + m[1].length);
   const vm = /-?\d+(?:\.\d+)?/.exec(after);
   if (sliderLogs++ < 20) log(`slider ${via} raw ${JSON.stringify(raw.slice(0, 200))} -> ${m[1]} value ${vm ? vm[0] : 'none'}`);
   if (!vm) return;
-  const r = roomById[m[2]], l = r?.lights?.[Number(m[3])];
-  if (!l) return;
+  const r = roomById[m[3]], shade = m[2] === 'sh';
+  const e = shade ? r?.blinds?.[Number(m[4])] : r?.lights?.[Number(m[4])];
+  if (!e) return;
   const v = Math.max(0, Math.min(100, Math.round(Number(vm[0]))));
-  setLevels.set(l.id, { v, until: Date.now() + 4000 });
+  // a light's level stands 4 s; a shade's until it gets there (at most 30 s: shades are slow)
+  setLevels.set(e.id, { v, until: Date.now() + (shade ? 30_000 : 4000) });
   // a drag may send several values: the last one within 250 ms wins
-  clearTimeout(pendingLevel.get(l.id));
-  pendingLevel.set(l.id, setTimeout(() => {
-    pendingLevel.delete(l.id);
-    if (v === 0) call('light', 'turn_off', {}, ent(l.id)); else call('light', 'turn_on', { brightness_pct: v }, ent(l.id));
+  clearTimeout(pendingLevel.get(e.id));
+  pendingLevel.set(e.id, setTimeout(() => {
+    pendingLevel.delete(e.id);
+    if (shade) call('cover', 'set_cover_position', { position: v }, ent(e.id));
+    else if (v === 0) call('light', 'turn_off', {}, ent(e.id)); else call('light', 'turn_on', { brightness_pct: v }, ent(e.id));
   }, isDry() ? 0 : 250));
-  const S = R(); S.vars?.set(`k.sl.${r.key}.${m[3]}`, v); // the remote already shows it there
+  const S = R(); S.vars?.set(`k.${m[2]}.${r.key}.${m[4]}`, v); // the remote already shows it there
 }
 
 /** Run one TriggerAction id. Returns at once; HA calls run in the background. */
@@ -528,7 +546,7 @@ export function uiAction(id) {
         break;
       }
       case 'k': keyAction(p[1], p[2]); return; // keys change nothing on screen
-      case 'sl': sliderRaw(ctx.getStore()?.raw && /zzsl/.test(ctx.getStore().raw) ? ctx.getStore().raw : id, 'http'); return;
+      case 'sl': case 'sh': sliderRaw(ctx.getStore()?.raw && /zzs[lh]/.test(ctx.getStore().raw) ? ctx.getStore().raw : id, 'http'); return;
       default: log(`unknown action ${id}`); return;
     }
   } catch (e) { log(`action ${id} failed: ${e.message}`); }
