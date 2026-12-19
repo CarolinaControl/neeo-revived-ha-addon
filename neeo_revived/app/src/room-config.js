@@ -12,8 +12,8 @@
 // A TV:
 //   name, media (its media_player: state, source, power), power: extra entities switched on and off with it
 //   keys: { style: 'samsung' | 'androidtv', remote } - where the arrow, OK, BACK, MENU and CH keys go (none: no keys)
-//   volume: { media, step, mute } - VOL / MUTE go to this media_player (a receiver); without it they go to the keys' remote;
-//     mute: the media_player(s) MUTE goes to instead (one, or a list such as both zones of a receiver)
+//   volume: { media, step } - VOL / MUTE go to this media_player (a receiver); without it they go to the keys' remote
+//   muteAll: media_players for a big Mute All button on the TV screen (and no Mute beside Home / Back)
 //   inputs: [[source, label]] buttons that select a source on `inputsOn` (default: media)
 //   layout: 'big' = the inputs and Art as four big buttons, no power or remote-key buttons (POWER key turns it off)
 //   art: Frame art mode switch; artLabel: its big button's name (default 'Art')
@@ -115,7 +115,12 @@ export const ROOMS = [
         name: 'Living Room TV', media: 'media_player.85_qled_tv',
         power: ['media_player.living_room_denon_avr_s970h_denon_reciever', 'media_player.living_room_google_stream'],
         keys: { style: 'androidtv', remote: 'remote.living_room_google_stream' },
-        volume: { media: 'media_player.living_room_denon_avr_s970h_denon_reciever', mute: ['media_player.living_room_denon_avr_s970h_denon_reciever', 'media_player.living_room_denon_avr_s970h'] }, // MUTE = zones 1 and 2
+        volume: { media: 'media_player.living_room_denon_avr_s970h_denon_reciever' },
+        muteAll: ['media_player.living_room_denon_avr_s970h_denon_reciever', 'media_player.living_room_denon_avr_s970h'], // zones 1 and 2
+        buttons: [
+          { label: 'Zone 2 on', service: 'media_player.turn_on', id: 'media_player.living_room_denon_avr_s970h' },
+          { label: 'Zone 2 off', service: 'media_player.turn_off', id: 'media_player.living_room_denon_avr_s970h' }
+        ],
         inputsOn: 'media_player.living_room_denon_avr_s970h_denon_reciever',
         inputs: [['Living Room TV', 'Google TV'], ['TV Audio', 'TV Audio'], ['Game', 'Game'], ['Blu-ray', 'Blu-ray'], ['Media Player', 'Media'], ['Bluetooth', 'Bluetooth']]
       }

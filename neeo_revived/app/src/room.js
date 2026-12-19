@@ -23,7 +23,7 @@ import { CAMERAS } from './config.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS, SECURITY } from './room-config.js';
 
-export const GUI_LAYOUT = 217; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 218; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -346,14 +346,22 @@ function tvBody(r, i) {
     const [x, ny] = grid(y, 52, tv.inputs.map(([k, name], j) => ({ label: name, click: TA(`zzt.${ref}.in.${j}`), on: on && src === k, font: 'small' })), 3);
     out.push(x); y = ny + 4;
   }
-  if (tv.buttons?.length) { const [x, ny] = grid(y, 52, tv.buttons.map((b, j) => ({ label: b.label, click: TA(`zzt.${ref}.b.${j}`), font: 'small' })), 3); out.push(x); y = ny + 4; }
+  if (tv.muteAll?.length) {
+    out.push(row(y, 80, [{ label: tv.muteAll.every(mutedNow) ? 'Unmute All' : 'Mute All', click: TA(`zzt.${ref}.muteall`), on: tv.muteAll.every(mutedNow), font: 'large' }])); y += 88;
+  }
+  if (tv.buttons?.length) {
+    const lit = (b) => b.id && ((/turn_on$/.test(b.service) && st(b.id) === 'on') || (/turn_off$/.test(b.service) && st(b.id) === 'off'));
+    const [x, ny] = grid(y, 56, tv.buttons.map((b, j) => ({ label: b.label, click: TA(`zzt.${ref}.b.${j}`), on: lit(b), font: 'normal' })), Math.min(3, tv.buttons.length));
+    out.push(x); y = ny + 4;
+  }
   if (tv.matrix) {
     out.push(label(y, `Matrix source (output ${tv.matrix.output})`)); y += 26;
     const [x, ny] = grid(y, 50, Object.entries(MATRIX.sources).map(([n, name]) => ({ label: name, click: TA(`zzm.${ref}.${n}`), on: Number(n) === mi, font: 'small' })), 2);
     out.push(x); y = ny + 4;
   }
   if (tv.keys && y + 108 <= H) {
-    out.push(row(y, 52, [{ label: 'Home', click: K(ref, 'home'), font: 'small' }, { label: 'Back', click: K(ref, 'back'), font: 'small' }, { label: 'Mute', click: K(ref, 'mute'), font: 'small' }])); y += 60;
+    out.push(row(y, 52, [{ label: 'Home', click: K(ref, 'home'), font: 'small' }, { label: 'Back', click: K(ref, 'back'), font: 'small' },
+      ...(tv.muteAll ? [] : [{ label: 'Mute', click: K(ref, 'mute'), font: 'small' }])])); y += 60;
     out.push(text(P, y, W - 2 * P, 24, 'Arrows, OK, BACK, MENU, VOL: this TV. HOME: back', { color: c.ink2 }));
   } else if (tv.keys) out.push(text(P, Math.min(y, H - 26), W - 2 * P, 24, 'Arrows, OK, BACK, MENU, VOL: this TV', { color: c.ink2 }));
   return out.join('');
@@ -722,17 +730,20 @@ export function uiAction(id) {
   } catch (e) { log(`action ${id} failed: ${e.message}`); }
   S.sent.delete(S.cur); // the next poll sends the current screen again
 }
+// Mute state as last set from here, for 10 s: the receiver reports a change a second or more late, so a quick
+// MUTE, VOL-, MUTE read from Home Assistant would toggle the wrong way.
+const muteMem = new Map();
+const mutedNow = (e) => { const m = muteMem.get(e); return m && Date.now() - m.at < 10_000 ? m.v : at(e, 'is_volume_muted') === true; };
+const setMuted = (e, v) => muteMem.set(e, { v, at: Date.now() });
 function keyAction(ref, key) {
   const tv = tvOf(ref);
   if (!tv || !/^[a-z]+$/.test(key ?? '')) return;
   if (tv.volume && ['volup', 'voldown', 'mute'].includes(key)) {
     if (!throttle(`v.${ref}`, 150)) return;
     const m = tv.volume.media;
-    if (key === 'mute') { // one press mutes them all; when all are muted, it unmutes them all
-      const list = [].concat(tv.volume.mute ?? m);
-      call('media_player', 'volume_mute', { is_volume_muted: !list.every((e) => at(e, 'is_volume_muted') === true) }, { entity_id: list.length === 1 ? list[0] : list });
-    }
-    else if (tv.volume.step) {
+    if (key === 'mute') { const v = !mutedNow(m); setMuted(m, v); call('media_player', 'volume_mute', { is_volume_muted: v }, ent(m)); return; }
+    setMuted(m, false); // a receiver unmutes when its volume changes
+    if (tv.volume.step) {
       const v = Number(at(m, 'volume_level'));
       if (isFinite(v)) call('media_player', 'volume_set', { volume_level: Math.max(0, Math.min(1, v + (key === 'volup' ? 1 : -1) * tv.volume.step)) }, ent(m));
       else call('media_player', key === 'volup' ? 'volume_up' : 'volume_down', {}, ent(m));
@@ -759,6 +770,12 @@ function tvAction(ref, p) {
       }
     })().catch((e) => log(`power-on steps for ${tv.name} failed: ${e.message}`));
   } else if (p[0] === 'art' && tv.art) call('switch', 'toggle', {}, ent(tv.art));
+  else if (p[0] === 'muteall' && tv.muteAll?.length) { // mute every one; when all are muted, unmute them all
+    if (!throttle(`muteall.${ref}`, 300)) return;
+    const v = !tv.muteAll.every(mutedNow);
+    for (const e of tv.muteAll) setMuted(e, v);
+    call('media_player', 'volume_mute', { is_volume_muted: v }, ent(tv.muteAll));
+  }
   else if (p[0] === 'off') { if (st(tv.media) === 'on' && throttle(`power.${ref}`, 3000)) call('media_player', 'turn_off', {}, ent([tv.media, ...(tv.power ?? [])])); }
   else if (p[0] === 'in') {
     const i = tv.inputs?.[Number(p[1])];

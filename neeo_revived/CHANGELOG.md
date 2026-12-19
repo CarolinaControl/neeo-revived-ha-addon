@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.3 (2026-12-19)
+- Living Room MUTE is zone 1 only again (0.6.1 and 0.6.2 undone), and now right after VOL: the add-on remembers what it
+  last set for 10 s instead of waiting for the receiver to report it.
+- Living Room TV screen: a big Mute All button (both Denon zones; Unmute All when both are muted), Zone 2 on / off
+  (lit when that is the state), and Home / Back sharing the row (no Mute there). New TV option `muteAll`.
+- TV `buttons` light up when a turn_on / turn_off button matches its entity's state, and sit two a row when there are two.
+
 ## 0.6.2 (2026-12-19)
 - Living Room: MUTE mutes both Denon zones at once (and unmutes both when both are muted). `volume.mute` takes a list.
 
