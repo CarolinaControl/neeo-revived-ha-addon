@@ -49,7 +49,7 @@ export const SECURITY = {
 // The Climate screen, top to bottom (reached from every room). UP / DOWN change the first, CH+ / CH- the second.
 export const CLIMATES = [
   { id: 'climate.nest_learning_thermostat_4th_gen', name: 'NEST', humidity: 'sensor.nest_learning_thermostat_4th_gen_humidity', step: 1, unit: 'F' },
-  { id: 'climate.downstairs_space_heater', name: 'Downstairs Space Heater', step: 1, unit: 'F' }
+  { id: 'climate.space_heater_heater', name: 'Downstairs Space Heater', step: 1, unit: 'F' }
 ];
 
 const SHADES = {

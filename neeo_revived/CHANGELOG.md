@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.9 (2026-12-20)
+- Climate: the Downstairs Space Heater is now the local Tuya Local entity (climate.space_heater_heater); the
+  cloud Tuya entity it used is disabled.
+
 ## 0.6.8 (2026-12-19)
 - Living Room lights: the scenes are the Main Floor dashboard's three (Lights Bright, Mood Lights, Lights Off), and
   the All off button beside them is gone (room option `scenesAllOff: false`).

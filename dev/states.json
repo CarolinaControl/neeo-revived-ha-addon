@@ -167,7 +167,7 @@
   "state": "off",
   "attributes": {}
  },
- "climate.downstairs_space_heater": {
+ "climate.space_heater_heater": {
   "state": "heat",
   "attributes": {
    "hvac_modes": [
