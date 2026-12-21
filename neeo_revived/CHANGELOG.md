@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.3 (2026-12-21)
+- Front Door Samsung 50: the remote's arrows, OK, BACK, MENU and volume keys run Google TV 2 on its TV screen,
+  with Home and Back buttons there.
+
 ## 0.8.2 (2026-12-21)
 - Front Door Samsung 50: matrix output 3 (was 8).
 
