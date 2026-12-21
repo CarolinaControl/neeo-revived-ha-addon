@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.8.6 (2026-12-21)
+- Front Door Samsung 50 on the matrix Dashboard: OK reloads the kiosk page (button.server_closet_homepage_kiosk_reload_page).
+
 ## 0.8.5 (2026-12-21)
 - Front Door Samsung 50: the remote's keys follow what the matrix shows on output 3 (TV option `keys: 'matrix'`,
   set per source in `MATRIX.keys`). Google TV 1: the Living Room Google TV. Google TV 2: the Kitchen Google TV.

@@ -36,7 +36,8 @@ export const MATRIX = {
   keys: {
     1: { style: 'androidtv', remote: 'remote.living_room_google_stream' }, // Google TV 1: the Living Room Google TV
     2: { style: 'androidtv', remote: 'remote.google_tv_streamer' }, // Google TV 2: the Kitchen Google TV
-    3: { press: { up: 'button.magicmirror_restart', ok: 'button.magicmirror_restart' }, label: 'restart Magic Mirror' }
+    3: { press: { up: 'button.magicmirror_restart', ok: 'button.magicmirror_restart' }, label: 'restart Magic Mirror' },
+    4: { press: { ok: 'button.server_closet_homepage_kiosk_reload_page' }, label: 'reload the Dashboard' }
   }
 };
 

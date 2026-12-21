@@ -890,7 +890,7 @@ function keyAction(ref, key) {
   const k = keysNow(tv);
   if (k?.press) { // e.g. Magic Mirror: UP / OK restart it
     const id = k.press[key];
-    if (!id || !throttle(`press.${ref}`, 2000)) return;
+    if (!id || !throttle(`press.${id}`, 2000)) return; // one press of each button per 2 s
     const d = id.split('.')[0];
     call(d, d === 'button' ? 'press' : 'turn_on', {}, ent(id));
     return;

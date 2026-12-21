@@ -183,12 +183,13 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
     [1, 'up', 'DPAD_UP","entity_id":"remote.living_room_google_stream'],
     [2, 'up', 'DPAD_UP","entity_id":"remote.google_tv_streamer'],
     [3, 'ok', 'button.press {"entity_id":"button.magicmirror_restart'],
+    [4, 'ok', 'button.press {"entity_id":"button.server_closet_homepage_kiosk_reload_page'],
   ];
   for (const [n, key, w] of want) {
     setSrc(n); logs.length = 0; room.uiAction(`zzk.front-0.${key}`); await pause(150);
     if (!logs.some((l) => l.includes(w))) fail(`front keys: source ${n} ${key} gave ${logs.join(' | ') || 'nothing'}`);
   }
-  for (const n of [4, 5, 6, 8]) {
+  for (const n of [5, 6, 8]) {
     setSrc(n); logs.length = 0; room.uiAction('zzk.front-0.up'); room.uiAction('zzk.front-0.ok'); await pause(150);
     if (logs.some((l) => l.startsWith('dryrun'))) fail(`front keys: source ${n} sent ${logs.join(' | ')}`);
     logs.length = 0; room.uiAction('zzk.front-0.volup'); await pause(200);
