@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.12 (2026-12-21)
+- Kevin's Room lights: Shower renamed Kevin Bathroom.
+- Upstairs: both purifiers get a speed slider (panel light rows may be fans).
+
 ## 0.6.11 (2026-12-21)
 - Kevin's Room lights: Shower is the Kevin Bathroom group (shower and bathroom lights together), and Closet is
   replaced by the ceiling fan (On / Off and a speed slider). A light row may be a fan.

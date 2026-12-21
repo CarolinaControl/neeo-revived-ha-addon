@@ -93,7 +93,7 @@ export const ROOMS = [
       { id: 'light.kevin_bedroom', name: 'Bedroom' },
       { id: 'light.hue_color_lamp_1', name: 'Bedside lamp' },
       { id: 'fan.kevin_ceiling_fan', name: 'Ceiling fan' }, // a fan: On / Off and a speed slider
-      { id: 'light.kevin_bathroom', name: 'Shower' } // the Kevin Bathroom group: shower and bathroom lights
+      { id: 'light.kevin_bathroom', name: 'Kevin Bathroom' } // the Kevin Bathroom group: shower and bathroom lights
     ],
     allOff: ['light.kevin_bedroom', 'light.hue_color_lamp_1', 'light.hue_color_downlight_1_8', 'light.kevin_bathroom', 'light.switch_kevinclosetlight'],
     scenes: [
@@ -110,8 +110,8 @@ export const ROOMS = [
       {
         name: 'Upstairs', icon: 'room',
         rows: [
-          { name: 'Kevin purifier', switch: 'fan.kevin_bedroom' },
-          { name: 'Upstairs purifier', switch: 'fan.upstairs_air_purifier' },
+          { name: 'Kevin purifier', light: 'fan.kevin_bedroom' }, // fans: On / Off and a speed slider
+          { name: 'Upstairs purifier', light: 'fan.upstairs_air_purifier' },
           { name: 'Upstairs light', light: 'light.switch_upstairs_light' },
           { name: 'Laundry room', light: 'light.switch_laundry_room' },
           { name: 'Rooftop stairs', light: 'light.switch_rooftop_stairs' },

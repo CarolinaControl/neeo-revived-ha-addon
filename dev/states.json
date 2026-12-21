@@ -157,7 +157,9 @@
  },
  "fan.kevin_bedroom": {
   "state": "off",
-  "attributes": {}
+  "attributes": {
+   "percentage_step": 25
+  }
  },
  "remote.65_frame_tv": {
   "state": "on",
