@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.8.2 (2026-12-21)
+- Front Door Samsung 50: matrix output 3 (was 8).
+
 ## 0.8.1 (2026-12-21)
 - Kitchen TV: one line at the top with HDMI 1, HDMI 2, Art Mode and Off (TV option `topRow: 'inputs'`).
 - The Wi-Fi Frames (Kitchen 32, Kevin's 43) are back to waiting for the TV to be reported on before switching input
