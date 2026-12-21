@@ -231,6 +231,28 @@ def('zhome', {
   }
 });
 
+// ── keep the Brain sending remotes here ───────────────────────────────
+// The Brain forgets overrideBrainHost when it restarts, and a remote paired after that goes to the Brain itself (seen
+// Dec 2026: the spare Brain restarted an hour after the override and new pairings landed on its stock screens). Every
+// 5 minutes: read the Brain's uptime; on the first check and whenever it went down (a restart), send the override again.
+const OV_BRAIN = process.env.NEEO_BRAIN_IP, OV_HOST = process.env.NEEO_PUBLIC_HOST;
+let brainUp = null;
+async function keepOverride() {
+  try {
+    const s = await (await fetch(`http://${OV_BRAIN}:3000/systeminfo`, { signal: AbortSignal.timeout(5000) })).json();
+    const up = Number(s.uptime);
+    if (brainUp === null || up < brainUp) {
+      const t = await (await fetch(`http://${OV_BRAIN}:3000/projects/home/tr2/overrideBrainHost/${OV_HOST}`, { signal: AbortSignal.timeout(5000) })).text();
+      log(`brain ${OV_BRAIN} ${brainUp === null ? 'up' : 'RESTARTED'} ${Math.round(up / 60)} min: overrideBrainHost ${OV_HOST} sent (${t.slice(0, 40)})`);
+    }
+    brainUp = up;
+  } catch (e) { log(`brain ${OV_BRAIN}: override check failed (${e.message})`); }
+}
+if (OV_BRAIN && OV_HOST && process.env.SUPERVISOR_TOKEN && !isDry()) {
+  setTimeout(keepOverride, 15_000).unref?.();
+  setInterval(keepOverride, 300_000).unref?.();
+}
+
 // ── security: camera stills ───────────────────────────────────────────
 // Stills, not video (upstream measured it: near-live frames kept the remote's Wi-Fi busy and keys went unanswered). Each
 // picture is a card holding a Home Assistant snapshot, sent as a baseline JPEG (15 to 40 kB; the remote decodes it to

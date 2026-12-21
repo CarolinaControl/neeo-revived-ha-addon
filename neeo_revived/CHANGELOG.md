@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.10 (2026-12-21)
+- The add-on re-sends overrideBrainHost to the Brain whenever it starts and whenever the Brain has restarted (checked
+  every 5 minutes): the Brain forgets it on a restart, and remotes paired after that went to the Brain's own screens.
+
 ## 0.6.9 (2026-12-20)
 - Climate: the Downstairs Space Heater is now the local Tuya Local entity (climate.space_heater_heater); the
   cloud Tuya entity it used is disabled.
