@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.4 (2026-12-21)
+- Front Door Samsung 50: VOL and MUTE go to the Samsung itself (2 % a press), whatever the matrix is playing;
+  the arrows, OK, BACK and MENU still run Google TV 2.
+
 ## 0.8.3 (2026-12-21)
 - Front Door Samsung 50: the remote's arrows, OK, BACK, MENU and volume keys run Google TV 2 on its TV screen,
   with Home and Back buttons there.

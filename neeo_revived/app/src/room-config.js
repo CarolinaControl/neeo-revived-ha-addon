@@ -220,6 +220,7 @@ export const ROOMS = [
       {
         name: 'Samsung 50', media: 'media_player.samsung50_display',
         keys: { style: 'androidtv', remote: 'remote.google_tv_streamer' }, // Google TV 2 (matrix input 2)
+        volume: { media: 'media_player.samsung50_display', step: 0.02 }, // VOL / MUTE: the Samsung itself, whatever the matrix plays
         inputs: [['HDMI 1', 'HDMI 1'], ['HDMI 2', 'HDMI 2'], ['HDMI 3', 'HDMI 3'], ['HDMI 4', 'HDMI 4']],
         matrix: { output: 3, sensor: 'sensor.orei_output_3', input: 'HDMI 3' }
       }
