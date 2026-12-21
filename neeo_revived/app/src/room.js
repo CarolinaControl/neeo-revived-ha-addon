@@ -180,10 +180,13 @@ const deg = (v) => (v == null || v === '' || isNaN(Number(v)) ? '--' : String(Ma
 const matrixIn = (tv) => (tv.matrix ? Number(/(\d+)/.exec(st(tv.matrix.sensor))?.[1]) || null : null);
 // where the remote's TV keys go now: the TV's own keys, or with keys: 'matrix' the keys of the matrix source it shows
 // ({ style, remote } or { press: { key: entity } }); null: none (volume still goes to the TV)
-const keysNow = (tv) => (tv?.keys === 'matrix' ? MATRIX.keys?.[matrixIn(tv)] ?? null : tv?.keys ?? null);
+// keysMatrix: the TV keeps its own keys, but while it shows its matrix input the arrows, OK, BACK and MENU follow
+// the matrix source like keys: 'matrix' (VOL and MUTE stay on the TV)
+const onMatrix = (tv) => !!(tv?.keysMatrix && tv.matrix && awake(tv.media) && at(tv.media, 'source') === tv.matrix.input);
+const keysNow = (tv) => (tv?.keys === 'matrix' || onMatrix(tv) ? MATRIX.keys?.[matrixIn(tv)] ?? null : tv?.keys ?? null);
 const keysHint = (tv) => {
-  const k = keysNow(tv), vol = tv.volume ? 'VOL, MUTE: this TV' : null;
-  if (tv.keys !== 'matrix') return 'Arrows, OK, BACK, MENU, VOL: this TV';
+  const k = keysNow(tv), vol = tv.volume || tv.keysMatrix ? 'VOL, MUTE: this TV' : null;
+  if (tv.keys !== 'matrix' && !onMatrix(tv)) return 'Arrows, OK, BACK, MENU, VOL: this TV';
   const name = MATRIX.sources[matrixIn(tv)] ?? 'the matrix source';
   if (k?.press) return [`${Object.keys(k.press).map((x) => x.toUpperCase()).join(', ')}: ${k.label ?? name}`, vol].filter(Boolean).join('. ');
   if (k) return [`Arrows, OK, BACK, MENU: ${name}`, vol].filter(Boolean).join('. ');
@@ -889,6 +892,11 @@ function keyAction(ref, key) {
       if (isFinite(v)) call('media_player', 'volume_set', { volume_level: Math.max(0, Math.min(1, v + (key === 'volup' ? 1 : -1) * tv.volume.step)) }, ent(m));
       else call('media_player', key === 'volup' ? 'volume_up' : 'volume_down', {}, ent(m));
     } else call('media_player', key === 'volup' ? 'volume_up' : 'volume_down', {}, ent(m));
+    return;
+  }
+  if (tv.keysMatrix && tv.keys?.remote && ['volup', 'voldown', 'mute'].includes(key)) { // volume stays on the TV
+    const cmd = KEYMAP[tv.keys.style]?.[key];
+    if (cmd && throttle(`k.${ref}`, 120)) call('remote', 'send_command', { command: cmd }, ent(tv.keys.remote));
     return;
   }
   const k = keysNow(tv);

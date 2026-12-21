@@ -214,6 +214,32 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
   console.log('living power: any on turns all off; all off turns on');
 }
 
+// ── Frames 65 and 43: on their matrix input (HDMI 1) the keys follow the matrix; VOL stays on the TV ──
+{
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+  const put = (id, state, attributes = {}) => ha.states.set(id, { entity_id: id, state, attributes: { ...(ha.states.get(id)?.attributes ?? {}), ...attributes } });
+  const press = async (ref, key) => { logs.length = 0; room.uiAction(`zzk.${ref}.${key}`); await pause(150); return logs.join(' | '); };
+  const cases = [
+    // [tv ref, media, sensor, TV source, matrix input, key, expected text in the call ('' = no call)]
+    ['kevin-0', 'media_player.65_frame_tv', 'sensor.orei_output_5', 'HDMI 1', 1, 'up', 'DPAD_UP","entity_id":"remote.living_room_google_stream'],
+    ['kevin-0', 'media_player.65_frame_tv', 'sensor.orei_output_5', 'HDMI 1', 2, 'up', 'DPAD_UP","entity_id":"remote.google_tv_streamer'],
+    ['kevin-0', 'media_player.65_frame_tv', 'sensor.orei_output_5', 'HDMI 1', 3, 'ok', 'button.magicmirror_restart'],
+    ['kevin-0', 'media_player.65_frame_tv', 'sensor.orei_output_5', 'HDMI 1', 5, 'up', ''],
+    ['kevin-0', 'media_player.65_frame_tv', 'sensor.orei_output_5', 'HDMI 1', 5, 'volup', 'KEY_VOLUP","entity_id":"remote.65_frame_tv'],
+    ['kevin-0', 'media_player.65_frame_tv', 'sensor.orei_output_5', 'HDMI 2', 1, 'up', 'KEY_UP","entity_id":"remote.65_frame_tv'],
+    ['kevin-1', 'media_player.43_frame_tv', 'sensor.orei_output_6', 'HDMI 1', 2, 'up', 'DPAD_UP","entity_id":"remote.google_tv_streamer'],
+    ['kevin-1', 'media_player.43_frame_tv', 'sensor.orei_output_6', 'HDMI 1', 1, 'volup', 'KEY_VOLUP","entity_id":"remote.43_frame_tv'],
+    ['kevin-1', 'media_player.43_frame_tv', 'sensor.orei_output_6', 'HDMI 2', 2, 'up', 'KEY_UP","entity_id":"remote.43_frame_tv']
+  ];
+  for (const [ref, media, sensor, src, mi, key, want] of cases) {
+    put(media, 'on', { source: src }); put(sensor, `input_${mi}`);
+    await pause(130);
+    const got = await press(ref, key);
+    if (want ? !got.includes(want) : got.includes('dryrun')) fail(`${ref} on ${src}, matrix ${mi}, ${key}: ${got || 'nothing'}`);
+  }
+  console.log('frames: keys follow the matrix on HDMI 1; VOL stays on the TV');
+}
+
 // ── preview ──
 const cards = await import(pathToFileURL(join(tmp, 'src/cards.js')));
 const pics = {};

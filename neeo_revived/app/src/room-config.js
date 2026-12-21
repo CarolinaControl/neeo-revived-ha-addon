@@ -19,6 +19,8 @@
 //   offAlso: entities only switched off with it. POWER turns everything off when any of media and power is on
 //   keys: { style: 'samsung' | 'androidtv', remote } - where the arrow, OK, BACK, MENU and CH keys go (none: no keys)
 //         or 'matrix': they follow the matrix source on the TV's output (MATRIX.keys)
+//   keysMatrix: true - keep keys, but while the TV is on matrix.input the arrows, OK, BACK and MENU follow the
+//         matrix source (MATRIX.keys; none listed: they do nothing); VOL and MUTE stay on the TV
 //   volume: { media, step } - VOL / MUTE go to this media_player (a receiver); without it they go to the keys' remote
 //   muteAll: media_players for a big Mute All button on the TV screen (and no Mute beside Home / Back)
 //   inputs: [[source, label]] buttons that select a source on `inputsOn` (default: media)
@@ -33,7 +35,8 @@
 export const MATRIX = {
   service: ['pyscript', 'orei_set_route'], // called with { input_id, output_id }
   sources: { 1: 'Google TV 1', 2: 'Google TV 2', 3: 'Magic Mirror', 4: 'Dashboard', 5: 'Security Cams', 6: 'Wall Plate 1', 7: 'Wall Plate 2', 8: 'Wall Plate 3' },
-  // for a TV with keys: 'matrix': where the remote's keys go while the TV shows each source (none listed: volume only)
+  // for a TV with keys: 'matrix' or keysMatrix: where the remote's keys go while the TV shows each source
+  // (none listed: volume only)
   keys: {
     1: { style: 'androidtv', remote: 'remote.living_room_google_stream' }, // Google TV 1: the Living Room Google TV
     2: { style: 'androidtv', remote: 'remote.google_tv_streamer' }, // Google TV 2: the Kitchen Google TV
@@ -88,13 +91,13 @@ export const ROOMS = [
     ],
     tvs: [
       {
-        name: 'Frame 65', media: 'media_player.65_frame_tv', keys: { style: 'samsung', remote: 'remote.65_frame_tv' },
+        name: 'Frame 65', media: 'media_player.65_frame_tv', keys: { style: 'samsung', remote: 'remote.65_frame_tv' }, keysMatrix: true,
         layout: 'big', art: 'switch.kevin_bedroom_65_frame_tv_art_mode', artLabel: 'Art Mode',
         inputs: [['HDMI 1', 'Matrix'], ['HDMI 2', 'Google TV'], ['HDMI 4', 'Game Console']],
         matrix: { output: 5, sensor: 'sensor.orei_output_5', input: 'HDMI 1' }
       },
       {
-        name: 'Frame 43', media: 'media_player.43_frame_tv', keys: { style: 'samsung', remote: 'remote.43_frame_tv' },
+        name: 'Frame 43', media: 'media_player.43_frame_tv', keys: { style: 'samsung', remote: 'remote.43_frame_tv' }, keysMatrix: true,
         layout: 'big', art: 'switch.frame_tvs_43_frame_tv_art_mode', slowWake: true, // on Wi-Fi
         inputs: [['HDMI 1', 'HDMI 1'], ['HDMI 2', 'HDMI 2']],
         matrix: { output: 6, sensor: 'sensor.orei_output_6', input: 'HDMI 1' }

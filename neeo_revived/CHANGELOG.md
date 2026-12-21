@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.8 (2026-12-21)
+- Kevin's Room Frames 65 and 43: while a Frame is on its matrix input (HDMI 1), the arrows, OK, BACK and MENU
+  follow what the matrix sends it, as on the Front Door TV: Google TV 1, Google TV 2, Magic Mirror (UP or OK
+  restart), Dashboard (OK reload); Security Cams and the wall plates: none. VOL and MUTE always go to the Frame.
+  On its other inputs a Frame keeps its own keys. New TV option `keysMatrix`.
+
 ## 0.8.7 (2026-12-21)
 - POWER (and the Turn off button) turns a TV off with everything switched with it whenever any of them is on.
   Living Room: the TV, the Denon (zone 1) and the Google TV go off together, even when Home Assistant already shows
