@@ -3,7 +3,7 @@
 ## 0.8.7 (2026-12-21)
 - POWER (and the Turn off button) turns a TV off with everything switched with it whenever any of them is on.
   Living Room: the TV, the Denon (zone 1) and the Google TV go off together, even when Home Assistant already shows
-  the TV off but the Denon still on. Before, that pressed turned them all on. New TV option `offAlso` for entities
+  the TV off but the Denon still on. Before, a press then turned them all on. New TV option `offAlso` for entities
   that go off with the TV but never on.
 
 ## 0.8.6 (2026-12-21)
