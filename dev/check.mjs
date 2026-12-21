@@ -199,6 +199,21 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
   console.log('front keys: follow the matrix source; volume the Samsung');
 }
 
+// ── Living Room POWER: off turns off the TV, the Denon and the Google TV when any of them is on ──
+{
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+  const put = (id, state) => ha.states.set(id, { ...(ha.states.get(id) ?? { entity_id: id, attributes: {} }), state });
+  put('media_player.85_qled_tv', 'off'); put('media_player.living_room_denon_avr_s970h_denon_reciever', 'on'); put('media_player.living_room_google_stream', 'off');
+  await pause(3100); // past the power throttle from the dry run
+  logs.length = 0; room.uiAction('zzt.living-0.power'); await pause(100);
+  const off = logs.find((l) => l.includes('media_player.turn_off'));
+  if (!off || !off.includes('85_qled_tv') || !off.includes('denon_reciever') || !off.includes('living_room_google_stream')) fail(`living power with only the Denon on: ${logs.join(' | ') || 'nothing'}`);
+  put('media_player.living_room_denon_avr_s970h_denon_reciever', 'off');
+  await pause(3100); logs.length = 0; room.uiAction('zzt.living-0.power'); await pause(100);
+  if (!logs.some((l) => l.includes('media_player.turn_on'))) fail(`living power with all off: ${logs.join(' | ') || 'nothing'}`);
+  console.log('living power: any on turns all off; all off turns on');
+}
+
 // ── preview ──
 const cards = await import(pathToFileURL(join(tmp, 'src/cards.js')));
 const pics = {};

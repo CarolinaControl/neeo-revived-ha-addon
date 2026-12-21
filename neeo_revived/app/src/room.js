@@ -189,6 +189,10 @@ const keysHint = (tv) => {
   if (k) return [`Arrows, OK, BACK, MENU: ${name}`, vol].filter(Boolean).join('. ');
   return vol ?? `${name}: no remote keys`;
 };
+// a TV and what is switched with it (power, offAlso): on when any of them is; off turns them all off
+const awake = (e) => !['off', 'standby', 'unavailable', 'unknown', undefined, null, ''].includes(st(e));
+const tvGroupOn = (tv) => [tv.media, ...(tv.power ?? [])].some(awake);
+const offIds = (tv) => [tv.media, ...(tv.power ?? []), ...(tv.offAlso ?? [])];
 // TVs being woken from here: media -> { at, label } (shown as "Turning on" until Home Assistant reports it on)
 const waking = new Map();
 function tvSummary(tv) {
@@ -394,7 +398,7 @@ function tvBody(r, i) {
       ...(tv.art ? [{ label: 'Art Mode', click: TA(`zzt.${ref}.art`), on: isOn(tv.art), font: 'small' }] : []),
       { label: 'Off', click: TA(`zzt.${ref}.off`), font: 'small' }
     ], 8)); y += 76;
-  } else out.push(row(y, 64, [{ label: on ? 'Turn off' : 'Turn on', click: TA(`zzt.${ref}.power`), on }, ...(tv.art ? [{ label: 'Art mode', click: TA(`zzt.${ref}.art`), on: isOn(tv.art) }] : [])], G)), y += 76;
+  } else out.push(row(y, 64, [{ label: tvGroupOn(tv) ? 'Turn off' : 'Turn on', click: TA(`zzt.${ref}.power`), on: tvGroupOn(tv) }, ...(tv.art ? [{ label: 'Art mode', click: TA(`zzt.${ref}.art`), on: isOn(tv.art) }] : [])], G)), y += 76;
   if (tv.inputs?.length && tv.topRow !== 'inputs') {
     out.push(label(y, 'Input')); y += 26;
     const [x, ny] = grid(y, 52, tv.inputs.map(([k, name], j) => ({ label: name, click: TA(`zzt.${ref}.in.${j}`), on: on && src === k, font: 'small' })), 3);
@@ -905,7 +909,7 @@ function tvAction(ref, p) {
   if (p[0] === 'power') {
     if (!throttle(`power.${ref}`, 3000)) return;
     const ids = [tv.media, ...(tv.power ?? [])];
-    if (st(tv.media) === 'on') { call('media_player', 'turn_off', {}, ent(ids)); return; }
+    if (tvGroupOn(tv)) { waking.delete(tv.media); call('media_player', 'turn_off', {}, ent(offIds(tv))); return; }
     call('media_player', 'turn_on', {}, ent(ids));
     waking.set(tv.media, { at: Date.now(), label: 'Turning on...' });
     if (tv.powerOnSteps?.length) (async () => {
@@ -922,7 +926,7 @@ function tvAction(ref, p) {
     for (const e of tv.muteAll) setMuted(e, v);
     call('media_player', 'volume_mute', { is_volume_muted: v }, ent(tv.muteAll));
   }
-  else if (p[0] === 'off') { if (st(tv.media) === 'on' && throttle(`power.${ref}`, 3000)) call('media_player', 'turn_off', {}, ent([tv.media, ...(tv.power ?? [])])); }
+  else if (p[0] === 'off') { if (tvGroupOn(tv) && throttle(`power.${ref}`, 3000)) call('media_player', 'turn_off', {}, ent(offIds(tv))); }
   else if (p[0] === 'in') {
     const i = tv.inputs?.[Number(p[1])];
     if (!i) return;

@@ -16,6 +16,7 @@
 //
 // A TV:
 //   name, media (its media_player: state, source, power), power: extra entities switched on and off with it
+//   offAlso: entities only switched off with it. POWER turns everything off when any of media and power is on
 //   keys: { style: 'samsung' | 'androidtv', remote } - where the arrow, OK, BACK, MENU and CH keys go (none: no keys)
 //         or 'matrix': they follow the matrix source on the TV's output (MATRIX.keys)
 //   volume: { media, step } - VOL / MUTE go to this media_player (a receiver); without it they go to the keys' remote
