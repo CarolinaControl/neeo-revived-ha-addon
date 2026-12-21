@@ -220,7 +220,7 @@ export const ROOMS = [
       {
         name: 'Samsung 50', media: 'media_player.samsung50_display',
         inputs: [['HDMI 1', 'HDMI 1'], ['HDMI 2', 'HDMI 2'], ['HDMI 3', 'HDMI 3'], ['HDMI 4', 'HDMI 4']],
-        matrix: { output: 3, sensor: 'sensor.orei_output_3', input: 'HDMI 3' } // no orei_output_3 sensor yet: no source is lit
+        matrix: { output: 3, sensor: 'sensor.orei_output_3', input: 'HDMI 3' }
       }
     ],
     lights: [
