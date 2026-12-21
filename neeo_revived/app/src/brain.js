@@ -9,6 +9,7 @@ import http from 'node:http';
 import dgram from 'node:dgram';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { gzipSync, gunzipSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
 import { NP_BUTTON, npScreen, npContent, npAction, npReset, npArt, npVisible } from './nowplaying.js';
 import { to4zl, picKind } from './fourzl.js';
 import { render, setCardLog } from './cards.js';
@@ -33,8 +34,35 @@ export function log(line) {
 
 // The remote's HTTP client is minimal: each reply is buffered and sent with the brain's own headers and framing.
 const seenHeaders = new Set();
+// NEEO Revived (Dec 2026): the brain's last good answer to each GET (checkAirkey per airkey, the firmware manifest,
+// ...) is kept in data/brain/relay-cache/, and given to the remote when the brain is away (restarting, unplugged,
+// cable out, wrong address). Without it the remote's wake-up check fails, it falls back to the brain itself by name
+// and stays on the brain's own screens until paired again. Log uploads are answered 200 when the brain is away.
+const CACHE_DIR = new URL('../data/brain/relay-cache/', import.meta.url);
+mkdirSync(CACHE_DIR, { recursive: true });
+const cacheFile = (path) => new URL(createHash('sha1').update(path).digest('hex') + '.json', CACHE_DIR);
+function cacheGet(path) {
+  try { const o = JSON.parse(readFileSync(cacheFile(path), 'utf8')); return { ...o, body: Buffer.from(o.body, 'base64') }; } catch { return null; }
+}
+function cachePut(path, r, buf) {
+  try { writeFileSync(cacheFile(path), JSON.stringify({ at: Date.now(), status: r.statusCode, statusMessage: r.statusMessage, rawHeaders: r.rawHeaders, body: buf.toString('base64') })); } catch {}
+}
+function answerAway(req, res, why) {
+  const c = req.method === 'GET' ? cacheGet(req.url) : null;
+  if (c) {
+    const raw = [];
+    for (let i = 0; i < c.rawHeaders.length; i += 2) { const lk = c.rawHeaders[i].toLowerCase(); if (lk !== 'keep-alive' && lk !== 'transfer-encoding' && lk !== 'content-length') raw.push(c.rawHeaders[i], c.rawHeaders[i + 1]); }
+    raw.push('Content-Length', String(c.body.length));
+    res.writeHead(c.status, c.statusMessage, raw); res.end(c.body);
+    log(`http ${req.socket.remoteAddress} ${req.method} ${req.url} -> brain away (${why}): answered from the copy of ${new Date(c.at).toISOString()}`);
+    return true;
+  }
+  if (req.method === 'POST' && req.url.startsWith('/guilogger/')) { res.writeHead(200, { 'Content-Length': '0' }).end(); log(`http ${req.socket.remoteAddress} POST ${req.url} -> brain away (${why}): log upload kept, 200`); return true; }
+  return false;
+}
 function relayHttp(req, res, transform) {
   const t0 = Date.now();
+  const cached = !transform && req.method === 'GET' && !!cacheGet(req.url);
   // keep a copy of the remote's own log uploads (POST /guilogger/...): they explain crashes and reboots
   if (req.method === 'POST' && req.url.startsWith('/guilogger/')) {
     const parts = [];
@@ -43,11 +71,14 @@ function relayHttp(req, res, transform) {
   }
   const sig = `${req.httpVersion} ${JSON.stringify(req.headers)}`;
   if (!seenHeaders.has(sig)) { seenHeaders.add(sig); log(`req headers ${req.socket.remoteAddress} HTTP/${sig}`); }
-  const up = http.request({ host: REAL_BRAIN, port: 3000, method: req.method, path: req.url, headers: { ...req.headers, host: `${REAL_BRAIN}:3000` }, timeout: 20_000 }, (r) => {
+  // with a copy to fall back on, the remote is not kept waiting long for a brain that is away
+  const up = http.request({ host: REAL_BRAIN, port: 3000, method: req.method, path: req.url, headers: { ...req.headers, host: `${REAL_BRAIN}:3000` }, timeout: cached ? 5000 : 20_000 }, (r) => {
     const parts = [];
     r.on('data', (c) => parts.push(c));
     r.on('end', () => {
       let buf = Buffer.concat(parts);
+      if (!transform && r.statusCode >= 500 && answerAway(req, res, `brain answered ${r.statusCode}`)) return;
+      if (!transform && req.method === 'GET' && r.statusCode >= 200 && r.statusCode < 300) cachePut(req.url, r, buf);
       // firmware patch only (transform is never set otherwise): the body may be swapped for one of the same length,
       // or the answer refused; the brain's headers are sent as they came
       if (transform) {
@@ -73,6 +104,7 @@ function relayHttp(req, res, transform) {
   });
   up.on('timeout', () => up.destroy(new Error('timeout')));
   up.on('error', (e) => {
+    if (!res.headersSent && !transform && answerAway(req, res, e.message)) return;
     log(`http ${req.socket.remoteAddress} ${req.method} ${req.url} -> relay error ${e.message}`);
     if (!res.headersSent) res.writeHead(502).end(); else res.destroy();
   });
@@ -207,13 +239,17 @@ function checkGuidata(xml) {
 // Crash guard: the remote fetches gui_xml without a query only when it boots (Settings > Reload adds ?serial=…).
 // Two boots within two minutes while our interface is being served means it is probably crashing on it: switch the
 // mode file to relay, so the next boot gets the brain's own interface, and say so in the log.
-const boots = [];
-/** Note a boot; true when it is the second within two minutes. */
+// NEEO Revived (Dec 2026): counted PER REMOTE, and three boots within three minutes. With several remotes, two of
+// them pairing or starting within two minutes (normal) tripped the guard and sent every remote to the brain's screens.
+const bootsBy = new Map();
+/** Note a boot of the remote at `who`; true when it is that remote's third within three minutes. */
 let lastBoot = 0;
-export function bootLoop(now = Date.now()) {
+export function bootLoop(now = Date.now(), who = 'default') {
+  const boots = bootsBy.get(who) ?? [];
+  bootsBy.set(who, boots);
   boots.push(now); lastBoot = now;
-  while (boots.length && now - boots[0] > 120_000) boots.shift();
-  if (boots.length < 2) return false;
+  while (boots.length && now - boots[0] > 180_000) boots.shift();
+  if (boots.length < 3) return false;
   boots.length = 0;
   return true;
 }
@@ -242,10 +278,10 @@ function crashGuard(req, url) {
   // 17 Dec 20:48: POWER held, Cancel in our question, and 2.6 s after the hold the remote fetched gui_xml without a
   // query (no boot: it kept reporting focus at once). A fetch within 30 s of a POWER hold is not counted as a boot.
   if (Date.now() - (globalThis.__neeoPwLong ?? 0) < 30_000) { log('gui_xml without a query just after POWER was held: not counted as a boot'); return; }
-  if (bootLoop()) {
+  if (bootLoop(Date.now(), req.socket.remoteAddress)) {
     try { writeFileSync(MODE, 'relay\n'); } catch (e) { log(`CRASH GUARD could not write the mode file: ${e.message}`); }
     guardTrip = Date.now();
-    log('CRASH GUARD: the remote booted twice within 2 minutes on our interface. data/brain/mode is now "relay"; set it back to "ours" once the cause is fixed.');
+    log(`CRASH GUARD: remote ${req.socket.remoteAddress} booted 3 times within 3 minutes on our interface.`); log(' data/brain/mode is now "relay"; set it back to "ours" once the cause is fixed.');
     throw new Error('crash guard');
   }
 }

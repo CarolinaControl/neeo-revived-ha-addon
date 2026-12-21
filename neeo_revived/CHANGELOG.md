@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.0 (2026-12-21)
+- The Brain is needed only for pairing. The add-on keeps the Brain's last good answer to each of the remote's own
+  requests (its wake-up check per remote, the firmware manifest) and answers with it when the Brain is away
+  (restarting, unplugged, cable out). Before, a remote that woke while the Brain was away fell back to the Brain's
+  own screens and had to be paired again. Log uploads are answered too.
+- Crash guard per remote: three boots of the same remote within three minutes. Before, two remotes starting or
+  pairing within two minutes of each other sent every remote to the Brain's screens.
+
 ## 0.7.1 (2026-12-21)
 - Faster TV start on an input button: the input is sent 4 s after waking the TV instead of waiting for Home Assistant
   to report it on (a Samsung is reported on only at the integration's next poll, ~10 s), and again once it does.
