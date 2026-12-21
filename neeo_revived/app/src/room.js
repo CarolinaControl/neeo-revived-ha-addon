@@ -23,7 +23,7 @@ import { CAMERAS } from './config.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS, SECURITY } from './room-config.js';
 
-export const GUI_LAYOUT = 223; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 224; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -170,7 +170,12 @@ const shadeLevelOf = (id) => {
   return p;
 };
 const levelOf = (id) => { const o = setLevels.get(id); return o && Date.now() < o.until ? o.v : pctOf(id); };
-const pctOf = (id) => (isOn(id) ? Math.round(((at(id, 'brightness') ?? 255) / 255) * 100) : 0);
+// A light row may also be a fan (fan.*): its level is the fan's speed percentage.
+const isFan = (id) => String(Array.isArray(id) ? id[0] : id).startsWith('fan.');
+const pctOf = (id) => (!isOn(id) ? 0 : isFan(id) ? Math.round(Number(at(id, 'percentage') ?? 100)) || 100 : Math.round(((at(id, 'brightness') ?? 255) / 255) * 100));
+const setLevel = (id, v) => (isFan(id)
+  ? (v === 0 ? call('fan', 'turn_off', {}, ent(id)) : call('fan', 'set_percentage', { percentage: v }, ent(id)))
+  : (v === 0 ? call('light', 'turn_off', {}, ent(id)) : call('light', 'turn_on', { brightness_pct: v }, ent(id))));
 const deg = (v) => (v == null || v === '' || isNaN(Number(v)) ? '--' : String(Math.round(Number(v))));
 const matrixIn = (tv) => (tv.matrix ? Number(/(\d+)/.exec(st(tv.matrix.sensor))?.[1]) || null : null);
 function tvSummary(tv) {
@@ -730,7 +735,7 @@ function sliderRaw(raw, via) {
       if (row.number) {
         const [lo, hi] = numRange(id), step = Number(at(id, 'step') ?? 1) || 1;
         call('number', 'set_value', { value: Math.max(lo, Math.min(hi, Math.round((lo + (knob / 100) * (hi - lo)) / step) * step)) }, ent(id));
-      } else if (knob === 0) call('light', 'turn_off', {}, ent(id)); else call('light', 'turn_on', { brightness_pct: knob }, ent(id));
+      } else setLevel(id, knob);
     }, isDry() ? 0 : 250));
     R().vars?.set(`k.sn.${r.key}.${m[4]}`, knob);
     return;
@@ -754,7 +759,7 @@ function sliderRaw(raw, via) {
   pendingLevel.set(e.id, setTimeout(() => {
     pendingLevel.delete(e.id);
     if (shade) call('cover', 'set_cover_position', { position: v }, ent(e.id));
-    else if (v === 0) call('light', 'turn_off', {}, ent(e.id)); else call('light', 'turn_on', { brightness_pct: v }, ent(e.id));
+    else setLevel(e.id, v);
   }, isDry() ? 0 : 250));
   const S = R(); S.vars?.set(`k.${m[2]}.${r.key}.${m[4]}`, knob); // the remote already shows it there
 }
@@ -780,10 +785,10 @@ export function uiAction(id) {
         if (!r) break;
         if (p[2] === 'alloff') { const on = (r.allOff ?? []).filter(isOn); if (on.length) call('light', 'turn_off', {}, ent(on)); break; }
         const l = r.lights?.[Number(p[2])];
-        if (l && p[3] === 'toggle') { call('light', isOn(l.id) ? 'turn_off' : 'turn_on', {}, ent(l.id)); break; }
+        if (l && p[3] === 'toggle') { call(isFan(l.id) ? 'fan' : 'light', isOn(l.id) ? 'turn_off' : 'turn_on', {}, ent(l.id)); break; }
         const lv = Number(p[3]);
         if (!l || ![0, 25, 50, 100].includes(lv)) break;
-        if (lv === 0) call('light', 'turn_off', {}, ent(l.id)); else call('light', 'turn_on', { brightness_pct: lv }, ent(l.id));
+        setLevel(l.id, lv);
         break;
       }
       case 'b': {

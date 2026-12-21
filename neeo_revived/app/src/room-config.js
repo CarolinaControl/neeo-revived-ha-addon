@@ -5,7 +5,8 @@
 //   key, name, icon (a glyph name of room.js SYMBOL)
 //   activities: big buttons on the room's home: { name, id } (script / scene turned on)
 //   tvs: see TV below. The first one is the room's main TV: POWER switches it, VOL / MUTE drive it.
-//   lights: { id, name } (up to 6; 5 fit beside 6 scenes); id may be a list: several lights as one row, scenes: { id, name } (at most 8), allOff: lights "All lights off" switches off;
+//   lights: { id, name } (up to 6; 5 fit beside 6 scenes); id may be a list: several lights as one row,
+//     or a fan (fan.*): On / Off and a speed slider, scenes: { id, name } (at most 8), allOff: lights "All lights off" switches off;
 //   scenesAllOff: false drops the All off button beside the scenes on the Lights screen
 //   keysTv: index of a TV that gets the remote's TV keys on every screen of the room (optional)
 //   blinds: { id, name } (at most 8), toggles: extra tiles that toggle one entity { id, name, icon }
@@ -91,10 +92,10 @@ export const ROOMS = [
     lights: [
       { id: 'light.kevin_bedroom', name: 'Bedroom' },
       { id: 'light.hue_color_lamp_1', name: 'Bedside lamp' },
-      { id: 'light.hue_color_downlight_1_8', name: 'Closet' },
-      { id: 'light.hue_color_downlight_1_9', name: 'Shower' }
+      { id: 'fan.kevin_ceiling_fan', name: 'Ceiling fan' }, // a fan: On / Off and a speed slider
+      { id: 'light.kevin_bathroom', name: 'Shower' } // the Kevin Bathroom group: shower and bathroom lights
     ],
-    allOff: ['light.kevin_bedroom', 'light.hue_color_lamp_1', 'light.hue_color_downlight_1_8', 'light.hue_color_downlight_1_9', 'light.switch_kevinclosetlight'],
+    allOff: ['light.kevin_bedroom', 'light.hue_color_lamp_1', 'light.hue_color_downlight_1_8', 'light.kevin_bathroom', 'light.switch_kevinclosetlight'],
     scenes: [
       { id: 'scene.kevin_bedroom_energize', name: 'Energize' },
       { id: 'scene.kevin_bedroom_concentrate', name: 'Focus' },
@@ -104,8 +105,20 @@ export const ROOMS = [
       { id: 'scene.kevin_bedroom_nightlight', name: 'Nightlight' },
       { id: 'scene.kevin_bedroom_chinatown', name: 'Red' }
     ],
-    blinds: [SHADES.kevin, SHADES.kevinBath],
-    toggles: [{ id: 'fan.kevin_bedroom', name: 'Purifier', icon: 'refresh' }]
+    blinds: [SHADES.kevin, SHADES.kevinBath, SHADES.topStairs],
+    panels: [
+      {
+        name: 'Upstairs', icon: 'room',
+        rows: [
+          { name: 'Kevin purifier', switch: 'fan.kevin_bedroom' },
+          { name: 'Upstairs purifier', switch: 'fan.upstairs_air_purifier' },
+          { name: 'Upstairs light', light: 'light.switch_upstairs_light' },
+          { name: 'Laundry room', light: 'light.switch_laundry_room' },
+          { name: 'Rooftop stairs', light: 'light.switch_rooftop_stairs' },
+          { name: 'Attic', light: 'light.attic' }
+        ]
+      }
+    ]
   },
   {
     key: 'living', name: 'Living Room', icon: 'sofa',

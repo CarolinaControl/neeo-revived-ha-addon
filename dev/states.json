@@ -541,5 +541,72 @@
     "rgbw"
    ]
   }
+ },
+ "fan.kevin_ceiling_fan": {
+  "state": "on",
+  "attributes": {
+   "friendly_name": "Kevin Room fan",
+   "percentage": 50,
+   "percentage_step": 25
+  }
+ },
+ "light.kevin_bathroom": {
+  "state": "off",
+  "attributes": {
+   "friendly_name": "Kevin Bathroom",
+   "supported_color_modes": [
+    "color_temp",
+    "xy"
+   ],
+   "min_color_temp_kelvin": 2000,
+   "max_color_temp_kelvin": 6535
+  }
+ },
+ "fan.upstairs_air_purifier": {
+  "state": "on",
+  "attributes": {
+   "friendly_name": "Upstairs Air Purifier",
+   "percentage": 75
+  }
+ },
+ "light.switch_upstairs_light": {
+  "state": "off",
+  "attributes": {
+   "friendly_name": "Switch. Upstairs Light",
+   "supported_color_modes": [
+    "brightness"
+   ]
+  }
+ },
+ "light.switch_laundry_room": {
+  "state": "off",
+  "attributes": {
+   "friendly_name": "Switch. Laundry Room",
+   "supported_color_modes": [
+    "brightness"
+   ]
+  }
+ },
+ "light.switch_rooftop_stairs": {
+  "state": "on",
+  "attributes": {
+   "friendly_name": "Switch. Rooftop Stairs",
+   "brightness": 128,
+   "supported_color_modes": [
+    "brightness"
+   ]
+  }
+ },
+ "light.attic": {
+  "state": "off",
+  "attributes": {
+   "friendly_name": "Attic",
+   "supported_color_modes": [
+    "color_temp",
+    "xy"
+   ],
+   "min_color_temp_kelvin": 2000,
+   "max_color_temp_kelvin": 6535
+  }
  }
 }

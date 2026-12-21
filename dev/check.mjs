@@ -160,7 +160,7 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
   await send('127.0.0.2', 'zzsh.front.4?value=33.6');
   await send('127.0.0.2', 'zzst.kevin.0?value=100');
   await new Promise((r) => setTimeout(r, 30));
-  for (const want of ['brightness_pct":42,"entity_id":"light.hue_color_lamp_1', 'brightness_pct":7,"entity_id":"light.hue_color_downlight_1_8', 'brightness_pct":63,"entity_id":"light.hue_color_downlight_1_9', 'position":66,"entity_id":"cover.shade_driveway_cover', 'color_temp_kelvin":6535,"entity_id":"light.kevin_bedroom'])
+  for (const want of ['brightness_pct":42,"entity_id":"light.hue_color_lamp_1', 'percentage":7,"entity_id":"fan.kevin_ceiling_fan', 'brightness_pct":63,"entity_id":"light.kevin_bathroom', 'position":66,"entity_id":"cover.shade_driveway_cover', 'color_temp_kelvin":6535,"entity_id":"light.kevin_bedroom'])
     if (!logs.some((l) => l.includes(want))) fail(`slider: no call with ${want}`);
   // a remote whose layout is behind gets ReloadGUI() once; after it fetches gui_xml (uiReset), no more
   room.uiStale(true);
@@ -183,9 +183,9 @@ for (const x of Object.values(contents)) for (const m of x.matchAll(/image="neeo
 }
 const fontPx = { small: 16, normal: 23, normallight: 23, large: 32, largelight: 32, xlargelight: 54, symbol: 58, smallsymbol: 30 };
 const col = (v) => (v && v.length === 9 ? '#' + v.slice(3) : v);
-const ICON = { e00d: 'TV', e071: 'LIGHT', e032: 'TEMP', e08a: 'OPEN', e069: 'FAN', e034: '<', e016: 'BED', e04e: 'SOFA', e059: 'KITCHEN', e088: 'HOUSE', e05e: 'TREE', e073: 'LAMP' };
+const ICON = { e00d: 'TV', e071: 'LIGHT', e032: 'TEMP', e08a: 'OPEN', e069: 'FAN', e034: '<', e016: 'BED', e04e: 'SOFA', e059: 'KITCHEN', e088: 'HOUSE', e05e: 'TREE', e073: 'LAMP', e057: 'ROOM' };
 // stand-ins for the remote's own icon font in the preview: the nearest Lucide icon
-const LUCIDE = { e00d: 'tv', e071: 'lightbulb', e032: 'thermometer', e08a: 'blinds', e069: 'fan', e016: 'bed-double', e04e: 'sofa', e059: 'cooking-pot', e088: 'house', e05e: 'tree-pine', e028: 'power', e073: 'lamp' };
+const LUCIDE = { e00d: 'tv', e071: 'lightbulb', e032: 'thermometer', e08a: 'blinds', e069: 'fan', e016: 'bed-double', e04e: 'sofa', e059: 'cooking-pot', e088: 'house', e05e: 'tree-pine', e028: 'power', e073: 'lamp', e057: 'house' };
 const lucideSvg = (code, color) => {
   try {
     const f = join(nm, 'lucide-static/icons', `${LUCIDE[code]}.svg`);

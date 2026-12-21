@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.11 (2026-12-21)
+- Kevin's Room lights: Shower is the Kevin Bathroom group (shower and bathroom lights together), and Closet is
+  replaced by the ceiling fan (On / Off and a speed slider). A light row may be a fan.
+- Kevin's Room: the Purifier tile is replaced by an Upstairs screen: both purifiers On / Off, and the upstairs,
+  laundry room, rooftop stairs and attic lights with sliders.
+- Kevin's Room blinds: the top of the stairs shade too.
+
 ## 0.6.10 (2026-12-21)
 - The add-on re-sends overrideBrainHost to the Brain whenever it starts and whenever the Brain has restarted (checked
   every 5 minutes): the Brain forgets it on a restart, and remotes paired after that went to the Brain's own screens.
