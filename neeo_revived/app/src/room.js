@@ -178,6 +178,17 @@ const setLevel = (id, v) => (isFan(id)
   : (v === 0 ? call('light', 'turn_off', {}, ent(id)) : call('light', 'turn_on', { brightness_pct: v }, ent(id))));
 const deg = (v) => (v == null || v === '' || isNaN(Number(v)) ? '--' : String(Math.round(Number(v))));
 const matrixIn = (tv) => (tv.matrix ? Number(/(\d+)/.exec(st(tv.matrix.sensor))?.[1]) || null : null);
+// where the remote's TV keys go now: the TV's own keys, or with keys: 'matrix' the keys of the matrix source it shows
+// ({ style, remote } or { press: { key: entity } }); null: none (volume still goes to the TV)
+const keysNow = (tv) => (tv?.keys === 'matrix' ? MATRIX.keys?.[matrixIn(tv)] ?? null : tv?.keys ?? null);
+const keysHint = (tv) => {
+  const k = keysNow(tv), vol = tv.volume ? 'VOL, MUTE: this TV' : null;
+  if (tv.keys !== 'matrix') return 'Arrows, OK, BACK, MENU, VOL: this TV';
+  const name = MATRIX.sources[matrixIn(tv)] ?? 'the matrix source';
+  if (k?.press) return [`${Object.keys(k.press).map((x) => x.toUpperCase()).join(', ')}: ${k.label ?? name}`, vol].filter(Boolean).join('. ');
+  if (k) return [`Arrows, OK, BACK, MENU: ${name}`, vol].filter(Boolean).join('. ');
+  return vol ?? `${name}: no remote keys`;
+};
 // TVs being woken from here: media -> { at, label } (shown as "Turning on" until Home Assistant reports it on)
 const waking = new Map();
 function tvSummary(tv) {
@@ -402,11 +413,12 @@ function tvBody(r, i) {
     const [x, ny] = grid(y, 50, Object.entries(MATRIX.sources).map(([n, name]) => ({ label: name, click: TA(`zzm.${ref}.${n}`), on: Number(n) === mi, font: 'small' })), 2);
     out.push(x); y = ny + 4;
   }
-  if (tv.keys && y + 108 <= H) {
+  const kn = keysNow(tv);
+  if (kn?.remote && y + 108 <= H) {
     out.push(row(y, 52, [{ label: 'Home', click: K(ref, 'home'), font: 'small' }, { label: 'Back', click: K(ref, 'back'), font: 'small' },
       ...(tv.muteAll ? [] : [{ label: 'Mute', click: K(ref, 'mute'), font: 'small' }])])); y += 60;
-    out.push(text(P, y, W - 2 * P, 24, 'Arrows, OK, BACK, MENU, VOL: this TV. HOME: back', { color: c.ink2 }));
-  } else if (tv.keys) out.push(text(P, Math.min(y, H - 26), W - 2 * P, 24, 'Arrows, OK, BACK, MENU, VOL: this TV', { color: c.ink2 }));
+    out.push(text(P, y, W - 2 * P, 24, tv.keys === 'matrix' ? keysHint(tv) : 'Arrows, OK, BACK, MENU, VOL: this TV. HOME: back', { color: c.ink2 }));
+  } else if (tv.keys) out.push(text(P, Math.min(y, H - 26), W - 2 * P, 24, keysHint(tv), { color: c.ink2 }));
   return out.join('');
 }
 /** The big TV screen: status, the inputs and Art as large buttons (two a row), then the matrix sources. */
@@ -875,9 +887,17 @@ function keyAction(ref, key) {
     } else call('media_player', key === 'volup' ? 'volume_up' : 'volume_down', {}, ent(m));
     return;
   }
-  const cmd = tv.keys && KEYMAP[tv.keys.style]?.[key];
+  const k = keysNow(tv);
+  if (k?.press) { // e.g. Magic Mirror: UP / OK restart it
+    const id = k.press[key];
+    if (!id || !throttle(`press.${ref}`, 2000)) return;
+    const d = id.split('.')[0];
+    call(d, d === 'button' ? 'press' : 'turn_on', {}, ent(id));
+    return;
+  }
+  const cmd = k && KEYMAP[k.style]?.[key];
   if (!cmd || !throttle(`k.${ref}`, 120)) return;
-  call('remote', 'send_command', { command: cmd }, ent(tv.keys.remote));
+  call('remote', 'send_command', { command: cmd }, ent(k.remote));
 }
 function tvAction(ref, p) {
   const tv = tvOf(ref);
@@ -956,7 +976,7 @@ export const WATCH = [...new Set([
     ...(r.activities ?? []).map((a) => a.id), ...(r.lights ?? []).flatMap((l) => [].concat(l.id)), ...(r.allOff ?? []), ...(r.scenes ?? []).map((s) => s.id),
     ...(r.blinds ?? []).map((b) => b.id), ...(r.toggles ?? []).map((t) => t.id),
     ...(r.panels ?? []).flatMap((pn) => [pn.state, ...(pn.rows ?? []).map((x) => x.switch ?? x.number ?? x.light)].filter(Boolean)),
-    ...(r.tvs ?? []).flatMap((t) => [t.media, ...(t.power ?? []), t.keys?.remote, t.volume?.media, t.inputsOn, t.art, t.matrix?.sensor].filter(Boolean))
+    ...(r.tvs ?? []).flatMap((t) => [t.media, ...(t.power ?? []), ...(t.keys === 'matrix' ? Object.values(MATRIX.keys ?? {}).map((k) => k.remote) : [t.keys?.remote]), t.volume?.media, t.inputsOn, t.art, t.matrix?.sensor].filter(Boolean))
   ]),
   ...CLIMATES.flatMap((x) => [x.id, x.humidity].filter(Boolean))
 ])];

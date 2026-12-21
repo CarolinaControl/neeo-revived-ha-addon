@@ -175,6 +175,29 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
   console.log(`two remotes: ${room.remotes().filter((x) => /^127\.0\.0\.[23]$/.test(x.who)).map((x) => `${x.who} on ${x.cur} (last room ${x.lastRoom})`).join('; ')}`);
 }
 
+// ── Front Door keys follow the matrix source on output 3; volume always the Samsung ──
+{
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+  const setSrc = (n) => ha.states.set('sensor.orei_output_3', { entity_id: 'sensor.orei_output_3', state: `input_${n}`, attributes: {} });
+  const want = [
+    [1, 'up', 'DPAD_UP","entity_id":"remote.living_room_google_stream'],
+    [2, 'up', 'DPAD_UP","entity_id":"remote.google_tv_streamer'],
+    [3, 'ok', 'button.press {"entity_id":"button.magicmirror_restart'],
+  ];
+  for (const [n, key, w] of want) {
+    setSrc(n); logs.length = 0; room.uiAction(`zzk.front-0.${key}`); await pause(150);
+    if (!logs.some((l) => l.includes(w))) fail(`front keys: source ${n} ${key} gave ${logs.join(' | ') || 'nothing'}`);
+  }
+  for (const n of [4, 5, 6, 8]) {
+    setSrc(n); logs.length = 0; room.uiAction('zzk.front-0.up'); room.uiAction('zzk.front-0.ok'); await pause(150);
+    if (logs.some((l) => l.startsWith('dryrun'))) fail(`front keys: source ${n} sent ${logs.join(' | ')}`);
+    logs.length = 0; room.uiAction('zzk.front-0.volup'); await pause(200);
+    if (!logs.some((l) => l.includes('samsung50_display'))) fail(`front keys: source ${n} volume gave ${logs.join(' | ') || 'nothing'}`);
+  }
+  setSrc(5);
+  console.log('front keys: follow the matrix source; volume the Samsung');
+}
+
 // ── preview ──
 const cards = await import(pathToFileURL(join(tmp, 'src/cards.js')));
 const pics = {};

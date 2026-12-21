@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.5 (2026-12-21)
+- Front Door Samsung 50: the remote's keys follow what the matrix shows on output 3 (TV option `keys: 'matrix'`,
+  set per source in `MATRIX.keys`). Google TV 1: the Living Room Google TV. Google TV 2: the Kitchen Google TV.
+  Magic Mirror: UP or OK restarts it. Dashboard, Security Cams and the wall plates: no keys. Volume and Mute always
+  go to the Samsung. The TV page says where the keys go, with Home and Back buttons for a Google TV.
+
 ## 0.8.4 (2026-12-21)
 - Front Door Samsung 50: VOL and MUTE go to the Samsung itself (2 % a press), whatever the matrix is playing;
   the arrows, OK, BACK and MENU still run Google TV 2.

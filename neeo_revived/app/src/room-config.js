@@ -17,6 +17,7 @@
 // A TV:
 //   name, media (its media_player: state, source, power), power: extra entities switched on and off with it
 //   keys: { style: 'samsung' | 'androidtv', remote } - where the arrow, OK, BACK, MENU and CH keys go (none: no keys)
+//         or 'matrix': they follow the matrix source on the TV's output (MATRIX.keys)
 //   volume: { media, step } - VOL / MUTE go to this media_player (a receiver); without it they go to the keys' remote
 //   muteAll: media_players for a big Mute All button on the TV screen (and no Mute beside Home / Back)
 //   inputs: [[source, label]] buttons that select a source on `inputsOn` (default: media)
@@ -30,7 +31,13 @@
 
 export const MATRIX = {
   service: ['pyscript', 'orei_set_route'], // called with { input_id, output_id }
-  sources: { 1: 'Google TV 1', 2: 'Google TV 2', 3: 'Magic Mirror', 4: 'Dashboard', 5: 'Security Cams', 6: 'Wall Plate 1', 7: 'Wall Plate 2', 8: 'Wall Plate 3' }
+  sources: { 1: 'Google TV 1', 2: 'Google TV 2', 3: 'Magic Mirror', 4: 'Dashboard', 5: 'Security Cams', 6: 'Wall Plate 1', 7: 'Wall Plate 2', 8: 'Wall Plate 3' },
+  // for a TV with keys: 'matrix': where the remote's keys go while the TV shows each source (none listed: volume only)
+  keys: {
+    1: { style: 'androidtv', remote: 'remote.living_room_google_stream' }, // Google TV 1: the Living Room Google TV
+    2: { style: 'androidtv', remote: 'remote.google_tv_streamer' }, // Google TV 2: the Kitchen Google TV
+    3: { press: { up: 'button.magicmirror_restart', ok: 'button.magicmirror_restart' }, label: 'restart Magic Mirror' }
+  }
 };
 
 // The Security screen (last on the Rooms list): camera stills, two a row, up to 8. A camera opens on its own with a
@@ -219,7 +226,7 @@ export const ROOMS = [
     tvs: [
       {
         name: 'Samsung 50', media: 'media_player.samsung50_display',
-        keys: { style: 'androidtv', remote: 'remote.google_tv_streamer' }, // Google TV 2 (matrix input 2)
+        keys: 'matrix', // the keys follow what output 3 shows (MATRIX.keys); volume is always the Samsung
         volume: { media: 'media_player.samsung50_display', step: 0.02 }, // VOL / MUTE: the Samsung itself, whatever the matrix plays
         inputs: [['HDMI 1', 'HDMI 1'], ['HDMI 2', 'HDMI 2'], ['HDMI 3', 'HDMI 3'], ['HDMI 4', 'HDMI 4']],
         matrix: { output: 3, sensor: 'sensor.orei_output_3', input: 'HDMI 3' }

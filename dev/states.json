@@ -610,5 +610,9 @@
    "min_color_temp_kelvin": 2000,
    "max_color_temp_kelvin": 6535
   }
+ },
+ "sensor.orei_output_3": {
+  "state": "input_2",
+  "attributes": {}
  }
 }
