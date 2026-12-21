@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.1 (2026-12-21)
+- Kitchen TV: one line at the top with HDMI 1, HDMI 2, Art Mode and Off (TV option `topRow: 'inputs'`).
+- The Wi-Fi Frames (Kitchen 32, Kevin's 43) are back to waiting for the TV to be reported on before switching input
+  (TV option `slowWake`); the faster start stays on the wired Frame 65.
+
 ## 0.8.0 (2026-12-21)
 - The Brain is needed only for pairing. The add-on keeps the Brain's last good answer to each of the remote's own
   requests (its wake-up check per remote, the firmware manifest) and answers with it when the Brain is away

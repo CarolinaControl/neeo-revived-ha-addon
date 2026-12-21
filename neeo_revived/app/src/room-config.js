@@ -22,6 +22,8 @@
 //   inputs: [[source, label]] buttons that select a source on `inputsOn` (default: media)
 //   layout: 'big' = the inputs and Art as four big buttons, no power or remote-key buttons (POWER key turns it off)
 //   art: Frame art mode switch; artLabel: its big button's name (default 'Art')
+//   topRow: 'inputs' puts the inputs, Art Mode and Off on one line at the top (no Turn on / Turn off button)
+//   slowWake: true for a TV on Wi-Fi: an input button waits for the TV to be reported on before switching
 //   matrix: { output, sensor, input } - OREI output feeding the TV, its sensor, the TV input it is wired to
 //   buttons: extra buttons on the TV screen: { label, service: 'domain.service', id }
 //   powerOnSteps: what follows a power on, in order: { wait: ms } | { source: name } | { route: matrix input }
@@ -84,7 +86,7 @@ export const ROOMS = [
       },
       {
         name: 'Frame 43', media: 'media_player.43_frame_tv', keys: { style: 'samsung', remote: 'remote.43_frame_tv' },
-        layout: 'big', art: 'switch.frame_tvs_43_frame_tv_art_mode',
+        layout: 'big', art: 'switch.frame_tvs_43_frame_tv_art_mode', slowWake: true, // on Wi-Fi
         inputs: [['HDMI 1', 'HDMI 1'], ['HDMI 2', 'HDMI 2']],
         matrix: { output: 6, sensor: 'sensor.orei_output_6', input: 'HDMI 1' }
       }
@@ -184,12 +186,12 @@ export const ROOMS = [
       {
         name: 'Kitchen TV', media: 'media_player.32_frame_tv', keys: { style: 'androidtv', remote: 'remote.google_tv_streamer' },
         volume: { media: 'media_player.living_room_denon_avr_s970h', step: 0.02 },
-        art: 'switch.frame_tvs_32_frame_tv_art_mode',
+        art: 'switch.frame_tvs_32_frame_tv_art_mode', slowWake: true, topRow: 'inputs', // on Wi-Fi
         buttons: [
           { label: 'Zone 2 on', service: 'media_player.turn_on', id: 'media_player.living_room_denon_avr_s970h' },
           { label: 'Zone 2 off', service: 'media_player.turn_off', id: 'media_player.living_room_denon_avr_s970h' }
         ],
-        inputs: [['HDMI 1', 'Matrix']],
+        inputs: [['HDMI 1', 'HDMI 1'], ['HDMI 2', 'HDMI 2']],
         matrix: { output: 2, sensor: 'sensor.orei_output_2', input: 'HDMI 1' },
         powerOnSteps: [{ wait: 4000 }, { source: 'HDMI 1' }, { route: 1 }]
       }

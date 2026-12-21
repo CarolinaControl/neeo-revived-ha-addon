@@ -23,7 +23,7 @@ import { CAMERAS } from './config.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS, SECURITY } from './room-config.js';
 
-export const GUI_LAYOUT = 227; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 228; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -375,8 +375,16 @@ function tvBody(r, i) {
   const out = [];
   let y = 6;
   out.push(text(P, y, W - 2 * P, 26, tvSummary(tv), { font: 'normal', color: on ? c.ink0 : c.ink2 })); y += 34;
-  out.push(row(y, 64, [{ label: on ? 'Turn off' : 'Turn on', click: TA(`zzt.${ref}.power`), on }, ...(tv.art ? [{ label: 'Art mode', click: TA(`zzt.${ref}.art`), on: isOn(tv.art) }] : [])], G)); y += 76;
-  if (tv.inputs?.length) {
+  if (tv.topRow === 'inputs') {
+    // one line: each input (wakes the TV first), Art Mode, Off
+    out.push(label(y, 'Input')); y += 26;
+    out.push(row(y, 64, [
+      ...(tv.inputs ?? []).map(([k, name], j) => ({ label: name, click: TA(`zzt.${ref}.in.${j}`), on: on && src === k, font: 'small' })),
+      ...(tv.art ? [{ label: 'Art Mode', click: TA(`zzt.${ref}.art`), on: isOn(tv.art), font: 'small' }] : []),
+      { label: 'Off', click: TA(`zzt.${ref}.off`), font: 'small' }
+    ], 8)); y += 76;
+  } else out.push(row(y, 64, [{ label: on ? 'Turn off' : 'Turn on', click: TA(`zzt.${ref}.power`), on }, ...(tv.art ? [{ label: 'Art mode', click: TA(`zzt.${ref}.art`), on: isOn(tv.art) }] : [])], G)), y += 76;
+  if (tv.inputs?.length && tv.topRow !== 'inputs') {
     out.push(label(y, 'Input')); y += 26;
     const [x, ny] = grid(y, 52, tv.inputs.map(([k, name], j) => ({ label: name, click: TA(`zzt.${ref}.in.${j}`), on: on && src === k, font: 'small' })), 3);
     out.push(x); y = ny + 4;
@@ -908,6 +916,12 @@ function tvAction(ref, p) {
     (async () => {
       const t0 = Date.now();
       await call('media_player', 'turn_on', {}, ent(tv.media));
+      if (tv.slowWake) { // a Wi-Fi TV: wait for it to be reported on, then 2 s (as before 0.7.1)
+        for (let t = 0; t < 60 && st(tv.media) !== 'on' && !isDry(); t++) await wait(500);
+        if (!isDry()) await wait(2000);
+        await pick();
+        return;
+      }
       let early = false;
       while (Date.now() - t0 < 25_000 && !isDry()) {
         if (st(tv.media) === 'on') { await wait(1000); await pick(); break; }
