@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0 (2026-12-21)
+- Faster screens: texts on a screen (levels, states, temperatures) are sent as values, so a change no longer makes the
+  remote redraw the whole screen; only a layout change (a button lighting up) does. The whole screen is no longer
+  re-sent every 30 s (values are; the screen at most every 5 minutes).
+
 ## 0.6.12 (2026-12-21)
 - Kevin's Room lights: Shower renamed Kevin Bathroom.
 - Upstairs: both purifiers get a speed slider (panel light rows may be fans).

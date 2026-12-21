@@ -23,7 +23,7 @@ import { CAMERAS } from './config.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS, SECURITY } from './room-config.js';
 
-export const GUI_LAYOUT = 225; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 226; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -651,7 +651,20 @@ export const uiLost = () => { const w = ctx.getStore()?.who; if (w && REMOTES.ha
 export const uiWarm = () => {};
 export const uiFetchStart = () => {};
 export const uiFetched = () => {};
-const RESEND_MS = 30_000;
+// The whole screen again at most every 5 minutes when nothing in its layout changed (in case the remote lost it); the
+// values on it (texts and sliders) again every 30 s. Values alone do not make the remote redraw the screen.
+const RESEND_MS = 300_000, VALUES_MS = 30_000;
+/**
+ * Split a screen's content into a template and its texts: every textView's text becomes [[k.<screen>.t<n>]] (as
+ * upstream does for its screens), so a changed number (a level, a temperature, a state) travels as a value in guidata
+ * and the remote does not redraw the whole screen. Only a change to the layout itself (a button lit, a row added)
+ * sends the screen again. Button labels stay in the template.
+ */
+function templatize(id, x) {
+  const vals = []; let n = 0;
+  const t = x.replace(/(<textView [^>]*? text=")([^"]*)(")/g, (m, a, v, b) => { const k = `k.${id}.t${n++}`; vals.push([k, v]); return `${a}[[${k}]]${b}`; });
+  return [t, vals];
+}
 /** A screen's live area as a screenContent (always). */
 export function screenContent(id) {
   const d = SCREENS[id];
@@ -685,18 +698,21 @@ export function uiGuidata({ peek } = {}) {
   if (S.push) { push = `<pushAction actionID="${Date.now()}" callback="${esc(S.push)}" />`; S.push = null; }
   const id = S.cur;
   if (!SCREENS[id]) return push;
-  let x;
-  try { x = screenContent(id); } catch (e) { log(`build ${id} failed: ${e.message}`); return push; }
-  const vars = sliderVars(id);
+  let x, texts;
+  try { [x, texts] = templatize(id, screenContent(id)); } catch (e) { log(`build ${id} failed: ${e.message}`); return push; }
+  const vars = [...texts, ...sliderVars(id)], now = Date.now();
   const last = S.sent.get(id);
-  if (last && last.x === x && Date.now() - last.at < RESEND_MS) {
-    // the layout is unchanged: send only the slider positions that moved
-    const moved = vars.filter(([k, v]) => S.vars?.get(k) !== v);
-    for (const [k, v] of moved) (S.vars ??= new Map()).set(k, v);
+  S.vars ??= new Map();
+  if (last && last.x === x && now - last.at < RESEND_MS) {
+    // the layout is unchanged: send only the values that changed (all of them every 30 s)
+    const all = now - (last.vals ?? 0) > VALUES_MS;
+    if (all) last.vals = now;
+    const moved = vars.filter(([k, v]) => all || S.vars.get(k) !== v);
+    for (const [k, v] of moved) S.vars.set(k, v);
     return moved.map(([k, v]) => `<element key="${k}">${v}</element>`).join('') + push;
   }
-  S.sent.set(id, { x, at: Date.now() });
-  for (const [k, v] of vars) (S.vars ??= new Map()).set(k, v);
+  S.sent.set(id, { x, at: now, vals: now });
+  for (const [k, v] of vars) S.vars.set(k, v);
   return x + vars.map(([k, v]) => `<element key="${k}">${v}</element>`).join('') + push;
 }
 

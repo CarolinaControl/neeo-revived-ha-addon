@@ -42,6 +42,7 @@ for (const [id, s] of Object.entries(snap)) if (!id.startsWith('_')) ha.states.s
   };
 }
 const room = await import(pathToFileURL(join(tmp, 'src/room.js')));
+const { ROOMS } = await import(pathToFileURL(join(tmp, 'src/room-config.js')));
 const cardsMod = await import(pathToFileURL(join(tmp, 'src/cards.js')));
 const logs = [];
 room.setUiLog((l) => logs.push(l));
@@ -227,5 +228,18 @@ writeFileSync(join(here, 'preview.html'), html);
 console.log(`gui_xml ${gui.length} B; screens ${room.screenNames().join(', ')}; content sizes ${Object.entries(contents).map(([n, x]) => `${n} ${x.length}`).join(', ')}`);
 console.log(`actions ${ids.size}; entities missing from snapshot: ${missing.join(', ') || 'none'}`);
 console.log(`dry-run calls:\n  ${logs.filter((l) => l.startsWith('dryrun')).map((l) => l.slice(7)).join('\n  ')}`);
+// in-place updates: a changed level travels as values, not as the whole screen again
+{
+  const l0 = ROOMS[0].lights?.[0]?.id;
+  if (l0 && ha.states.get(l0)) {
+    await room.uiAction(`zzon.z${ROOMS[0].key}_lights`);
+    room.uiGuidata(); room.uiGuidata();
+    const was = ha.states.get(l0); ha.states.set(l0, { ...was, state: 'on', attributes: { ...was.attributes, brightness: 77 } });
+    const g = room.uiGuidata();
+    if (g.includes('<screenContent')) fail('in-place: a level change re-sent the whole screen');
+    if (!/<element key="k\.z[a-z0-9]+_lights\.t\d+">30%<\/element>/.test(g)) fail(`in-place: no text value for the new level: ${g.slice(0, 200)}`);
+    ha.states.set(l0, was);
+  }
+}
 console.log(problems.length ? `PROBLEMS:\n  ${problems.join('\n  ')}` : 'all checks passed');
 process.exit(problems.length ? 1 : 0);
