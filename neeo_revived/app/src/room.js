@@ -23,7 +23,7 @@ import { CAMERAS } from './config.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS, SECURITY } from './room-config.js';
 
-export const GUI_LAYOUT = 226; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 227; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -178,8 +178,11 @@ const setLevel = (id, v) => (isFan(id)
   : (v === 0 ? call('light', 'turn_off', {}, ent(id)) : call('light', 'turn_on', { brightness_pct: v }, ent(id))));
 const deg = (v) => (v == null || v === '' || isNaN(Number(v)) ? '--' : String(Math.round(Number(v))));
 const matrixIn = (tv) => (tv.matrix ? Number(/(\d+)/.exec(st(tv.matrix.sensor))?.[1]) || null : null);
+// TVs being woken from here: media -> { at, label } (shown as "Turning on" until Home Assistant reports it on)
+const waking = new Map();
 function tvSummary(tv) {
-  const s = st(tv.media);
+  const s = st(tv.media), w = waking.get(tv.media);
+  if (w && s !== 'on' && Date.now() - w.at < 25_000) return w.label;
   if (s === 'unavailable' || s === 'unknown') return tv.art && isOn(tv.art) ? 'Art mode' : 'Off or asleep';
   if (s === 'off' || s === 'standby') return tv.art && isOn(tv.art) ? 'Art mode' : 'Off';
   const src = at(tv.inputsOn ?? tv.media, 'source');
@@ -876,6 +879,7 @@ function tvAction(ref, p) {
     const ids = [tv.media, ...(tv.power ?? [])];
     if (st(tv.media) === 'on') { call('media_player', 'turn_off', {}, ent(ids)); return; }
     call('media_player', 'turn_on', {}, ent(ids));
+    waking.set(tv.media, { at: Date.now(), label: 'Turning on...' });
     if (tv.powerOnSteps?.length) (async () => {
       for (const s of tv.powerOnSteps) {
         if (s.wait) await wait(s.wait);
@@ -896,13 +900,22 @@ function tvAction(ref, p) {
     if (!i) return;
     const pick = () => call('media_player', 'select_source', { source: i[0] }, ent(tv.inputsOn ?? tv.media));
     if (st(tv.media) === 'on' || tv.inputsOn) { pick(); return; }
-    // off or in Art Mode: wake it first (as script.frame_65_hdmi_1 does), then pick the input
+    // off or in Art Mode: wake it, then pick the input. Home Assistant reports a Samsung on only at its next poll
+    // (seen: 10 s after the TV was up), so the input is sent 4 s after waking whatever it reports, and once more
+    // as soon as it reports on (1 s later, in case the TV was still starting).
+    if (!throttle(`wake.${ref}`, 8000)) return; // a second press while it wakes does nothing
+    waking.set(tv.media, { at: Date.now(), label: `Turning on, then ${i[1]}...` });
     (async () => {
+      const t0 = Date.now();
       await call('media_player', 'turn_on', {}, ent(tv.media));
-      for (let t = 0; t < 60 && st(tv.media) !== 'on' && !isDry(); t++) await wait(500);
-      await wait(2000);
-      await pick();
-    })().catch((e) => log(`input for ${tv.name} failed: ${e.message}`));
+      let early = false;
+      while (Date.now() - t0 < 25_000 && !isDry()) {
+        if (st(tv.media) === 'on') { await wait(1000); await pick(); break; }
+        if (!early && Date.now() - t0 > 4000) { early = true; await pick(); }
+        await wait(250);
+      }
+      if (isDry()) await pick();
+    })().catch((e) => log(`input for ${tv.name} failed: ${e.message}`)).finally(() => waking.delete(tv.media));
   }
   else if (p[0] === 'b') { const b = tv.buttons?.[Number(p[1])]; if (b) { const [d, s] = b.service.split('.'); call(d, s, {}, ent(b.id)); } }
 }

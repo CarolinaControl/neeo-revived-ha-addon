@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.1 (2026-12-21)
+- Faster TV start on an input button: the input is sent 4 s after waking the TV instead of waiting for Home Assistant
+  to report it on (a Samsung is reported on only at the integration's next poll, ~10 s), and again once it does.
+- The TV screen's status says "Turning on..." right away, and a second press while it wakes is ignored.
+
 ## 0.7.0 (2026-12-21)
 - Faster screens: texts on a screen (levels, states, temperatures) are sent as values, so a change no longer makes the
   remote redraw the whole screen; only a layout change (a button lighting up) does. The whole screen is no longer
