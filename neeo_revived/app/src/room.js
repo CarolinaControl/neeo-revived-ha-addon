@@ -447,11 +447,14 @@ function tvBigBody(r, i) {
   const srcs = tv.matrix ? Object.entries(MATRIX.sources).map(([n, name]) => ({ label: name, click: TA(`zzm.${ref}.${n}`), on: Number(n) === mi })) : [];
   // with modes: every button the same size, two a row, as tall as the screen allows (inputs and Art keep 104 px without)
   const gap = 10, rows = Math.ceil(big.length / 2) + Math.ceil(modes.length / 2) + Math.ceil(srcs.length / 2);
-  const same = modes.length > 0, bh = same ? Math.min(104, Math.floor((H - y - 8 - 8 * (modes.length ? 2 : 1) - (srcs.length ? 26 : 0)) / rows) - gap) : 0;
+  const same = modes.length > 0, bh = same ? Math.min(104, Math.floor((H - y - 8 - 8 * (modes.length ? 2 : 1) - (modes.length ? 26 : 0) - (srcs.length ? 26 : 0)) / rows) - gap) : 0;
   const font = same ? 'normal' : 'large';
   const [x, ny] = grid(y, same ? bh : 104, big.map((b) => ({ ...b, font })), 2, same ? gap : G);
   out.push(x); y = ny + 8;
-  if (modes.length) { const [mm, my] = grid(y, bh, modes.map((b) => ({ ...b, font })), 2, gap); out.push(mm); y = my + 8; }
+  if (modes.length) {
+    out.push(label(y, 'Sound / picture mode')); y += 26;
+    const [mm, my] = grid(y, bh, modes.map((b) => ({ ...b, font })), 2, gap); out.push(mm); y = my + 8;
+  }
   if (tv.matrix) {
     out.push(label(y, `Matrix source (output ${tv.matrix.output})`)); y += 26;
     const [m] = grid(y, same ? bh : 62, srcs.map((b) => ({ ...b, font: 'normal' })), 2, same ? gap : 10);
