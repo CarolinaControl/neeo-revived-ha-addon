@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.14 (2026-12-22)
+- Experiment: the Rooms screen's open action carries the remote's own battery variables (tr2.battery_percentage,
+  tr2.not_charging, tr2.battery_state), to see whether the firmware fills them in.
+
 ## 0.8.13 (2026-12-22)
 - Diagnostic: each log upload from a remote (POST /guilogger/...) is also written to the add-on log as one line
   (`guilog <ip> ...`), to find what the remotes report about their battery.

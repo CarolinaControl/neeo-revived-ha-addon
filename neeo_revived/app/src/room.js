@@ -23,7 +23,7 @@ import { CAMERAS } from './config.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS, SECURITY } from './room-config.js';
 
-export const GUI_LAYOUT = 234; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 235; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -660,7 +660,9 @@ export function uiGuiXml() {
       + `<textView x="100" y="0" height="70" width="280" alignment="Center" font="normal" textColor="${A(c.ink0)}" text="${esc(asc(d.title))}"/>`
       + (back ? `<button x="0" y="0" height="70" width="100" onClick="${esc(back)}" frameColor="#00000000" icoFont="smallsymbol" icoChar="#e034" icoColor="${A(c.ink0)}" activeIcoColor="${A(c.ink2)}" />` : '')
       + '</header>';
-    out.push(`<screen type="Custom" id="${id}" onLoad="${TA(`zzon.${id}`)}">\n${Object.entries(keys).map(([i, v]) => keyXml(i, v)).join('\n')}\n${head}`
+    // EXPERIMENT (Dec 22): does the firmware fill its own battery variables into an action? Rooms only, for now
+    const probe = id === 'zhome' ? '.bat~[[tr2.battery_percentage]]~[[tr2.not_charging]]~[[tr2.battery_state]]' : '';
+    out.push(`<screen type="Custom" id="${id}" onLoad="${TA(`zzon.${id}${probe}`)}">\n${Object.entries(keys).map(([i, v]) => keyXml(i, v)).join('\n')}\n${head}`
       + `<screen id="${id}_live" type="Custom" x="0" y="0" width="${W}" height="${H}" layer="1"></screen></screen>\n`);
   }
   return out.join('');
