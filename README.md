@@ -1,8 +1,7 @@
 <p align="center"><img src="neeo_revived/logo.png" alt="NEEO Revived" width="250"></p>
 
 <p align="center"><b>Give the NEEO remote a second life as a Home Assistant remote.</b><br>
-A Home Assistant add-on that serves the NEEO remote its own screens: rooms, TVs, lights, shades, climate and cameras,<br>
-driven live by Home Assistant. No cloud, no NEEO app, stock remote firmware.</p>
+A Home Assistant add-on that serves the NEEO remote its own screens: rooms, TVs, lights, shades, climate and cameras, driven live by Home Assistant. No cloud, no NEEO app, stock remote firmware.</p>
 
 <p align="center"><img src="docs/screenshots/hero.png" alt="Rooms, a room, a TV and the lights on the NEEO remote" width="100%"></p>
 
