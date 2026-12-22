@@ -13,7 +13,7 @@ import { createHash } from 'node:crypto';
 import { NP_BUTTON, npScreen, npContent, npAction, npReset, npArt, npVisible } from './nowplaying.js';
 import { to4zl, picKind } from './fourzl.js';
 import { render, setCardLog } from './cards.js';
-import { nativeFonts, uiPopups, uiGuiXml, uiGuidata, uiAction, uiReset, uiTheme, uiCurrent, uiOptions, setUiLog, uiFetchStart, uiFetched, uiWarm, uiStale, uiLost, GUI_LAYOUT, DOOR_SCREEN } from './ui.js';
+import { nativeFonts, uiPopups, uiGuiXml, uiGuidata, uiAction, uiReset, uiTheme, uiCurrent, uiOptions, setUiLog, uiFetchStart, uiFetched, uiWarm, uiStale, uiLost, GUI_LAYOUT, DOOR_SCREEN, BAT_BLANK, uiBattery } from './ui.js';
 import { bus, door } from './controller.js';
 import { DOORBELL } from './config.js';
 import { fwPatchWhich, fwGate, fwBody, loadPatched, FW_PATH, FW_BUILDS, FwRefused } from './fwpatch.js';
@@ -396,6 +396,14 @@ async function serveOurs(req, res, url) {
     if (!local(req) && ours) res.once('close', () => { if (!res.writableFinished) { try { uiLost(); } catch { /* only a resend */ } } });
     send(res, 'text/xml; charset=utf-8', body);
     log(`ours ${who} ${req.method} ${req.url} -> guidata ${body.length}B [${uiCurrent()}]${/<screenContent id="z/.test(ours) ? ' +content' : ''} ${Date.now() - t0}ms`);
+    return true;
+  }
+  // NEEO Revived (Dec 2026): the battery picture (room.js BAT_PROBE): note what its address says, answer a blank picture
+  const bt = url.pathname.match(/^\/neeo\/c\/bat-(.*)$/);
+  if (bt) {
+    try { uiBattery(decodeURIComponent(bt[1])); } catch { uiBattery(bt[1]); }
+    const blank = await render(String(BAT_BLANK).split('/').pop()).catch(() => null);
+    if (blank) send(res, 'application/x-lzip', blank.z); else notFound(res);
     return true;
   }
   const c = url.pathname.match(/^\/neeo\/c\/([0-9a-f]{16})$/);

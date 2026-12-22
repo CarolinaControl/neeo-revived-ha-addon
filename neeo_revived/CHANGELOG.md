@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.15 (2026-12-22)
+- Battery experiment, second try: the action test is gone (the remote sent the variables as written). The Rooms
+  screen has an 8 x 8 picture in its corner whose address carries the remote's battery variables; the add-on logs
+  what arrives (`battery <ip>: ...`) and answers a blank picture.
+
 ## 0.8.14 (2026-12-22)
 - Experiment: the Rooms screen's open action carries the remote's own battery variables (tr2.battery_percentage,
   tr2.not_charging, tr2.battery_state), to see whether the firmware fills them in.

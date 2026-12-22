@@ -23,7 +23,7 @@ import { CAMERAS } from './config.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS, SECURITY } from './room-config.js';
 
-export const GUI_LAYOUT = 235; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 236; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -256,6 +256,17 @@ const roomById = Object.fromEntries(ROOMS.map((r) => [r.key, r]));
 const tvRef = (r, i) => `${r.key}-${i}`;
 const tvOf = (ref) => { const [k, i] = String(ref).split('-'); return roomById[k]?.tvs?.[Number(i)]; };
 
+// ── battery (EXPERIMENT, Dec 22) ───────────────────────────────────────
+// The remote knows its battery (its top bar shows [[tr2.battery_percentage]]) but sends it nowhere: an action does not
+// fill variables in (tried in 0.8.14: the text came through as written). A picture's address might: an 8 x 8 picture
+// in the Rooms screen's corner whose address carries the three battery variables. Its answer is a real picture, so the
+// remote keeps it and asks again only when the address changes (the battery moved a percent, or it was docked).
+export const BAT_BLANK = card({ w: 8, h: 8, ops: [] });
+const BAT_PROBE = `<button image="neeo/c/bat-[[tr2.battery_percentage]]-[[tr2.not_charging]]-[[tr2.battery_state]]" placeholderText="." placeholderTextColor="#00000000" x="${W - 10}" y="0" width="8" height="8"`
+  + ` backgroundColor="#00000000" activeBackgroundColor="#00000000" onClick="${TA('zzpoke')}"/>`;
+/** What a remote's battery picture address said (the part after bat-). */
+export function uiBattery(raw) { log(`battery ${who()}: ${raw}`); }
+
 def('zhome', {
   title: 'Rooms', parent: null, room: null, keys: { ...SETTINGS },
   body() {
@@ -265,6 +276,7 @@ def('zhome', {
     const h = 76, gap = 14;
     ROOMS.forEach((r, i) => out.push(picRow(P, 10 + i * (h + gap), W - 2 * P, h, ROOM_PIC[r.icon] ?? 'home', r.name, GO(`z${r.key}`, 1))));
     if (CAMS.length) out.push(picRow(P, 10 + ROOMS.length * (h + gap) + 10, W - 2 * P, h, 'cctv', SECURITY.name, GO('zsecurity', 1)));
+    out.push(BAT_PROBE);
     return out.join('');
   }
 });
@@ -660,9 +672,7 @@ export function uiGuiXml() {
       + `<textView x="100" y="0" height="70" width="280" alignment="Center" font="normal" textColor="${A(c.ink0)}" text="${esc(asc(d.title))}"/>`
       + (back ? `<button x="0" y="0" height="70" width="100" onClick="${esc(back)}" frameColor="#00000000" icoFont="smallsymbol" icoChar="#e034" icoColor="${A(c.ink0)}" activeIcoColor="${A(c.ink2)}" />` : '')
       + '</header>';
-    // EXPERIMENT (Dec 22): does the firmware fill its own battery variables into an action? Rooms only, for now
-    const probe = id === 'zhome' ? '.bat~[[tr2.battery_percentage]]~[[tr2.not_charging]]~[[tr2.battery_state]]' : '';
-    out.push(`<screen type="Custom" id="${id}" onLoad="${TA(`zzon.${id}${probe}`)}">\n${Object.entries(keys).map(([i, v]) => keyXml(i, v)).join('\n')}\n${head}`
+    out.push(`<screen type="Custom" id="${id}" onLoad="${TA(`zzon.${id}`)}">\n${Object.entries(keys).map(([i, v]) => keyXml(i, v)).join('\n')}\n${head}`
       + `<screen id="${id}_live" type="Custom" x="0" y="0" width="${W}" height="${H}" layer="1"></screen></screen>\n`);
   }
   return out.join('');
