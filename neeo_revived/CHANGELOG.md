@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.25 (2026-12-22)
+- Air purifier screens show the air: air quality, PM2.5 and filter life for the VeSync purifiers (Kevin's, Upstairs);
+  PM10, PM2.5, PM1.0, odor, filter used and filter status for the Samsung one.
+- Kevin's Room: *Air & fan* (the purifier, its air, and the ceiling fan).
+- Living Room: *Air & fan* in place of the Ceiling fan toggle: the ceiling fan (on / off and speed), the Samsung
+  purifier (on / off and its modes: Smart, Max, WindFree, Sleep, Pet) and its air.
+- New panel rows: `stats` (read-only values, three a row) and `fan` with `presets` (a fan's modes as buttons).
+
 ## 0.8.24 (2026-12-22)
 - Frame 65 picture mode: Entertainment left off the list; a Backlight slider under the modes (0 to 50, the TV's
   own range). A mode list can now carry a slider (`modes[].number`).

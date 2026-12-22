@@ -23,7 +23,7 @@ import { CAMERAS } from './config.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS, SECURITY } from './room-config.js';
 
-export const GUI_LAYOUT = 244; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 245; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -594,11 +594,50 @@ function statusRow(y, row) {
   if (alerts.length) out.push(text(P, ly, W - 2 * P, 24, alerts.join('  -  '), { color: c.amber }));
   return out.join('');
 }
+// ── stats rows: read-only values, three a row (an air purifier's air quality, PM2.5, filter) ─────────
+const UNITS = [[/^[\u00B5\u03BC]g\/m(\u00B3|3)$/, ' ug/m3'], [/^%$/, '%'], [/^\u00B0/, ' deg']];
+const statValue = (id) => {
+  const s = st(id);
+  if (['unavailable', 'unknown', ''].includes(s)) return '--';
+  const v = Number(s);
+  if (!isFinite(v)) return words(s);
+  const u = String(at(id, 'unit_of_measurement') ?? '');
+  const um = UNITS.find(([re]) => re.test(u));
+  return `${Math.round(v * 10) / 10}${um ? um[1] : u ? ` ${u}` : ''}`;
+};
+const STAT_H = 62;
+const statsHeight = (row) => 28 + Math.ceil(Math.min(9, row.stats.length) / 3) * STAT_H;
+function statsRow(y, row) {
+  const out = [label(y, row.name)], cw = Math.floor((W - 2 * P - 2 * 10) / 3);
+  row.stats.slice(0, 9).forEach((s, i) => {
+    const x = P + (i % 3) * (cw + 10), yy = y + 28 + Math.floor(i / 3) * STAT_H;
+    out.push(`<button x="${x}" y="${yy}" width="${cw}" height="${STAT_H - 8}" backgroundColor="${A(c.surface)}" activeBackgroundColor="${A(c.surface)}" edgeRadius="12" text=" " font="small" textColor="${A(c.ink2)}"/>`);
+    out.push(text(x + 10, yy + 4, cw - 20, 20, s.label, { color: c.ink2 }));
+    out.push(text(x + 10, yy + 24, cw - 20, 26, statValue(s.id), { font: 'normal', color: c.ink0 }));
+  });
+  return out.join('');
+}
+// ── preset rows: On / Off and a fan's preset modes as buttons ─────────
+const presetsOf = (id) => (Array.isArray(at(id, 'preset_modes')) ? at(id, 'preset_modes').slice(0, 6) : []);
+const PRESET_WORDS = { windfree: 'WindFree', smart: 'Smart', max: 'Max', sleep: 'Sleep', pet: 'Pet', auto: 'Auto' };
+const presetWord = (p) => PRESET_WORDS[String(p).toLowerCase()] ?? words(p);
+const presetsHeight = (row) => 50 + Math.ceil(Math.max(1, presetsOf(row.fan).length) / 3) * 54;
+function presetsRow(y, row, act) {
+  const id = row.fan, on = isOn(id), cur = at(id, 'preset_mode'), off = st(id) === 'unavailable', out = [];
+  out.push(text(P, y + 4, 230, 30, row.name, { font: 'normal', color: c.ink0 }));
+  out.push(text(P + 230, y + 4, 106, 30, off ? 'offline' : on ? presetWord(cur ?? 'on') : 'off', { font: 'normal', color: on ? c.amber : c.ink2, align: 'Right' }));
+  out.push(btn(W - P - 100, y, 100, 40, on ? 'On' : 'Off', TA(`zzpt.${act}`), { on, font: 'small' }));
+  const [g] = grid(y + 50, 46, presetsOf(id).map((p, i) => ({ label: presetWord(p), click: TA(`zzpp.${act}.${i}`), on: on && p === cur, font: 'small' })), 3);
+  out.push(g);
+  return out.join('');
+}
 function panelBody(r, j) {
   const pn = r.panels[j], out = [];
   let y = 6;
   (pn.rows ?? []).slice(0, 6).forEach((row, k) => {
-    const n = j * 10 + k, id = row.switch ?? row.light ?? row.number, off = st(id) === 'unavailable';
+    const n = j * 10 + k, id = row.switch ?? row.light ?? row.number ?? row.fan, off = st(id) === 'unavailable';
+    if (row.stats) { out.push(statsRow(y, row)); y += statsHeight(row) + 10; return; }
+    if (row.fan && row.presets) { out.push(presetsRow(y, row, `${r.key}.${n}`)); y += presetsHeight(row) + 10; return; }
     if (row.switch || row.light) {
       const p = row.light ? levelOf(id) : null, on = isOn(id);
       out.push(text(P, y + 4, 230, 30, row.name, { font: 'normal', color: c.ink0 }));
@@ -1004,11 +1043,16 @@ export function uiAction(id) {
       case 'cam': { const i = Number(p[1]); if (CAMS[i] && throttle(`cam${i}`, 1000)) camBump.set(i, Date.now()); break; }
       case 'sl': case 'sh': case 'st': case 'sn': sliderRaw(ctx.getStore()?.raw && /zzs[lhtn]/.test(ctx.getStore().raw) ? ctx.getStore().raw : id, 'http'); return;
       case 'pt': {
-        const row = panelRow(r, Number(p[2])), id = row?.switch ?? row?.light;
+        const row = panelRow(r, Number(p[2])), id = row?.switch ?? row?.light ?? row?.fan;
         if (!id || !throttle(`pt.${id}`, 400)) break;
         if (isOn(id)) call('homeassistant', 'turn_off', {}, ent(id));
         else if (row.light && !isFan(id)) call('light', 'turn_on', { ...(row.onData ?? {}) }, ent(id)); // onData: e.g. which colour 'on' means
         else call('homeassistant', 'turn_on', {}, ent(id));
+        break;
+      }
+      case 'pp': { // a preset row's mode button: turns the fan on in that mode
+        const row = panelRow(r, Number(p[2])), preset = row?.fan && presetsOf(row.fan)[Number(p[3])];
+        if (preset && throttle(`pp.${row.fan}`, 400)) call('fan', 'set_preset_mode', { preset_mode: preset }, ent(row.fan));
         break;
       }
       case 'lc': { const l = r?.lights?.[Number(p[2])], sw = SWATCHES[Number(p[3])]; if (l && sw) call('light', 'turn_on', { hs_color: [sw[1], sw[2]] }, ent(l.id)); break; }

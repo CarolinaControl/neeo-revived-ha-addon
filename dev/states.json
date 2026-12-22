@@ -811,5 +811,83 @@
    "step": 1,
    "friendly_name": "65 Frame TV Backlight"
   }
+ },
+ "sensor.kevin_bedroom_purifier_air_quality": {
+  "state": "excellent",
+  "attributes": {}
+ },
+ "sensor.kevin_bedroom_purifier_pm2_5": {
+  "state": "1",
+  "attributes": {
+   "unit_of_measurement": "μg/m³"
+  }
+ },
+ "sensor.kevin_bedroom_purifier_filter_lifetime": {
+  "state": "0",
+  "attributes": {
+   "unit_of_measurement": "%"
+  }
+ },
+ "sensor.upstairs_air_purifier_air_quality": {
+  "state": "excellent",
+  "attributes": {}
+ },
+ "sensor.upstairs_air_purifier_pm2_5": {
+  "state": "3",
+  "attributes": {
+   "unit_of_measurement": "μg/m³"
+  }
+ },
+ "sensor.upstairs_air_purifier_filter_lifetime": {
+  "state": "0",
+  "attributes": {
+   "unit_of_measurement": "%"
+  }
+ },
+ "fan.kevin_bedroom_samsung_air_purifier_a_vtww_tp2_21_common": {
+  "state": "on",
+  "attributes": {
+   "preset_modes": [
+    "smart",
+    "max",
+    "windfree",
+    "sleep",
+    "pet"
+   ],
+   "preset_mode": "smart",
+   "friendly_name": "Samsung Air Purifier"
+  }
+ },
+ "sensor.kevin_bedroom_samsung_air_purifier_a_vtww_tp2_21_common_dust": {
+  "state": "10",
+  "attributes": {
+   "unit_of_measurement": "μg/m³"
+  }
+ },
+ "sensor.kevin_bedroom_samsung_air_purifier_a_vtww_tp2_21_common_fine_dust": {
+  "state": "10",
+  "attributes": {
+   "unit_of_measurement": "μg/m³"
+  }
+ },
+ "sensor.kevin_bedroom_samsung_air_purifier_a_vtww_tp2_21_common_super_fine_dust": {
+  "state": "5",
+  "attributes": {
+   "unit_of_measurement": "μg/m³"
+  }
+ },
+ "sensor.kevin_bedroom_samsung_air_purifier_a_vtww_tp2_21_common_odor": {
+  "state": "1",
+  "attributes": {}
+ },
+ "sensor.kevin_bedroom_samsung_air_purifier_a_vtww_tp2_21_common_hepa_filter_usage": {
+  "state": "1",
+  "attributes": {
+   "unit_of_measurement": "%"
+  }
+ },
+ "sensor.kevin_bedroom_samsung_air_purifier_a_vtww_tp2_21_common_filter_status": {
+  "state": "normal",
+  "attributes": {}
  }
 }

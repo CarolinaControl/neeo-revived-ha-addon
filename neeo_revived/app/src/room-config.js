@@ -12,7 +12,9 @@
 //   blinds: { id, name } (at most 8), toggles: extra tiles that toggle one entity { id, name, icon }
 //   panels: extra tiles that open a screen of rows { name, icon, state (lights the tile), rows, note }; a row is
 //     { name, switch } (On / Off), { name, number } (a slider over the number's range) or { name, light, onData } (On / Off
-//     and a brightness slider; onData goes with turn_on), or { name, status } (read only: see STATUS below); at most 6 rows
+//     and a brightness slider, or a fan's speed; onData goes with turn_on), { name, fan, presets: true } (On / Off and
+//     the fan's preset modes as buttons, for a fan without speeds), { name, stats: [{ label, id }] } (read-only values,
+//     three a row) or { name, status } (read only: see STATUS below); at most 6 rows
 //     active: [[entity, [states]]] - the tile is lit while any entity is in one of its states (in place of state);
 //     activeText: added to the tile's name while lit (default 'on')
 //
@@ -86,6 +88,26 @@ const SHADES = {
   frontDoor: { id: 'cover.shade_front_door_cover', name: 'Front door' },
   dining: { id: 'cover.shade_dining_room_cover', name: 'Dining room' },
   kitchen: { id: 'cover.shade_kitchen_cover', name: 'Kitchen' }
+};
+
+// air purifiers: VeSync Core400S (sensor.<k>_air_quality, _pm2_5, _filter_lifetime) and the Samsung one (localthings)
+const vesyncStats = (k) => ({
+  name: 'Air', stats: [
+    { label: 'Air quality', id: `sensor.${k}_air_quality` },
+    { label: 'PM2.5', id: `sensor.${k}_pm2_5` },
+    { label: 'Filter life', id: `sensor.${k}_filter_lifetime` }
+  ]
+});
+const SAMSUNG_AIR = 'kevin_bedroom_samsung_air_purifier_a_vtww_tp2_21_common'; // in the living room, whatever its name says
+const samsungStats = {
+  name: 'Air', stats: [
+    { label: 'PM10', id: `sensor.${SAMSUNG_AIR}_dust` },
+    { label: 'PM2.5', id: `sensor.${SAMSUNG_AIR}_fine_dust` },
+    { label: 'PM1.0', id: `sensor.${SAMSUNG_AIR}_super_fine_dust` },
+    { label: 'Odor', id: `sensor.${SAMSUNG_AIR}_odor` },
+    { label: 'Filter used', id: `sensor.${SAMSUNG_AIR}_hepa_filter_usage` },
+    { label: 'Filter', id: `sensor.${SAMSUNG_AIR}_filter_status` }
+  ]
 };
 
 // the laundry machines and the 3D printers (status rows on the Upstairs room's panels)
@@ -164,8 +186,12 @@ export const ROOMS = [
     blinds: [SHADES.kevin, SHADES.kevinBath, SHADES.topStairs],
     panels: [
       {
-        name: 'Air purifier', icon: 'purifier', state: 'fan.kevin_bedroom',
-        rows: [{ name: 'Kevin purifier', light: 'fan.kevin_bedroom' }] // On / Off and a speed slider
+        name: 'Air & fan', icon: 'purifier', active: [['fan.kevin_bedroom', ['on']], ['fan.kevin_ceiling_fan', ['on']]],
+        rows: [
+          { name: 'Kevin purifier', light: 'fan.kevin_bedroom' }, // On / Off and a speed slider
+          vesyncStats('kevin_bedroom_purifier'),
+          { name: 'Ceiling fan', light: 'fan.kevin_ceiling_fan' }
+        ]
       }
     ]
   },
@@ -184,7 +210,7 @@ export const ROOMS = [
     panels: [
       {
         name: 'Air purifier', icon: 'purifier', state: 'fan.upstairs_air_purifier',
-        rows: [{ name: 'Upstairs purifier', light: 'fan.upstairs_air_purifier' }] // On / Off and a speed slider
+        rows: [{ name: 'Upstairs purifier', light: 'fan.upstairs_air_purifier' }, vesyncStats('upstairs_air_purifier')]
       },
       {
         name: 'Laundry', icon: 'laundry', activeText: 'running',
@@ -239,9 +265,6 @@ export const ROOMS = [
     ],
     scenesAllOff: false,
     blinds: [SHADES.driveway, SHADES.frontDoor, SHADES.dining, SHADES.kitchen],
-    toggles: [
-      { id: 'fan.living_room_ceiling_fan', name: 'Ceiling fan', icon: 'refresh' },
-    ],
     panels: [
       {
         name: 'Ambilight', icon: 'lamp', state: 'switch.tv_ambilight',
@@ -251,6 +274,14 @@ export const ROOMS = [
           { name: 'Warm white', light: 'light.wled', onData: { effect: 'Solid', rgbw_color: [0, 0, 0, 255] } } // WLED's white channel
         ],
         note: 'Warm white shows when Ambilight is off'
+      },
+      {
+        name: 'Air & fan', icon: 'purifier', active: [['fan.living_room_ceiling_fan', ['on']], [`fan.${SAMSUNG_AIR}`, ['on']]],
+        rows: [
+          { name: 'Ceiling fan', light: 'fan.living_room_ceiling_fan' },
+          { name: 'Air purifier', fan: `fan.${SAMSUNG_AIR}`, presets: true }, // the Samsung has modes, no speeds
+          samsungStats
+        ]
       }
     ]
   },
