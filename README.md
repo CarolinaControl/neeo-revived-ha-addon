@@ -1,7 +1,7 @@
 <p align="center"><img src="neeo_revived/logo.png" alt="NEEO Revived" width="250"></p>
 
 <p align="center"><b>Give the NEEO remote a second life as a Home Assistant remote.</b><br>
-A Home Assistant add-on that serves the NEEO remote its own screens: rooms, TVs, lights, shades, climate and cameras, driven live by Home Assistant. No cloud, no NEEO app, stock remote firmware.</p>
+A Home Assistant add-on that serves the NEEO remote its own screens: rooms, TVs, lights, shades, climate, cameras, laundry and 3D printers, driven live by Home Assistant. No cloud, no NEEO app, stock remote firmware.</p>
 
 <p align="center"><img src="docs/screenshots/hero.png" alt="Rooms, a room, a TV and the lights on the NEEO remote" width="100%"></p>
 
@@ -17,6 +17,12 @@ entities. The Brain stays on the network for what only it can do (its radio pair
   (any script or scene), tiles for its TVs, lights, shades, climate and anything you want to toggle.
 - **TVs.** Power, art mode, inputs, an HDMI matrix (OREI) with every source on one screen, and the remote's hard keys
   sent to the TV: Samsung (`KEY_*`) or Android / Google TV (`DPAD_*`). Volume can go to the TV or to a receiver.
+  POWER turns off the whole group (TV, receiver, streamer) when any of it is on.
+- **Keys that follow the matrix.** On a TV fed by the HDMI matrix, the arrows and OK go to whatever the matrix shows
+  there: the right Google TV, a button on a Magic Mirror or a dashboard, or nothing for a camera feed. Volume stays on
+  the TV.
+- **Sound and picture modes.** A TV's own lists (Samsung sound mode, picture mode) as big buttons, minus the ones you
+  never use.
 - **Lights.** Scenes, an On / Off per light and the remote's own sliders for brightness.
 - **Light colour.** Tap a light's name for its own screen: brightness, white from warm to cool (with Warm, Neutral
   and Daylight), and eight colours. Each light shows only what it can do.
@@ -24,8 +30,13 @@ entities. The Brain stays on the network for what only it can do (its radio pair
 - **Climate.** Current temperature, the setting with − / +, and modes, for any number of thermostats or heaters.
 - **Security.** Up to 8 cameras as stills, two a row, from the Rooms list. Tap one for a larger picture that
   refreshes every 5 seconds; OK refreshes it now, the arrows go to the next camera.
+- **Appliances and printers.** Read-only screens for a washer and dryer and for 3D printers (Bambu Lab): what each
+  is doing, a progress bar, time left, the print's name, temperatures and layer, low detergent and errors. Their
+  tiles light up while something runs.
+- **Panels.** Any tile can open a screen of switches, sliders, lights, fans (on / off and speed) and status rows.
 - **Live state.** Everything follows Home Assistant: change a light in the app and the remote's slider moves.
-- **Several remotes.** Each remote keeps its own place in the screens.
+- **Several remotes.** Each remote keeps its own place in the screens, and a remote in trouble falls back on its own
+  without taking the others with it.
 - **Safe to try.** One switch (`mode: relay`) hands the remote straight back to the Brain's own screens.
 
 Built on [danieledge/neeo](https://github.com/danieledge/neeo), a reverse-engineered NEEO brain server, which does
@@ -38,6 +49,17 @@ the hard part: the remote's protocol, picture format and firmware limits.
 | <img src="docs/screenshots/rooms.png" width="200"> | <img src="docs/screenshots/room-home.png" width="200"> | <img src="docs/screenshots/tv-frame65.png" width="200"> | <img src="docs/screenshots/lights.png" width="200"> |
 | **Shades in a room** | **All shades** | **Living room TV** | **Climate** |
 | <img src="docs/screenshots/blinds.png" width="200"> | <img src="docs/screenshots/all-blinds.png" width="200"> | <img src="docs/screenshots/tv-living-room.png" width="200"> | <img src="docs/screenshots/climate.png" width="200"> |
+| **Upstairs** | **Laundry** | **3D printers** | **Air purifier** |
+| <img src="docs/screenshots/upstairs.png" width="200"> | <img src="docs/screenshots/laundry.png" width="200"> | <img src="docs/screenshots/printers.png" width="200"> | <img src="docs/screenshots/purifier.png" width="200"> |
+
+### The HDMI matrix and a TV's modes
+
+| A TV on the matrix | Sound mode |
+|:---:|:---:|
+| <img src="docs/screenshots/tv-front-door.png" width="240"> | <img src="docs/screenshots/tv-modes.png" width="240"> |
+
+The Front Door TV shows the matrix output that feeds it; tap a source to route it. Its arrows and OK follow that
+source (here Google TV 2). On the Frame 65, *Sound mode >* and *Picture mode >* open the TV's own lists.
 
 ### Light colour
 
@@ -62,9 +84,10 @@ a time, so the remote's Wi-Fi is never flooded; nothing is fetched while no remo
 Pictures are Home Assistant camera snapshots (`camera_proxy`), sent to the remote as small JPEGs: 216 × 150 in the
 grid, 448 × 252 for one camera. They are stills, not video: the remote's Wi-Fi is too slow for a live stream.
 
-<sub>Rendered from the add-on's own output with a snapshot of a real house (`dev/check.mjs`). On the remote, text uses
-its built-in font and the icons come from its own icon set; the room buttons on the Rooms list are pictures the
-add-on draws, exactly as shown. The camera pictures here are drawn stand-ins.</sub>
+<sub>Rendered from the add-on's own output with a snapshot of a real house (`dev/check.mjs`, 22 Dec 2026). On the
+remote, text uses its built-in font and the icons come from its own icon set; the room buttons on the Rooms list and
+the blinds, purifier, laundry and printer tiles are pictures the add-on draws, exactly as shown. The camera pictures
+are drawn stand-ins, and the washer and one printer are shown busy with example values.</sub>
 
 ## Requirements
 
@@ -89,6 +112,7 @@ Tip: try it with a **spare** Brain and remote first, so a working NEEO setup is 
    | `public_host` | Home Assistant's IP address: where the remote will find the add-on |
    | `mode` | `relay` to start with (everything passes through to the Brain), then `ours` |
    | `ui_options` | Leave empty (advanced switches; `dryrun` logs actions instead of running them) |
+   | `fw_build`, `fw_serve`, `fw_remote` | Leave `off`, `false` and empty unless you test firmware (see *Firmware test* below) |
 
 3. **Start it.** The log shows `[brain] :3000 -> <brain_ip>:3000` and `[run] fonts: 3 Geist faces`.
 4. **Point the remote at the add-on.** Open this address once in a browser, with your own addresses:
@@ -100,6 +124,16 @@ Tip: try it with a **spare** Brain and remote first, so a working NEEO setup is 
    the Brain for one second when the remote asks. In `relay` mode it shows the Brain's usual screens.
 6. **Switch to your screens.** Set `mode` to `ours`, restart the add-on, and reload the remote (hold **MENU**, then
    *Reload*, or turn it off and on). It comes up on **Rooms**.
+
+### Adding a remote straight out of the box
+
+A new remote has old firmware and no Wi-Fi yet, so it can only reach the Brain over the Brain's radio. While the
+remote is pointed at the add-on it fails with *Cannot talk to your NEEO Brain*. So:
+
+1. Point the remote back at the Brain for a moment: open the step-4 address with the **Brain's own IP** last.
+2. Pair the new remote with the Brain. It updates its firmware (keep it on the dock) and joins your Wi-Fi.
+3. Once it is on Wi-Fi, open the step-4 address with `public_host` last again, and pair the remote once more.
+4. Reserve its IP address in your router: the add-on keeps each remote's place by its address.
 
 To undo: set `mode` back to `relay`; to leave the add-on entirely, open the step-4 address with the Brain's own IP
 in place of `public_host` and pair the remote again.
@@ -145,29 +179,34 @@ export const ROOMS = [
 
 | Room field | |
 |---|---|
-| `key`, `name`, `icon` | Short id, the name shown, and the room's icon (`bed`, `sofa`, `kitchen`, `home`) |
+| `key`, `name`, `icon` | Short id, the name shown, and the room's icon (`bed`, `sofa`, `kitchen`, `home`, `stairs`) |
 | `activities` | Big buttons on the room's home: scripts or scenes |
 | `tvs` | One screen each; the first is the room's main TV (POWER, VOL) |
-| `lights`, `scenes`, `allOff` | Up to 4 lights with sliders, up to 8 scenes, the lights *All lights off* turns off |
-| `blinds` | Up to 8 shades; more than 3 get the compact one-row-each layout |
+| `lights`, `scenes`, `allOff` | Up to 6 lights with sliders (a `fan.*` gets On / Off and speed), up to 8 scenes, the lights *All lights off* turns off |
+| `blinds` | Up to 8 shades; more than 4 get the compact one-row-each layout |
 | `toggles` | Extra tiles that toggle one entity |
-| `panels` | Extra tiles that open a screen of rows: `switch` (On / Off), `number` (a slider over its range), `light` (On / Off and brightness) |
+| `panels` | Extra tiles that open a screen of up to 6 rows: `switch` (On / Off), `number` (a slider over its range), `light` (On / Off and brightness, or a fan's speed) or `status` (read only, below). `state` lights the tile while that entity is on; `active: [[entity, [states]]]` and `activeText` light it while any entity is in one of those states |
+| `status` row | `state`, `detail` (what it is doing now), `active` (the states that count as busy), `pct`, `left` (minutes or hours), `task`, `facts: [{ label, id, of }]`, `alerts: [{ id, label, not }]` |
 | `keysTv` | Optional: index of a TV that gets the remote's TV keys (arrows, OK, BACK, MENU, VOL) on every screen of the room |
 
 | TV field | |
 |---|---|
 | `media` | Its `media_player`: state, source, power |
 | `power` | More entities switched on and off with it (a receiver, a streamer) |
-| `keys` | `{ style: 'samsung' \| 'androidtv', remote }`: where arrows, OK, BACK, MENU go |
+| `keys` | `{ style: 'samsung' \| 'androidtv', remote }`: where arrows, OK, BACK, MENU go; or `'matrix'`: they follow the matrix source (`MATRIX.keys`) |
+| `keysMatrix` | Keep `keys`, but while the TV is on its matrix input the arrows and OK follow the matrix source |
+| `offAlso` | Entities only switched off with it |
 | `volume` | `{ media, step }`: VOL / MUTE to a receiver instead of the TV |
 | `muteAll` | Media players for a big Mute All button on the TV screen (e.g. both zones of a receiver) |
 | `inputs`, `inputsOn` | `[[source, label], ...]` and the `media_player` that switches them (default `media`) |
 | `art`, `artLabel` | A Samsung Frame's art mode switch, and the name on its big button (default `Art`) |
 | `matrix` | `{ output, sensor, input }`: the HDMI matrix output feeding it, its sensor, the TV input it is wired to |
 | `layout: 'big'` | Inputs and Art as four big buttons, no power button (POWER turns the TV off) |
+| `modes` | `[{ name, id, hide }]`: buttons that open a `select` entity's options (sound mode, picture mode), minus `hide` |
+| `slowWake`, `topRow` | A TV on Wi-Fi (an input waits until it is on); `'inputs'` puts inputs, Art and Off on one line |
 | `buttons`, `powerOnSteps` | Extra service buttons; what follows a power on (`wait`, `source`, `route`) |
 
-`MATRIX` names the matrix's sources and service, `CLIMATES` lists the thermostats, `SECURITY` the cameras (up to 8,
+`MATRIX` names the matrix's sources and service (and `keys`: where the remote's keys go for each source), `CLIMATES` lists the thermostats, `SECURITY` the cameras (up to 8,
 `{ id, name }`; none: no Security row). After a change, bump `version` in
 [`neeo_revived/config.yaml`](neeo_revived/config.yaml), push, and update the add-on in Home Assistant.
 
@@ -182,15 +221,36 @@ reachable), dry-runs every button and key, and writes `dev/preview.html`.
 | The remote shows the Brain's own screens again | It could not reach the add-on or the add-on could not reach the Brain. Usually the **Brain's IP changed**: reserve it in the router, fix `brain_ip`, restart, pair again (step 5). Also avoid using the remote while the add-on restarts. |
 | Pictures blink in and out | The remote holds pictures in fixed slots by size, and big ones run out. Keep pictures at most 448 × 76 (`dev/check.mjs` warns). |
 | A screen did not change after an update | The add-on asks each remote to reload when its screens are out of date; that happens the next time the remote wakes. If not, hold **MENU** and *Reload*, or turn the remote off and on. |
-| Back on the Brain's screens a few minutes after turning two remotes on | The crash guard counts start-ups from all remotes: two within 2 minutes look like a crash and switch to `relay` for 3 minutes. Turn remotes on a couple of minutes apart. |
+| One remote is back on the Brain's screens for a few minutes | The crash guard: a remote that starts 3 times within 3 minutes gets the Brain's screens until it has been quiet for 3 minutes, then reloads ours. The other remotes are not affected. |
+| A remote shows the Brain's screens after being off while the add-on was down | It went to the Brain because the add-on did not answer; turning it off and on does not bring it back. Pair it again (step 5). |
+| A new remote says *Cannot talk to your NEEO Brain* | See *Adding a remote straight out of the box*. |
 | Button does nothing | The add-on log names every action and every Home Assistant call that failed. With `ui_options: dryrun` it logs calls without running them. |
+
+## Firmware test (optional, one remote)
+
+Everything above runs on the remote's stock firmware. For testing, the add-on can also offer **one** remote a
+patched copy of that firmware, built in the add-on from the Brain's own file:
+
+- the same version (0.53.8), so no remote ever tries to update itself;
+- a custom start-up logo (`neeo_revived/app/assets/carolina-control.png`);
+- danieledge/neeo's speed patches (faster picture drawing, a 200 ms state tick, the first poll right after a key,
+  faster reconnects), each applied only where the original bytes are exactly as expected;
+- no Wi-Fi power, radio or dock changes; the recovery and bootloader images are never changed.
+
+`fw_build: kc1` builds and checks it (`tools/fw/build_kc.py`, the result in the log) and serves nothing.
+`fw_serve: true` offers it, and only to `fw_remote` (`"<address> <serial>"`), once that remote has reported that
+serial; every other remote gets the Brain's own files. To install: restart that remote on its dock (it downloads
+the files), hold POWER about 15 seconds until it is off, press POWER + MUTE, then OK. To go back: `fw_serve: false`,
+restart it on the dock, then POWER + MUTE and OK again. Never press MENU in that menu (it reinstalls from the
+server), and never change the bootloader.
 
 ## Status
 
-In use in one house, with one remote, since 18 December 2026. Verified on the remote: the Rooms list, room and TV
-screens, activities, TV keys, and the light sliders. Checked locally but not yet confirmed on the remote: light
-colour, camera stills, shade sliders, every room's TV keys, and several remotes at once. The room setup is a file in a fork, not
-yet a form in Home Assistant.
+In use in one house since 18 December 2026, with four remotes (one of them on the test firmware since
+22 December). Verified on the remote: the Rooms list, rooms, TVs and their keys (also following the matrix), activities,
+light sliders and colour, shades, camera stills, sound and picture modes, and several remotes at once. New
+on 22 December: the Upstairs room with the laundry and 3D printer screens. The room setup is a file in a fork, not yet
+a form in Home Assistant.
 
 ## Repository
 
@@ -201,6 +261,8 @@ neeo_revived/            the add-on (Home Assistant builds the image from here)
   app/                   danieledge/neeo at the commit in UPSTREAM_COMMIT, plus:
     src/room.js          the screens, keys and actions (in place of upstream's src/ui.js)
     src/room-config.js   your house
+    tools/fw/build_kc.py the test firmware build (only with fw_build)
+    assets/              the test firmware's start-up logo
   fonts/                 Geist (SIL OFL) for the pictures
 dev/                     check.mjs, the state snapshot, preview.html (not part of the image)
 docs/screenshots/        the pictures in this README
@@ -212,5 +274,6 @@ docs/screenshots/        the pictures in this README
   research this is built on.
 - [Geist](https://vercel.com/font) by Vercel (SIL Open Font License 1.1, `neeo_revived/fonts/OFL.txt`).
 - [Lucide](https://lucide.dev) icons (ISC).
+- The Carolina Control logo is Carolina Control's own.
 
 NEEO is a trademark of its owner. This project is not affiliated with or endorsed by NEEO or Control4.

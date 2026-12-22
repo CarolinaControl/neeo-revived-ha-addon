@@ -1,6 +1,7 @@
 # NEEO Revived
 
-Serves the NEEO remote its own screens from Home Assistant: rooms, TVs, lights, shades, climate and cameras. The NEEO Brain
+Serves the NEEO remote its own screens from Home Assistant: rooms, TVs, lights, shades, climate, cameras, laundry and
+3D printers. The NEEO Brain
 stays on the network for pairing; the remote talks to this add-on.
 
 Full guide with screenshots: <https://github.com/CarolinaControl/neeo-revived-ha-addon>
@@ -13,6 +14,9 @@ Full guide with screenshots: <https://github.com/CarolinaControl/neeo-revived-ha
 | `public_host` | Home Assistant's IP address, where the remote finds this add-on. |
 | `mode` | `relay`: pass everything through to the Brain (the safe setting). `ours`: serve the house screens. |
 | `ui_options` | Advanced, space-separated. `dryrun` logs every action instead of running it. |
+| `fw_build` | `off`, or `kc1`: build and check the test firmware (serves nothing). |
+| `fw_serve` | `true` offers that build, only to `fw_remote`. Leave `false` unless you test firmware. |
+| `fw_remote` | `"<address> <serial>"` of the one test remote. Every other remote gets the Brain's own files. |
 
 ## Setup in short
 
@@ -37,5 +41,7 @@ and add your fork as the add-on repository. See the guide for every field.
 ## When something is off
 
 - **The Brain's own screens are back:** check `brain_ip`, restart the add-on, pair the remote again.
+- **A new remote says it cannot talk to the Brain:** point the remote back at the Brain (step 2 with the Brain's own
+  IP last), pair it, let it update and join Wi-Fi, then step 2 with `public_host` again and pair once more.
 - **Avoid using the remote while the add-on restarts or updates.**
 - The log names every action from the remote and every Home Assistant call that failed.
