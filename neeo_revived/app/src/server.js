@@ -75,6 +75,14 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+// NEEO Revived (Dec 22, after upstream 8528f2c / eb83c8a): a stray rejection or exception is logged and the server
+// keeps running (the add-on has no watchdog to start it again, and a remote that wakes while it is down falls back to
+// the brain until it is paired again). SIGTERM (an update or a restart) ends at once: as PID 1, node has no default
+// handler, so the Supervisor waited ~10 s and then killed it, ~10 s of the remotes finding nobody.
+process.on('unhandledRejection', (e) => console.error('[neeo] unhandled rejection (kept running):', e));
+process.on('uncaughtException', (e) => console.error('[neeo] uncaught exception (kept running):', e));
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { console.log(`[neeo] ${sig}: stopping`); process.exit(0); });
+
 startHa();
 startBrain();
 startMusic().catch((e) => console.warn('[ma] start', e.message));

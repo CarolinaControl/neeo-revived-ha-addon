@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.8.18 (2026-12-22)
+From upstream danieledge/neeo (Dec 19-21), the parts that fit this add-on:
+- Slides between screens take 150 ms (was the firmware's 350).
+- After every button that calls Home Assistant, the remote is asked back at once until a second after the call ends,
+  so new states (a light, a scene, a TV) show sooner.
+- Screen values are sent only when they change (no longer all of them every 30 s): less traffic for the remotes.
+- Robustness: a malformed request is answered 400 instead of stopping the add-on; a failed UDP send or a throwing
+  action is logged, not a crash; stray errors no longer end the process; remote.log and guilogger.log rotate by size.
+- The add-on stops at once on SIGTERM (it took ~10 s, the Supervisor's timeout): shorter restarts, so fewer remotes
+  wake while it is down and fall back to the Brain.
+- Home Assistant connection (upstream's ha.js): a socket stuck before authentication is reopened after 30 s, a slow
+  start is no longer dropped mid-way, and missing credentials no longer stop the add-on.
+
 ## 0.8.17 (2026-12-22)
 - Crash guard per remote: a remote that restarts 3 times within 3 minutes (as a new one does while pairing) gets the
   Brain's own screens for 3 quiet minutes and then a ReloadGUI(); the other remotes stay on ours. Before, the whole

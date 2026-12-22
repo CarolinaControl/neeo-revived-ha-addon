@@ -7,7 +7,7 @@
 //          (firmware manifest, checkAirkey, the remote's log uploads) still relayed
 import http from 'node:http';
 import dgram from 'node:dgram';
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { NP_BUTTON, npScreen, npContent, npAction, npReset, npArt, npVisible } from './nowplaying.js';
@@ -26,10 +26,20 @@ mkdirSync(new URL('../data/brain/', import.meta.url), { recursive: true });
 
 // the airkey proves the remote belongs to this brain: keep it out of the log
 const redact = (s) => s.replace(/(airkey=)[0-9a-fA-F]+/g, '$1…');
+// NEEO Revived (Dec 22, from upstream b3f3349): size-based rotation, so the log files cannot fill the disk. A file over
+// its limit becomes <name>.1 (the one before that is dropped): remote.log at 20 MB, guilogger.log at 5 MB.
+const logSizes = new Map();
+function appendRotating(file, text, max = 20 * 1024 * 1024) {
+  let size = logSizes.get(file.href);
+  if (size == null) { try { size = statSync(file).size; } catch { size = 0; } }
+  if (size + text.length > max && size > 0) { try { renameSync(file, new URL(file.href + '.1')); } catch { /* not there */ } size = 0; }
+  appendFileSync(file, text);
+  logSizes.set(file.href, size + Buffer.byteLength(text));
+}
 export function log(line) {
   const l = `${new Date().toISOString()} ${redact(line)}`;
   console.log('[brain]', l.slice(25));
-  try { appendFileSync(LOG, l + '\n'); } catch { /* logging must never break the relay */ }
+  try { appendRotating(LOG, l + '\n'); } catch { /* logging must never break the relay */ }
 }
 
 // The remote's HTTP client is minimal: each reply is buffered and sent with the brain's own headers and framing.
@@ -69,7 +79,7 @@ function relayHttp(req, res, transform) {
     req.on('data', (c) => parts.push(c));
     req.on('end', () => {
       const body = Buffer.concat(parts).toString('utf8');
-      try { appendFileSync(new URL('../data/brain/guilogger.log', import.meta.url), `--- ${new Date().toISOString()} ${req.url}\n${body}\n`); } catch {}
+      try { appendRotating(new URL('../data/brain/guilogger.log', import.meta.url), `--- ${new Date().toISOString()} ${req.url}\n${body}\n`, 5 * 1024 * 1024); } catch {}
       // NEEO Revived (Dec 2026): show what the remotes report (looking for battery level), one line, cut at 600 characters
       log(`guilog ${req.socket.remoteAddress} ${req.url}: ${body.replace(/\s+/g, ' ').slice(0, 600)}`);
     });
@@ -206,6 +216,10 @@ export function buildOursGui(brainXml) {
       x = x.replace(/startScreenId="[^"]*"/, 'startScreenId="zhome"')
         .replace(/backgroundGradientColorTop="[^"]*"/, `backgroundGradientColorTop="${argb(t.gradTop)}"`)
         .replace(/backgroundGradientColorBottom="[^"]*"/, `backgroundGradientColorBottom="${argb(t.gradBottom)}"`);
+      // NEEO Revived (Dec 22, from upstream 7327331): slides between screens take 150 ms (firmware default 350 when
+      // absent, as in the brain's file); the firmware keeps each slide within 4/7 to 10/7 of it
+      x = /\sscrollingDuration="[^"]*"/.test(x) ? x.replace(/\sscrollingDuration="[^"]*"/, ' scrollingDuration="150"')
+        : x.replace(/^<guiConfig\b/, '<guiConfig scrollingDuration="150"');
     }
     if (it.name === 'header') x = x.replace(/^<header ([^>]*?)backgroundColor="[^"]*"/, `<header $1backgroundColor="${argb(t.gradTop)}"`);
     if (it.name === 'screen' && it.id === 'settings') {
@@ -521,7 +535,10 @@ async function serveFw(req, res, url, build) {
 }
 
 async function handle(req, res) {
-  const url = new URL(req.url, 'http://x');
+  // NEEO Revived (Dec 22, from upstream 747f07b): a request target such as `//[` made new URL() throw outside any try
+  // and took the whole server down; it is answered 400
+  let url;
+  try { url = new URL(req.url, 'http://x'); } catch { res.writeHead(400, 'Bad Request', ['Content-Length', '0']).end(); return; }
   if (req.method === 'GET' && FW_PATH.test(url.pathname)) {
     // from this machine only: ?zzfwpatch=1 previews the first build (poc), ?zzfwpatch=v2 the v2 build, whatever the switch says
     const pv = local(req) ? url.searchParams.get('zzfwpatch') : null;
@@ -604,7 +621,9 @@ export function startBrain() {
 
   const udp = dgram.createSocket('udp4');
   const out = dgram.createSocket('udp4');
-  udp.on('message', (msg, from) => {
+  // NEEO Revived (Dec 22, from upstream 8528f2c): a failed send or a throwing action is a line in the log, not a crash
+  out.on('error', (e) => log(`udp send failed: ${e.message}`));
+  udp.on('message', (msg, from) => { try {
     const text = msg.toString('utf8');
     const id = text.trim().split('/').pop();
     const m = mode() === 'ours' && relayed.has(from.address) ? 'relay' : mode();
@@ -613,8 +632,8 @@ export function startBrain() {
     else if (pokes++ % 20 === 0) log(`udp ${from.address} zzpoke (#${pokes}, logged every 20th)`);
     // TriggerAction ids starting zz are ours and never reach the brain
     if (/^zz/.test(id) && (m === 'ours' || m === 'test')) { if (m === 'ours') oursAction(id, from.address); else npAction(id); return; }
-    out.send(msg, 3201, REAL_BRAIN);
-  });
+    out.send(msg, 3201, REAL_BRAIN, (e) => { if (e) log(`udp to ${REAL_BRAIN}:3201 failed: ${e.message}`); });
+  } catch (e) { log(`udp ${from?.address} failed: ${e.message}`); } });
   udp.on('error', (e) => console.warn('[brain] :3201', e.message));
   udp.bind(3201, '0.0.0.0', () => console.log(`[brain] relay udp :3201 -> ${REAL_BRAIN}:3201`));
 }

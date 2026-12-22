@@ -23,7 +23,7 @@ import { CAMERAS } from './config.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS, SECURITY } from './room-config.js';
 
-export const GUI_LAYOUT = 238; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 239; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -737,8 +737,8 @@ export const uiWarm = () => {};
 export const uiFetchStart = () => {};
 export const uiFetched = () => {};
 // The whole screen again at most every 5 minutes when nothing in its layout changed (in case the remote lost it); the
-// values on it (texts and sliders) again every 30 s. Values alone do not make the remote redraw the screen.
-const RESEND_MS = 300_000, VALUES_MS = 30_000;
+// values on it (texts and sliders) only when they change. Values alone do not make the remote redraw the screen.
+const RESEND_MS = 300_000;
 /**
  * Split a screen's content into a template and its texts: every textView's text becomes [[k.<screen>.t<n>]] (as
  * upstream does for its screens), so a changed number (a level, a temperature, a state) travels as a value in guidata
@@ -781,6 +781,8 @@ export function uiGuidata({ peek } = {}) {
   if (reload) return reload;
   let push = '';
   if (S.push) { push = `<pushAction actionID="${Date.now()}" callback="${esc(S.push)}" />`; S.push = null; }
+  // an action's result is still to come: a new poke id, so the remote asks again at once (upstream's `waiting`)
+  else if (uiActing()) { S.pokeId = Math.max((S.pokeId ?? 0) + 1, Date.now()); push = `<pushAction actionID="${S.pokeId}" callback="TriggerAction('zzpoke')" />`; }
   const id = S.cur;
   if (!SCREENS[id]) return push;
   let x, texts;
@@ -789,10 +791,9 @@ export function uiGuidata({ peek } = {}) {
   const last = S.sent.get(id);
   S.vars ??= new Map();
   if (last && last.x === x && now - last.at < RESEND_MS) {
-    // the layout is unchanged: send only the values that changed (all of them every 30 s)
-    const all = now - (last.vals ?? 0) > VALUES_MS;
-    if (all) last.vals = now;
-    const moved = vars.filter(([k, v]) => all || S.vars.get(k) !== v);
+    // the layout is unchanged: send only the values that changed (Dec 22, from upstream 46218a4: no longer all of them
+    // again every 30 s; a lost answer still clears what was sent, see uiLost)
+    const moved = vars.filter(([k, v]) => S.vars.get(k) !== v);
     for (const [k, v] of moved) S.vars.set(k, v);
     return moved.map(([k, v]) => `<element key="${k}">${v}</element>`).join('') + push;
   }
@@ -806,8 +807,29 @@ const lastAt = new Map();
 const throttle = (k, ms) => { const now = Date.now(); if (now - (lastAt.get(k) ?? 0) < ms) return false; lastAt.set(k, now); return true; };
 function call(domain, service, data = {}, target) {
   const what = `${domain}.${service} ${JSON.stringify({ ...data, ...(target ?? {}) })}`;
-  if (isDry()) { log(`dryrun ${what}`); return Promise.resolve(); }
-  return ha.call(domain, service, data, target).catch((e) => log(`${what} failed: ${e.message}`));
+  if (isDry()) { log(`dryrun ${what}`); return settle(Promise.resolve()); }
+  return settle(ha.call(domain, service, data, target).catch((e) => log(`${what} failed: ${e.message}`)));
+}
+// Dec 22 (from upstream 6ad5fea): while a Home Assistant call is under way, and for ACT_SETTLE_MS after the last one
+// ends, every guidata answer asks the remote back at once (a new poke, see uiGuidata), so a light, a scene or a TV
+// shows its new state within a poll of Home Assistant reporting it. A call still running after ACT_MAX_MS no longer
+// counts (a stuck call must not keep the remote awake).
+// Per remote: only the remote whose button it was polls fast.
+const ACT_SETTLE_MS = 1000, ACT_MAX_MS = 15_000;
+const ACTS = new Map(); // remote -> { busy: Map(id -> started), endAt }
+let actSeq = 0;
+function settle(p) {
+  const w = who(), a = ACTS.get(w) ?? { busy: new Map(), endAt: 0 }, id = ++actSeq;
+  ACTS.set(w, a); a.busy.set(id, Date.now());
+  const end = () => { a.busy.delete(id); a.endAt = Date.now(); };
+  p.then(end, end);
+  return p;
+}
+export function uiActing(w = who(), t = Date.now()) {
+  const a = ACTS.get(w);
+  if (!a) return false;
+  for (const [id, at] of a.busy) if (t - at >= ACT_MAX_MS) a.busy.delete(id);
+  return a.busy.size > 0 || t - a.endAt < ACT_SETTLE_MS;
 }
 const ent = (entity_id) => ({ entity_id });
 const wait = (ms) => new Promise((r) => setTimeout(r, isDry() ? 0 : ms));

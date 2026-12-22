@@ -125,7 +125,9 @@ room.uiReset();
 room.uiAction('zzon.zkevin_lights');
 const g1 = room.uiGuidata(), g2 = room.uiGuidata();
 if (!g1.includes('zkevin_lights_live')) fail('guidata: lights not sent after zzon.zkevin_lights');
-if (g2) fail('guidata: unchanged content sent twice');
+if (g2.replace(/<pushAction[^>]*zzpoke[^>]*\/>/g, '')) fail('guidata: unchanged content sent twice');
+// after a Home Assistant call the remote is poked back at once for a second, then no longer
+{ room.uiAction('zzlt.kevin.0.toggle'); await new Promise((r) => setTimeout(r, 30)); const p1 = room.uiGuidata(); if (!/zzpoke/.test(p1)) fail('guidata: no quick re-poll after an action'); await new Promise((r) => setTimeout(r, 1100)); const p2 = room.uiGuidata(); if (/zzpoke/.test(p2)) fail('guidata: still re-polling 1 s after the action'); }
 room.uiAction('zzon.zhome'); room.uiAction('zzlast');
 if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail('guidata: HOME held did not jump to the last room');
 
@@ -152,7 +154,7 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
   await send('127.0.0.3', 'zzon.zhome'); await send('127.0.0.3', 'zzlast');
   const b2 = await get('127.0.0.3', '/'), a2 = await get('127.0.0.2', '/');
   if (!/ChangeScreen\('zliving',1\)/.test(b2.g)) fail('two remotes: B HOME held did not go to its own last room');
-  if (/pushAction/.test(a2.g) || a2.cur !== 'zkevin_lights') fail('two remotes: A was moved by B');
+  if (/pushAction(?![^>]*zzpoke)/.test(a2.g) || a2.cur !== 'zkevin_lights') fail('two remotes: A was moved by B');
   const seen = room.remotes().map((x) => x.who);
   if (!seen.includes('127.0.0.2') || !seen.includes('127.0.0.3')) fail(`two remotes: seen ${seen.join(', ')}`);
   // a slider's value after its id, however the remote sends it
