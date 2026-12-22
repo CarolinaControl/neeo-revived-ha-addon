@@ -86,7 +86,7 @@ for (const name of room.screenNames()) {
   room.uiReset(); room.uiAction(`zzon.${name}`);
   const g = room.uiGuidata();
   varsOf[name] = Object.fromEntries([...g.matchAll(/<element key="([^"]+)">([^<]*)<\/element>/g)].map((m) => [m[1], m[2]]));
-  for (const m of x.matchAll(/value="\[\[([^\]]+)\]\]"/g)) if (!(m[1] in varsOf[name])) fail(`${name}: variable ${m[1]} not sent in guidata`);
+  for (const m of x.matchAll(/value="\[\[([^\]]+)\]\]"/g)) if (!m[1].startsWith('tr2.') && !(m[1] in varsOf[name])) fail(`${name}: variable ${m[1]} not sent in guidata`); // tr2.*: the firmware's own
   wellFormed(x, name);
   if (x.length > 12_000) fail(`${name}: ${x.length} B (over 12 kB)`);
   let big = 0, huge = 0;

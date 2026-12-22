@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.16 (2026-12-22)
+- Battery experiment, third try: the picture's address arrived unfilled too. Now a hidden slider on the Rooms
+  screen bound to the battery percentage; if the remote reports its change, the add-on logs `battery <ip>: slider ...`.
+
 ## 0.8.15 (2026-12-22)
 - Battery experiment, second try: the action test is gone (the remote sent the variables as written). The Rooms
   screen has an 8 x 8 picture in its corner whose address carries the remote's battery variables; the add-on logs
