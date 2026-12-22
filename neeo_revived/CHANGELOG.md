@@ -1,5 +1,67 @@
 # Changelog
 
+## 0.8.40 (2026-12-22)
+- Kitchen activities: Google TV 2, Security Cams, Magic Mirror, Art Mode (Google TV 1 is gone). The matrix ones are
+  lit while the kitchen's output shows them (`on`). In Home Assistant: *Kitchen Security Cameras* routed input 4
+  (the Dashboard) and now routes input 5; a new *Kitchen Magic Mirror* script routes input 3.
+
+## 0.8.39 (2026-12-22)
+- Front Door Samsung 50 laid out like the Frame 65: a full-width Power, HDMI 1 and HDMI 2, *Backlight and colour >*
+  (a Backlight slider with 0 / 25 / 50 / 75 / 100 buttons, and a Colour temperature slider), and big matrix source
+  buttons (a source switches the display to HDMI 3, the matrix).
+- Mode screens can hold several sliders (`numbers`, with `presets`); a big-layout TV can have a Power button
+  (`powerButton`).
+
+## 0.8.38 (2026-12-22)
+- Rooms in a new order: Living Room, Kitchen, Front Door, Upstairs, Kevin's Room, then Security (CH + / - follow it).
+
+## 0.8.37 (2026-12-22)
+- Living Room: on every Living Room screen the arrows, OK, BACK and MENU go to Google TV 1, or on the matrix input
+  to the matrix source (Google TV 2, Dashboard, Magic Mirror); BACK no longer leaves the room page (HOME does).
+- Climate screens: UP / DOWN stay on the thermostat, as the screen says, also in rooms whose keys go to a TV.
+
+## 0.8.36 (2026-12-22)
+- Living Room: the Denon's matrix input is named *Videocore* now (it was Media Player), so the Matrix button and the
+  matrix sources switched nothing on the Denon; they use the new name. A source a device does not list is logged.
+- Living Room TV: bigger matrix source buttons.
+
+## 0.8.35 (2026-12-22)
+- Living Room TV: *Zone 1* in place of Mute All: tap to mute / unmute zone 1, shows its volume (lit while it plays),
+  beside *Zone 2* (on / off, with its volume).
+- The remote's MUTE on every Living Room screen mutes / unmutes both zones (`muteKey: 'all'`).
+
+## 0.8.34 (2026-12-22)
+- CH + / - is zone 2's volume only on the Living Room TV screen and its Sound mode and Picture mode screens; on the
+  Living Room's other screens CH changes room again.
+
+## 0.8.33 (2026-12-22)
+- Living Room TV: the matrix list leaves out Google TV 1 (the Google TV button is the way to it) and Wall Plate 3
+  (`matrix.hide`); a Zone 2 button beside Mute All (lit while on, with zone 2's volume).
+
+## 0.8.32 (2026-12-22)
+(0.8.30 and 0.8.31 were never installed: the same, with TV Audio shown as TV Audio and no zone 2 volume.)
+(0.8.29, never installed, had the matrix on the old Living Room TV screen.)
+- Living Room TV, new layout (`layout: 'av'`): *85 Samsung QLED* On / Off / HDMI 1; *Denon AVR* Google TV (CBL/SAT),
+  Matrix (Media Player, matrix output 1) and XLR Input (the Denon's TV Audio input); *Sound mode >* (the Denon's zone 1 sound
+  modes, and Zone 2 on / off with its volume as the Denon shows it) and *Picture mode >* (the Samsung's, with a Backlight slider); the matrix sources;
+  Mute All.
+- On the Matrix input the arrows and OK follow the matrix source (Google TV 2, Dashboard reload, Magic Mirror
+  restart). *Google TV 1* picks the Denon's own Google TV input instead of routing the matrix: the Denon's second
+  HDMI out feeds matrix input 1, so routing it to output 1 would loop (`matrix.self`).
+- On every Living Room screen VOL is zone 1 and CH + / - is zone 2's volume (`chVolume`; HOME still leaves the room).
+- Mode lists can hold a media player's sound modes (`sound`, `show`) and an On / Off toggle (`toggle`).
+
+## 0.8.28 (2026-12-22)
+- Kitchen TV laid out like the Frame 65: Matrix, HDMI 2, Art Mode and Zone 2 (one button, lit while the Denon's
+  Zone 2 is on) as big buttons, *Sound output >* (TV speakers or Optical to the Denon), *Picture mode >* (without Eco)
+  with a Backlight slider, and the matrix sources. The arrows and OK go to the TV, and on HDMI 1 they follow the
+  matrix source (Google TV 2, Dashboard reload, Magic Mirror restart); VOL and MUTE stay on the Denon.
+- A big-layout TV shows its extra buttons with the inputs; a `toggle` button is lit while its entity is on.
+
+## 0.8.27 (2026-12-22)
+- `fw_remote` takes several test remotes, separated by commas: `"10.0.1.103 63360202173500113, <address> <serial>"`.
+  Each needs its full serial, as the remote reports it; every other remote still gets the Brain's own files.
+
 ## 0.8.26 (2026-12-22)
 (0.8.25, never installed, had the fans and purifiers together on *Air & fan* screens.)
 - Air purifier screens show the air: air quality, PM2.5 and filter life for the VeSync purifiers (Kevin's, Upstairs);

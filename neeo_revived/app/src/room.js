@@ -23,7 +23,7 @@ import { CAMERAS } from './config.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS, SECURITY } from './room-config.js';
 
-export const GUI_LAYOUT = 246; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 257; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -200,7 +200,13 @@ const matrixIn = (tv) => (tv.matrix ? Number(/(\d+)/.exec(st(tv.matrix.sensor))?
 // ({ style, remote } or { press: { key: entity } }); null: none (volume still goes to the TV)
 // keysMatrix: the TV keeps its own keys, but while it shows its matrix input the arrows, OK, BACK and MENU follow
 // the matrix source like keys: 'matrix' (VOL and MUTE stay on the TV)
-const onMatrix = (tv) => !!(tv?.keysMatrix && tv.matrix && awake(tv.media) && at(tv.media, 'source') === tv.matrix.input);
+const onMatrix = (tv) => !!(tv?.keysMatrix && tv.matrix && awake(tv.media) && at(tv.inputsOn ?? tv.media, 'source') === tv.matrix.input);
+// a matrix source button is lit when that source shows: routed on the matrix input, or (matrix.self) its own input picked
+const srcLit = (tv, n) => {
+  const src = at(tv.inputsOn ?? tv.media, 'source'), self = tv.matrix?.self ?? {};
+  if (self[n]) return src === self[n];
+  return Number(n) === matrixIn(tv) && (!Object.keys(self).length || src === tv.matrix.input);
+};
 const keysNow = (tv) => (tv?.keys === 'matrix' || onMatrix(tv) ? MATRIX.keys?.[matrixIn(tv)] ?? null : tv?.keys ?? null);
 const keysHint = (tv) => {
   const k = keysNow(tv), vol = tv.volume || tv.keysMatrix ? 'VOL, MUTE: this TV' : null;
@@ -375,7 +381,7 @@ for (const r of ROOMS) {
       const acts = r.activities ?? [];
       if (acts.length) {
         out.push(label(y, 'Activities')); y += 26;
-        acts.forEach((a, i) => out.push(btn(P + (i % 2) * (COL2 + G), y + Math.floor(i / 2) * 84, COL2, 76, a.name, TA(`zzs.${r.key}.${i}`), { on: isOn(a.id) })));
+        acts.forEach((a, i) => out.push(btn(P + (i % 2) * (COL2 + G), y + Math.floor(i / 2) * 84, COL2, 76, a.name, TA(`zzs.${r.key}.${i}`), { on: a.on ? st(a.on[0]) === a.on[1] : isOn(a.id) })));
         y += Math.ceil(acts.length / 2) * 84 + 8;
       }
       const lit = (r.lights ?? []).some((l) => isOn(l.id));
@@ -397,9 +403,9 @@ for (const r of ROOMS) {
     }
   });
   (r.tvs ?? []).forEach((tv, i) => def(`z${r.key}_tv${i}`, {
-    title: tv.name, parent: `z${r.key}`, room: r.key, body: () => (tv.layout === 'big' ? tvBigBody(r, i) : tvBody(r, i)),
+    title: tv.name, parent: `z${r.key}`, room: r.key, body: () => (tv.layout === 'big' ? tvBigBody(r, i) : tv.layout === 'av' ? tvAvBody(r, i) : tvBody(r, i)),
     // a 'big' TV screen has no power button: POWER on the remote turns this TV off
-    keys: { ...tvKeys(tvRef(r, i), tv), ...(tv.layout === 'big' ? { POWER: { r: TA(`zzt.${tvRef(r, i)}.off`), lp: "ShowPopup('PowerOffConfirm')" } } : {}) }
+    keys: { ...tvKeys(tvRef(r, i), tv), ...(tv.layout === 'big' ? { POWER: { r: TA(`zzt.${tvRef(r, i)}.off`), lp: "ShowPopup('PowerOffConfirm')" } } : tv.layout === 'av' ? { POWER: { r: TA(`zzt.${tvRef(r, i)}.power`), lp: "ShowPopup('PowerOffConfirm')" } } : {}) }
   }));
   // a TV's mode lists (sound mode, picture mode): one screen each, reached from the TV screen
   (r.tvs ?? []).forEach((tv, i) => (tv.modes ?? []).forEach((m, k) => def(`z${r.key}_tv${i}_m${k}`, {
@@ -411,7 +417,7 @@ for (const r of ROOMS) {
   (r.lights ?? []).slice(0, MAX_LIGHTS).forEach((l, i) => def(`z${r.key}_light${i}`, { title: l.name, parent: `z${r.key}_lights`, room: r.key, keys: { ...roomKeys, ...tvAll }, body: () => lightBody(r, i) }));
   (r.panels ?? []).forEach((pn, j) => def(`z${r.key}_p${j}`, { title: pn.name, parent: `z${r.key}`, room: r.key, keys: { ...roomKeys, ...tvAll }, body: () => panelBody(r, j) }));
   if (r.blinds?.length) def(`z${r.key}_blinds`, { title: r.blinds.length > 4 ? 'All blinds' : `${r.name} blinds`, parent: `z${r.key}`, room: r.key, keys: { ...roomKeys, ...tvAll }, body: () => blindsBody(r) });
-  def(`z${r.key}_climate`, { title: 'Climate', parent: `z${r.key}`, room: r.key, keys: { ...roomKeys, ...climateKeys(), ...tvAll }, body: () => climateBody(r) });
+  def(`z${r.key}_climate`, { title: 'Climate', parent: `z${r.key}`, room: r.key, keys: { ...roomKeys, ...tvAll, ...climateKeys() }, body: () => climateBody(r) }); // UP / DOWN: the thermostat, as the screen says, even with keysTv
 }
 
 function tvBody(r, i) {
@@ -435,16 +441,17 @@ function tvBody(r, i) {
     out.push(x); y = ny + 4;
   }
   if (tv.muteAll?.length) {
-    out.push(row(y, 80, [{ label: tv.muteAll.every(mutedNow) ? 'Unmute All' : 'Mute All', click: TA(`zzt.${ref}.muteall`), on: tv.muteAll.every(mutedNow), font: 'large' }])); y += 88;
+    // with one extra button (e.g. Zone 2) it shares the row
+    const one = tv.buttons?.length === 1 ? [{ label: tv.buttons[0].label, click: TA(`zzt.${ref}.b.0`), on: lit(tv.buttons[0]), font: 'normal' }] : [];
+    out.push(row(y, one.length ? 64 : 80, [{ label: tv.muteAll.every(mutedNow) ? 'Unmute All' : 'Mute All', click: TA(`zzt.${ref}.muteall`), on: tv.muteAll.every(mutedNow), font: one.length ? 'normal' : 'large' }, ...one], G)); y += one.length ? 72 : 88;
   }
-  if (tv.buttons?.length) {
-    const lit = (b) => b.id && ((/turn_on$/.test(b.service) && st(b.id) === 'on') || (/turn_off$/.test(b.service) && st(b.id) === 'off'));
+  if (tv.buttons?.length && !(tv.muteAll?.length && tv.buttons.length === 1)) {
     const [x, ny] = grid(y, 56, tv.buttons.map((b, j) => ({ label: b.label, click: TA(`zzt.${ref}.b.${j}`), on: lit(b), font: 'normal' })), Math.min(3, tv.buttons.length));
     out.push(x); y = ny + 4;
   }
   if (tv.matrix) {
     out.push(label(y, `Matrix source (output ${tv.matrix.output})`)); y += 26;
-    const [x, ny] = grid(y, 50, Object.entries(MATRIX.sources).map(([n, name]) => ({ label: name, click: TA(`zzm.${ref}.${n}`), on: Number(n) === mi, font: 'small' })), 2);
+    const [x, ny] = grid(y, 50, Object.entries(MATRIX.sources).map(([n, name]) => ({ label: name, click: TA(`zzm.${ref}.${n}`), on: srcLit(tv, n), font: 'small' })), 2);
     out.push(x); y = ny + 4;
   }
   const kn = keysNow(tv);
@@ -456,6 +463,46 @@ function tvBody(r, i) {
   return out.join('');
 }
 /** The big TV screen: status, the inputs and Art as large buttons (two a row), then the matrix sources. */
+// ── the 'av' layout (Living Room): the TV (On, Off, its input), the receiver's inputs, Sound / Picture mode, the matrix ─
+function tvAvBody(r, i) {
+  const tv = r.tvs[i], ref = tvRef(r, i), on = st(tv.media) === 'on', rx = tv.inputsOn ?? tv.media, src = at(rx, 'source');
+  const out = [];
+  let y = 6;
+  out.push(text(P, y, W - 2 * P, 26, tvSummary(tv), { font: 'normal', color: on ? c.ink0 : c.ink2 })); y += 34;
+  out.push(label(y, tv.tvLabel ?? tv.name)); y += 26;
+  const tvSrc = at(tv.media, 'source');
+  out.push(row(y, 60, [
+    { label: 'On', click: TA(`zzt.${ref}.on`), on, font: 'normal' },
+    { label: 'Off', click: TA(`zzt.${ref}.off`), on: !on && st(tv.media) !== 'unavailable', font: 'normal' },
+    ...(tv.tvInput ? [{ label: tv.tvInput[1], click: TA(`zzt.${ref}.tvin`), on: on && tvSrc === tv.tvInput[0], font: 'normal' }] : [])
+  ], G)); y += 68;
+  out.push(label(y, tv.avrLabel ?? 'Receiver')); y += 26;
+  const rxOn = st(rx) === 'on';
+  out.push(row(y, 60, (tv.inputs ?? []).map(([k, name], j) => ({ label: name, click: TA(`zzt.${ref}.in.${j}`), on: rxOn && src === k, font: 'normal' })), G)); y += 68;
+  if (tv.modes?.length) {
+    out.push(label(y, 'Sound / picture')); y += 26;
+    out.push(row(y, 60, tv.modes.map((m, k) => ({ label: `${m.name}  >`, click: GO(`z${r.key}_tv${i}_m${k}`, 1), font: 'normal' })), G)); y += 68;
+  }
+  if (tv.matrix) {
+    out.push(label(y, `Matrix source (output ${tv.matrix.output})`)); y += 26;
+    const list = Object.entries(MATRIX.sources).filter(([n]) => !(tv.matrix.hide ?? []).includes(Number(n)));
+    const [m, ny] = grid(y, 72, list.map(([n, name]) => ({ label: name, click: TA(`zzm.${ref}.${n}`), on: srcLit(tv, n), font: 'normal' })), 2, 8);
+    out.push(m); y = ny + 4;
+  }
+  if ((tv.volume?.media || tv.buttons?.length) && y + 60 <= H - 26) { // Zone 1 (tap: mute) and the extra buttons (Zone 2), each with its volume
+    const vol = (id) => { const v = Number(at(id, 'volume_level')); return isOn(id) && isFinite(v) ? `  ${mutedNow(id) ? 'muted' : `vol ${Math.round(v * 100)}`}` : ''; };
+    const z1 = tv.volume?.media;
+    out.push(row(y, 56, [
+      // lit while it plays (on and not muted), like Zone 2 while on
+      ...(z1 ? [{ label: `${tv.volume.name ?? 'Zone 1'}${isOn(z1) ? vol(z1) : '  off'}`, click: TA(`zzt.${ref}.vmute`), on: isOn(z1) && !mutedNow(z1), font: 'normal' }] : []),
+      ...(tv.buttons ?? []).map((b, j) => ({ label: `${b.label}${/toggle$/.test(b.service) ? vol(b.id) : ''}`, click: TA(`zzt.${ref}.b.${j}`), on: lit(b), font: 'normal' }))
+    ], G)); y += 64;
+  }
+  out.push(text(P, Math.min(y, H - 26), W - 2 * P, 24, r.chVolume ? `VOL: zone 1 - CH: zone 2${tv.muteKey === 'all' ? ' - MUTE: all' : ''} - keys: ${onMatrix(tv) ? 'matrix' : 'Google TV'}` : keysHint(tv), { color: c.ink2 }));
+  return out.join('');
+}
+// a TV's extra button is lit while it would change nothing: turn_on and on, turn_off and off; a toggle while on
+const lit = (b) => !!b.id && ((/(turn_on|toggle)$/.test(b.service) && st(b.id) === 'on') || (/turn_off$/.test(b.service) && st(b.id) === 'off'));
 function tvBigBody(r, i) {
   const tv = r.tvs[i], ref = tvRef(r, i), on = st(tv.media) === 'on', src = at(tv.media, 'source'), mi = matrixIn(tv);
   const out = [];
@@ -463,19 +510,22 @@ function tvBigBody(r, i) {
   out.push(text(P, y, W - 2 * P, 26, tvSummary(tv), { font: 'normal', color: on ? c.ink0 : c.ink2 })); y += 36;
   const big = [
     ...(tv.inputs ?? []).map(([k, name], j) => ({ label: name, click: TA(`zzt.${ref}.in.${j}`), on: on && src === k })),
-    ...(tv.art ? [{ label: tv.artLabel ?? 'Art', click: TA(`zzt.${ref}.art`), on: isOn(tv.art) }] : [])
+    ...(tv.art ? [{ label: tv.artLabel ?? 'Art', click: TA(`zzt.${ref}.art`), on: isOn(tv.art) }] : []),
+    ...(tv.buttons ?? []).map((b, j) => ({ label: b.label, click: TA(`zzt.${ref}.b.${j}`), on: lit(b) }))
   ];
   const modes = (tv.modes ?? []).map((m, k) => ({ label: `${m.name}  >`, click: GO(`z${r.key}_tv${i}_m${k}`, 1) }));
-  const srcs = tv.matrix ? Object.entries(MATRIX.sources).map(([n, name]) => ({ label: name, click: TA(`zzm.${ref}.${n}`), on: Number(n) === mi })) : [];
+  const pw = tv.powerButton ? [{ label: on ? 'Power  on' : 'Power', click: TA(`zzt.${ref}.power`), on: tvGroupOn(tv) }] : []; // a full-width Power above the inputs
+  const srcs = tv.matrix ? Object.entries(MATRIX.sources).map(([n, name]) => ({ label: name, click: TA(`zzm.${ref}.${n}`), on: srcLit(tv, n) })) : [];
   // with modes: every button the same size, two a row, as tall as the screen allows (inputs and Art keep 104 px without)
-  const gap = 10, rows = Math.ceil(big.length / 2) + Math.ceil(modes.length / 2) + Math.ceil(srcs.length / 2);
+  const gap = 10, rows = pw.length + Math.ceil(big.length / 2) + Math.ceil(modes.length / 2) + Math.ceil(srcs.length / 2);
   const same = modes.length > 0, bh = same ? Math.min(104, Math.floor((H - y - 8 - 8 * (modes.length ? 2 : 1) - (modes.length ? 26 : 0) - (srcs.length ? 26 : 0)) / rows) - gap) : 0;
   const font = same ? 'normal' : 'large';
+  if (pw.length) { const [pr, py] = grid(y, same ? bh : 104, pw.map((b) => ({ ...b, font })), 1, same ? gap : G); out.push(pr); y = py; }
   const [x, ny] = grid(y, same ? bh : 104, big.map((b) => ({ ...b, font })), 2, same ? gap : G);
   out.push(x); y = ny + 8;
   if (modes.length) {
-    out.push(label(y, 'Sound / picture mode')); y += 26;
-    const [mm, my] = grid(y, bh, modes.map((b) => ({ ...b, font })), 2, gap); out.push(mm); y = my + 8;
+    out.push(label(y, tv.modesLabel ?? 'Sound / picture mode')); y += 26;
+    const [mm, my] = grid(y, bh, modes.map((b) => ({ ...b, font })), modes.length === 1 ? 1 : 2, gap); out.push(mm); y = my + 8;
   }
   if (tv.matrix) {
     out.push(label(y, `Matrix source (output ${tv.matrix.output})`)); y += 26;
@@ -488,21 +538,40 @@ function tvBigBody(r, i) {
 const MODE_NAMES = {
   amplify: 'Amplify', externalstandard: 'External Standard', external3dsurround: 'External 3D Surround',
   externaldtsvirtualx: 'External DTS Virtual:X', externalbassboost: 'External Bass Boost', externalgame: 'External Game',
-  externaladaptive: 'External Adaptive', filmmaker_mode: 'Filmmaker Mode'
+  externaladaptive: 'External Adaptive', filmmaker_mode: 'Filmmaker Mode',
+  Internal: 'TV speakers', 'AudioOut/Optical': 'Optical (Denon)',
+  // the Denon's sound modes (upper case in Home Assistant)
+  'MCH STEREO': 'Multi Ch Stereo', 'DTS SURROUND': 'DTS Surround', 'ALL ZONE STEREO': 'All Zone Stereo', AURO3D: 'Auro-3D', AURO2DSURR: 'Auro 2D Surround'
 };
-const modeName = (o) => MODE_NAMES[o] ?? String(o ?? '').replace(/_/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase());
-const modeOptions = (m) => (Array.isArray(at(m.id, 'options')) ? at(m.id, 'options').filter((o) => !(m.hide ?? []).includes(o)).slice(0, 12) : []);
+const fname = (id) => String(at(id, 'friendly_name') ?? id);
+const modeName = (o) => {
+  if (MODE_NAMES[o]) return MODE_NAMES[o];
+  const s = String(o ?? '').replace(/_/g, ' ');
+  return (s === s.toUpperCase() ? s.toLowerCase() : s).replace(/\b\w/g, (ch) => ch.toUpperCase());
+};
+// a mode list: a select entity's options (m.id), or a media player's sound modes (m.sound, only those in m.show)
+const modeOptions = (m) => {
+  if (m.sound) { const all = at(m.sound, 'sound_mode_list'); return Array.isArray(all) ? (m.show ? m.show.filter((o) => all.includes(o)) : all).slice(0, 12) : []; }
+  return Array.isArray(at(m.id, 'options')) ? at(m.id, 'options').filter((o) => !(m.hide ?? []).includes(o)).slice(0, 12) : [];
+};
+// a preset in the number's own units, kept inside its range (backlight 0 -> its minimum, 1)
+const presetValue = (id, p) => { const lo = Number(at(id, 'min')), hi = Number(at(id, 'max')); return Math.min(isFinite(hi) ? hi : p, Math.max(isFinite(lo) ? lo : p, p)); };
+const modeCur = (m) => (m.sound ? (st(m.sound) === 'on' ? at(m.sound, 'sound_mode') : 'unavailable') : st(m.id));
 /** A TV's mode list (e.g. sound mode): the current one lit, a tap selects another. */
 // a mode screen's slider (m.number) goes through the panel sliders' zzsn action with row number 900 + tv * 10 + mode
-const MODE_SN = 900;
+const MODE_SN = 900, MODE_NUMS_SN = 2000;
 const modeSn = (i, k) => MODE_SN + i * 10 + k;
+// a mode screen's numbers (m.numbers, e.g. backlight and colour temperature): row 2000 + tv * 100 + mode * 10 + j
+const modeNumSn = (i, k, j) => MODE_NUMS_SN + i * 100 + k * 10 + j;
+const modeNums = (m) => [...(m?.number ? [m.number] : []), ...(m?.numbers ?? [])];
 function modeBody(r, i, k) {
-  const tv = r.tvs[i], m = tv.modes[k], ref = tvRef(r, i), cur = st(m.id), opts = modeOptions(m);
+  const tv = r.tvs[i], m = tv.modes[k], ref = tvRef(r, i), cur = modeCur(m), opts = modeOptions(m);
   const out = [];
   let y = 6;
-  const off = !opts.length || ['unavailable', 'unknown'].includes(cur) || st(tv.media) !== 'on';
-  out.push(text(P, y, W - 2 * P, 26, off ? `${tv.name} is off` : `Now: ${modeName(cur)}`, { font: 'normal', color: off ? c.ink2 : c.ink0 })); y += 40;
-  const numH = m.number ? 120 : 0; // the slider's room at the bottom
+  const listless = !m.id && !m.sound; // only numbers (a display's backlight, colour temperature)
+  const off = listless ? st(tv.media) !== 'on' : !opts.length || ['unavailable', 'unknown'].includes(cur) || (!m.sound && st(tv.media) !== 'on');
+  out.push(text(P, y, W - 2 * P, 26, off ? `${m.sound ? fname(m.sound) : tv.name} is off` : listless ? tv.name : `Now: ${modeName(cur)}`, { font: 'normal', color: off ? c.ink2 : c.ink0 })); y += 40;
+  const numH = (m.number ? 120 : 0) + (m.toggle ? 96 : 0) + (m.sound && roomById[r.key]?.chVolume ? 30 : 0); // the slider's and the toggle's room at the bottom
   if (opts.length) {
     // two a row, as tall as the screen allows (up to 150 px); large type when every name is short
     const gap = 14, rows = Math.ceil(opts.length / 2), bh = Math.max(72, Math.min(150, Math.floor((H - y - 8 - numH + gap) / rows) - gap));
@@ -516,7 +585,32 @@ function modeBody(r, i, k) {
     out.push(text(P, y, 300, 30, m.number.name, { font: 'normal', color: c.ink0 }));
     out.push(text(W - P - 120, y, 120, 30, st(id) === 'unavailable' || !isFinite(v) ? 'offline' : `${Math.round(v)}${unit}`, { font: 'normal', color: c.ink2, align: 'Right' }));
     out.push(slider(40, y + 60, W - 80, `k.sn.${r.key}.${n}`, TA(`zzsn.${r.key}.${n}`)));
+    y += 100;
   }
+  (m.numbers ?? []).forEach((nm, j) => { // a slider each, with preset buttons when given (e.g. backlight 0 / 25 / 50 / 75 / 100)
+    const id = nm.id, v = Number(st(id)), unit = at(id, 'unit_of_measurement') ?? '', n = modeNumSn(i, k, j);
+    if (j || opts.length) y += 20;
+    out.push(text(P, y, 300, 30, nm.name, { font: 'normal', color: c.ink0 }));
+    out.push(text(W - P - 120, y, 120, 30, st(id) === 'unavailable' || !isFinite(v) ? 'offline' : `${Math.round(v)}${unit}`, { font: 'normal', color: c.ink2, align: 'Right' }));
+    y += 40;
+    if (nm.presets?.length) {
+      out.push(row(y, 56, nm.presets.map((p, q) => ({ label: String(p), click: TA(`zzt.${ref}.mnum.${k}.${j}.${q}`), on: isFinite(v) && Math.round(v) === Math.round(presetValue(id, p)), font: 'normal' })), 10));
+      y += 66;
+    }
+    out.push(slider(40, y + 20, W - 80, `k.sn.${r.key}.${n}`, TA(`zzsn.${r.key}.${n}`)));
+    y += 70;
+  });
+  if (m.toggle) { // e.g. the Denon's zone 2: On / Off
+    const id = m.toggle.id, on = isOn(id);
+    y += 24;
+    out.push(text(P, y + 4, 130, 30, m.toggle.name, { font: 'normal', color: c.ink0 }));
+    // its volume as the Denon shows it (0 to 98: volume_level x 100), muted shown as such
+    const vl = Number(at(id, 'volume_level')), vol = on && isFinite(vl) ? (at(id, 'is_volume_muted') ? 'muted' : `vol ${Math.round(vl * 100)}`) : null;
+    out.push(text(P + 130, y + 4, 206, 30, st(id) === 'unavailable' ? 'offline' : on ? vol ?? 'on' : 'off', { font: 'normal', color: on ? c.amber : c.ink2, align: 'Right' }));
+    out.push(btn(W - P - 100, y, 100, 40, on ? 'On' : 'Off', TA(`zzt.${ref}.mtog.${k}`), { on, font: 'small' }));
+    y += 50;
+  }
+  if (m.sound && r.chVolume) out.push(text(P, Math.min(y + 4, H - 28), W - 2 * P, 24, 'VOL: zone 1 - CH + / -: zone 2 volume', { color: c.ink2 }));
   return out.join('');
 }
 function lightsBody(r) {
@@ -546,7 +640,7 @@ function lightsBody(r) {
 // ── panels: a screen of switches, number sliders and lights (e.g. a TV's ambient light) ─────────
 // A row's slider id is zzsn.<room>.<panel * 10 + row>; its knob variable k.sn.<room>.<same>.
 const FAN_SN = 950; // a Climate screen's fans: row 950 + i, an On / Off and a speed slider like a panel's light row
-const panelRow = (r, n) => (n >= FAN_SN ? (r?.fans?.[n - FAN_SN] ? { light: r.fans[n - FAN_SN].id } : undefined) : n >= 900 ? { number: r?.tvs?.[Math.floor((n - 900) / 10)]?.modes?.[n % 10]?.number?.id } : r?.panels?.[Math.floor(n / 10)]?.rows?.[n % 10]);
+const panelRow = (r, n) => (n >= MODE_NUMS_SN ? { number: r?.tvs?.[Math.floor((n - MODE_NUMS_SN) / 100)]?.modes?.[Math.floor(n / 10) % 10]?.numbers?.[n % 10]?.id } : n >= FAN_SN ? (r?.fans?.[n - FAN_SN] ? { light: r.fans[n - FAN_SN].id } : undefined) : n >= 900 ? { number: r?.tvs?.[Math.floor((n - 900) / 10)]?.modes?.[n % 10]?.number?.id } : r?.panels?.[Math.floor(n / 10)]?.rows?.[n % 10]);
 const numRange = (id) => { const lo = Number(at(id, 'min') ?? 0), hi = Number(at(id, 'max') ?? 100); return hi > lo ? [lo, hi] : [0, 100]; };
 const numKnob = (id) => {
   const o = setLevels.get(id);
@@ -753,8 +847,12 @@ export const screenNames = () => Object.keys(SCREENS);
 // ── gui_xml ───────────────────────────────────────────────────────────
 const keyXml = (id, k) => `<key id="${id}"${[['onPress', k.p], ['onRelease', k.r], ['onLongPress', k.lp], ['onLongPressRepeat', k.lr]].filter(([, v]) => v != null).map(([n, v]) => ` ${n}="${esc(v)}"`).join('')} />`;
 // CH+ / CH-: the next / previous room's home, in ROOMS order, wrapping round (from Rooms: the first / the last)
-function roomKeysFor(room) {
+function roomKeysFor(room, screen = '') {
   const i = ROOMS.findIndex((r) => r.key === room), n = ROOMS.length;
+  if (ROOMS[i]?.chVolume && screen.startsWith(`z${room}_tv`)) { // on the room's TV screens (and their mode screens) only: CH + / - = a second zone's volume (held: repeats)
+    const v = (d) => TA(`zzcv.${room}.${d}`);
+    return { CHUP: { p: v('up'), lr: v('up') }, CHDOWN: { p: v('down'), lr: v('down') } };
+  }
   const next = ROOMS[i < 0 ? 0 : (i + 1) % n], prev = ROOMS[i < 0 ? n - 1 : (i - 1 + n) % n];
   return { CHUP: { p: GO(`z${next.key}`, 1) }, CHDOWN: { p: GO(`z${prev.key}`, -1) } };
 }
@@ -768,7 +866,7 @@ export function uiGuiXml() {
       POWER: { lp: "ShowPopup('PowerOffConfirm')" },
       ...(back ? { BACK: { p: back } } : {}),
       ...d.keys,
-      ...roomKeysFor(d.room)
+      ...roomKeysFor(d.room, id)
     };
     const head = '<header height="70">'
       + `<textView x="100" y="0" height="70" width="280" alignment="Center" font="normal" textColor="${A(c.ink0)}" text="${esc(asc(d.title))}"/>`
@@ -876,8 +974,8 @@ function sliderVars(id) {
   if (cm) { const r = roomById[cm[1]]; return (r?.fans ?? []).slice(0, 2).map((f, i) => [`k.sn.${r.key}.${FAN_SN + i}`, levelOf(f.id)]); }
   const mm = /^z([a-z0-9]+)_tv(\d+)_m(\d+)$/.exec(id);
   if (mm) {
-    const r = roomById[mm[1]], i = Number(mm[2]), k = Number(mm[3]), nm = r?.tvs?.[i]?.modes?.[k]?.number;
-    return nm ? [[`k.sn.${r.key}.${modeSn(i, k)}`, numKnob(nm.id)]] : [];
+    const r = roomById[mm[1]], i = Number(mm[2]), k = Number(mm[3]), m = r?.tvs?.[i]?.modes?.[k];
+    return [...(m?.number ? [[`k.sn.${r.key}.${modeSn(i, k)}`, numKnob(m.number.id)]] : []), ...(m?.numbers ?? []).map((nm, j) => [`k.sn.${r.key}.${modeNumSn(i, k, j)}`, numKnob(nm.id)])];
   }
   const pm = /^z([a-z0-9]+)_p(\d+)$/.exec(id);
   if (pm) {
@@ -1043,13 +1141,24 @@ export function uiAction(id) {
         break;
       }
       case 'c': climate(p.slice(1)); break;
+      case 'cv': { // CH + / - in a room with chVolume: that zone's volume
+        const cv = r?.chVolume, m = cv?.media;
+        if (!m || !throttle(`cv.${m}`, 120)) return;
+        const v = Number(at(m, 'volume_level'));
+        if (cv.step && isFinite(v)) call('media_player', 'volume_set', { volume_level: Math.max(0, Math.min(1, Math.round((v + (p[2] === 'up' ? 1 : -1) * cv.step) * 100) / 100)) }, ent(m));
+        else call('media_player', p[2] === 'up' ? 'volume_up' : 'volume_down', {}, ent(m));
+        return;
+      }
       case 't': tvAction(p[1], p.slice(2)); break;
       case 'm': {
         const tv = tvOf(p[1]), n = Number(p[2]);
         if (!tv?.matrix || !MATRIX.sources[n]) break;
+        const sel = tv.inputsOn ?? tv.media, self = tv.matrix.self?.[n];
+        checkSource(sel, self ?? tv.matrix.input);
+        if (self) { call('media_player', 'select_source', { source: self }, ent(sel)); break; } // never route it: it would loop
         call(MATRIX.service[0], MATRIX.service[1], { input_id: n, output_id: tv.matrix.output });
-        // the TV may be on another input: switch it to the one the matrix feeds
-        if (st(tv.media) === 'on' && at(tv.media, 'source') !== tv.matrix.input) call('media_player', 'select_source', { source: tv.matrix.input }, ent(tv.media));
+        // the TV (or its receiver) may be on another input: switch it to the one the matrix feeds
+        if ((st(tv.media) === 'on' || tv.inputsOn) && at(sel, 'source') !== tv.matrix.input) call('media_player', 'select_source', { source: tv.matrix.input }, ent(sel));
         break;
       }
       case 'k': keyAction(p[1], p[2]); return; // keys change nothing on screen
@@ -1086,6 +1195,7 @@ function keyAction(ref, key) {
   if (tv.volume && ['volup', 'voldown', 'mute'].includes(key)) {
     if (!throttle(`v.${ref}`, 150)) return;
     const m = tv.volume.media;
+    if (key === 'mute' && tv.muteKey === 'all' && tv.muteAll?.length) { tvAction(ref, ['muteall']); return; } // MUTE: every zone
     if (key === 'mute') { const v = !mutedNow(m); setMuted(m, v); call('media_player', 'volume_mute', { is_volume_muted: v }, ent(m)); return; }
     setMuted(m, false); // a receiver unmutes when its volume changes
     if (tv.volume.step) {
@@ -1112,18 +1222,49 @@ function keyAction(ref, key) {
   if (!cmd || !throttle(`k.${ref}`, 120)) return;
   call('remote', 'send_command', { command: cmd }, ent(k.remote));
 }
+// a source the device does not list (e.g. a receiver input renamed on the receiver): logged, so a dead button shows why
+const checkSource = (id, source) => {
+  const list = at(id, 'source_list');
+  if (Array.isArray(list) && !list.includes(source)) log(`${id} has no source "${source}" (it lists ${list.join(', ')}): renamed on the device? fix room-config.js`);
+};
 function tvAction(ref, p) {
   const tv = tvOf(ref);
   if (!tv) return;
   if (p[0] === 'mode') { // mode.<list>.<option>
     const m = tv.modes?.[Number(p[1])], o = m && modeOptions(m)[Number(p[2])];
-    if (o && throttle(`mode.${m.id}`, 500)) call('select', 'select_option', { option: o }, ent(m.id));
+    if (!o || !throttle(`mode.${m.id ?? m.sound}`, 500)) return;
+    if (m.sound) call('media_player', 'select_sound_mode', { sound_mode: o }, ent(m.sound));
+    else call('select', 'select_option', { option: o }, ent(m.id));
     return;
   }
-  if (p[0] === 'power') {
+  if (p[0] === 'mnum') { // a mode screen's number preset
+    const nm = tv.modes?.[Number(p[1])]?.numbers?.[Number(p[2])], pv = nm?.presets?.[Number(p[3])];
+    if (nm && pv != null && throttle(`mnum.${nm.id}`, 400)) call('number', 'set_value', { value: presetValue(nm.id, pv) }, ent(nm.id));
+    return;
+  }
+  if (p[0] === 'mtog') { // a mode screen's toggle (e.g. zone 2)
+    const m = tv.modes?.[Number(p[1])];
+    if (m?.toggle && throttle(`mtog.${m.toggle.id}`, 1000)) call('media_player', isOn(m.toggle.id) ? 'turn_off' : 'turn_on', {}, ent(m.toggle.id));
+    return;
+  }
+  if (p[0] === 'tvin' && tv.tvInput) { // the 'av' layout's TV input (HDMI 1): wakes the TV first
+    const pick = () => call('media_player', 'select_source', { source: tv.tvInput[0] }, ent(tv.media));
+    if (st(tv.media) === 'on') { pick(); return; }
+    if (!throttle(`wake.${ref}`, 8000)) return;
+    waking.set(tv.media, { at: Date.now(), label: `Turning on, then ${tv.tvInput[1]}...` });
+    (async () => {
+      await call('media_player', 'turn_on', {}, ent(tv.media));
+      for (let t = 0; t < 50 && st(tv.media) !== 'on' && !isDry(); t++) await wait(500);
+      if (!isDry()) await wait(1000);
+      await pick();
+    })().catch((e) => log(`TV input for ${tv.name} failed: ${e.message}`)).finally(() => waking.delete(tv.media));
+    return;
+  }
+  if (p[0] === 'power' || p[0] === 'on') { // on: the 'av' layout's On, only ever turns the group on
+    if (p[0] === 'on' && st(tv.media) === 'on') return;
     if (!throttle(`power.${ref}`, 3000)) return;
     const ids = [tv.media, ...(tv.power ?? [])];
-    if (tvGroupOn(tv)) { waking.delete(tv.media); call('media_player', 'turn_off', {}, ent(offIds(tv))); return; }
+    if (p[0] === 'power' && tvGroupOn(tv)) { waking.delete(tv.media); call('media_player', 'turn_off', {}, ent(offIds(tv))); return; }
     call('media_player', 'turn_on', {}, ent(ids));
     waking.set(tv.media, { at: Date.now(), label: 'Turning on...' });
     if (tv.powerOnSteps?.length) (async () => {
@@ -1134,6 +1275,11 @@ function tvAction(ref, p) {
       }
     })().catch((e) => log(`power-on steps for ${tv.name} failed: ${e.message}`));
   } else if (p[0] === 'art' && tv.art) call('switch', 'toggle', {}, ent(tv.art));
+  else if (p[0] === 'vmute' && tv.volume?.media) { // the 'av' layout's Zone 1 button: its mute on / off
+    if (!throttle(`vmute.${ref}`, 300)) return;
+    const m = tv.volume.media, v = !mutedNow(m);
+    setMuted(m, v); call('media_player', 'volume_mute', { is_volume_muted: v }, ent(m));
+  }
   else if (p[0] === 'muteall' && tv.muteAll?.length) { // mute every one; when all are muted, unmute them all
     if (!throttle(`muteall.${ref}`, 300)) return;
     const v = !tv.muteAll.every(mutedNow);
@@ -1144,6 +1290,7 @@ function tvAction(ref, p) {
   else if (p[0] === 'in') {
     const i = tv.inputs?.[Number(p[1])];
     if (!i) return;
+    checkSource(tv.inputsOn ?? tv.media, i[0]);
     const pick = () => call('media_player', 'select_source', { source: i[0] }, ent(tv.inputsOn ?? tv.media));
     if (st(tv.media) === 'on' || tv.inputsOn) { pick(); return; }
     // off or in Art Mode: wake it, then pick the input. Home Assistant reports a Samsung on only at its next poll

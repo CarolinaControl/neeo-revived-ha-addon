@@ -3,7 +3,8 @@
 //
 // A room:
 //   key, name, icon (a glyph name of room.js SYMBOL)
-//   activities: big buttons on the room's home: { name, id } (script / scene turned on)
+//   activities: big buttons on the room's home: { name, id, on } (script / scene / switch turned on; on: [entity, state]
+//     lights the button, otherwise it is lit while the entity is on)
 //   tvs: see TV below. The first one is the room's main TV: POWER switches it, VOL / MUTE drive it.
 //   lights: { id, name } (up to 6; 5 fit beside 6 scenes); id may be a list: several lights as one row,
 //     or a fan (fan.*): On / Off and a speed slider, scenes: { id, name } (at most 8), allOff: lights "All lights off" switches off;
@@ -40,6 +41,9 @@
 //   topRow: 'inputs' puts the inputs, Art Mode and Off on one line at the top (no Turn on / Turn off button)
 //   slowWake: true for a TV on Wi-Fi: an input button waits for the TV to be reported on before switching
 //   matrix: { output, sensor, input } - OREI output feeding the TV, its sensor, the TV input it is wired to
+//          self: { source: input } - a source reached by picking that input (on inputsOn or the TV) instead of routing
+//          the matrix (e.g. the source the receiver itself feeds into the matrix: routing it would loop);
+//          hide: [source numbers] left off this TV's list
 //   buttons: extra buttons on the TV screen: { label, service: 'domain.service', id }
 //   modes: [{ name, id, hide, number }] - buttons that open a list of a select entity's options (sound mode, picture
 //         mode); hide: options left off the list; number: { id, name } a slider under the list (e.g. the backlight)
@@ -138,6 +142,190 @@ const printer = (name, s) => ({
 
 export const ROOMS = [
   {
+    key: 'living', name: 'Living Room', icon: 'sofa',
+    keysTv: 0, // every Living Room screen: arrows, OK, BACK, MENU go to Google TV 1, or on the matrix input to the matrix source (HOME: back a screen)
+    chVolume: { media: 'media_player.living_room_denon_avr_s970h', step: 0.02 }, // CH + / - on the Living Room TV, Sound mode and Picture mode screens: zone 2's volume (elsewhere CH changes room)
+    activities: [
+      { id: 'script.neeo_living_room_watch_tv', name: 'Watch TV' },
+      { id: 'script.neeo_living_room_movie_night', name: 'Movie Night' },
+      { id: 'script.neeo_living_room_goodnight', name: 'All Off' }
+    ],
+    tvs: [
+      {
+        // Dec 22, Kevin's layout ('av'): the Samsung (On, Off, HDMI 1), the Denon's inputs (Google TV 1 on CBL/SAT, the
+        // matrix's output 1 on Media Player, TV Audio = the XLR input), Sound mode (the Denon's zone 1, Zone 2 on / off)
+        // and Picture mode (the Samsung's, with its backlight), then the matrix sources.
+        // VOL / MUTE: zone 1 on every Living Room screen; CH + / - on this TV's screens: zone 2's volume (chVolume)
+        name: 'Living Room TV', media: 'media_player.85_qled_tv', layout: 'av',
+        tvLabel: '85 Samsung QLED', tvInput: ['External device with AVR-S970H', 'HDMI 1'], // the Denon's eARC port
+        avrLabel: 'Denon AVR',
+        power: ['media_player.living_room_denon_avr_s970h_denon_reciever', 'media_player.living_room_google_stream'],
+        keys: { style: 'androidtv', remote: 'remote.living_room_google_stream' }, keysMatrix: true, // on Media Player: the matrix source's keys
+        volume: { media: 'media_player.living_room_denon_avr_s970h_denon_reciever' },
+        muteAll: ['media_player.living_room_denon_avr_s970h_denon_reciever', 'media_player.living_room_denon_avr_s970h'], // zones 1 and 2
+        muteKey: 'all', // the remote's MUTE, on every Living Room screen: mute / unmute both zones (the Zone 1 button mutes zone 1 alone)
+        inputsOn: 'media_player.living_room_denon_avr_s970h_denon_reciever',
+        inputs: [['Living Room TV', 'Google TV'], ['Videocore', 'Matrix'], ['TV Audio', 'XLR Input']], // the Denon's Media Player input, renamed Videocore (Dec 22); TV Audio = the XLR input
+        // the Denon's second HDMI out feeds matrix input 1 (Google TV 1): routing 1 to output 1 would loop, so the
+        // Google TV 1 button picks the Denon's own Google TV input instead (`self`)
+        matrix: { output: 1, sensor: 'sensor.orei_output_1', input: 'Videocore', self: { 1: 'Living Room TV' }, hide: [1, 8] }, // no Google TV 1 (the Google TV button), no Wall Plate 3
+        buttons: [{ label: 'Zone 2', service: 'media_player.toggle', id: 'media_player.living_room_denon_avr_s970h' }], // beside Mute All, lit while on
+        modes: [
+          {
+            name: 'Sound mode', sound: 'media_player.living_room_denon_avr_s970h_denon_reciever', // the Denon's sound modes, zone 1
+            show: ['AUTO', 'MOVIE', 'MUSIC', 'GAME', 'STEREO', 'MCH STEREO', 'DOLBY DIGITAL', 'DTS SURROUND', 'DIRECT', 'PURE DIRECT'],
+            toggle: { name: 'Zone 2', id: 'media_player.living_room_denon_avr_s970h' } // On / Off under the list
+          },
+          {
+            name: 'Picture mode', id: 'select.living_room_85_samsung_qled_picture_mode',
+            number: { id: 'number.living_room_85_samsung_qled_backlight', name: 'Backlight' }
+          }
+        ]
+      }
+    ],
+    lights: [
+      { id: 'light.living_room', name: 'Living room' },
+      { id: 'light.dining_room', name: 'Dining room' },
+      { id: 'light.foyer_light_2', name: 'Foyer' },
+      { id: 'light.hue_color_downlight_1_2', name: 'Stairs' },
+      { id: ['light.kitchen', 'light.kitchen_counter', 'light.cabinent'], name: 'Kitchen' } // cans, island, cabinets
+    ],
+    allOff: ['light.living_room', 'light.dining_room', 'light.foyer_light_2', 'light.hue_color_downlight_1_2', 'light.kitchen', 'light.kitchen_counter', 'light.cabinent'],
+    // the three at the top of the tablet's Main Floor dashboard; Lights Off stands in for the All off button
+    scenes: [
+      { id: 'scene.downstairs_bright_2', name: 'Lights Bright' },
+      { id: 'scene.downstairs_mood', name: 'Mood Lights' },
+      { id: 'scene.downstairs_lights_off', name: 'Lights Off' }
+    ],
+    scenesAllOff: false,
+    blinds: [SHADES.driveway, SHADES.frontDoor, SHADES.dining, SHADES.kitchen],
+    fans: [{ id: 'fan.living_room_ceiling_fan', name: 'Ceiling fan' }], // on the Climate screen
+    panels: [
+      {
+        name: 'Ambilight', icon: 'lamp', state: 'switch.tv_ambilight',
+        rows: [
+          { name: 'Ambilight', switch: 'switch.tv_ambilight' },
+          { name: 'Ambilight brightness', number: 'number.tv_ambilight_brightness' },
+          { name: 'Warm white', light: 'light.wled', onData: { effect: 'Solid', rgbw_color: [0, 0, 0, 255] } } // WLED's white channel
+        ],
+        note: 'Warm white shows when Ambilight is off'
+      },
+      {
+        name: 'Air purifier', icon: 'purifier', state: `fan.${SAMSUNG_AIR}`,
+        rows: [{ name: 'Samsung purifier', fan: `fan.${SAMSUNG_AIR}`, presets: true }, samsungStats] // modes, no speeds
+      }
+    ]
+  },
+  {
+    key: 'kitchen', name: 'Kitchen', icon: 'kitchen',
+    activities: [
+      // the scripts route a matrix input to outputs 2 and 8; each is lit while output 2 shows it (`on`)
+      { id: 'script.kitchen_hdmi_matrix_2', name: 'Google TV 2', on: ['sensor.orei_output_2', 'input_2'] },
+      { id: 'script.kitchen_security_cameras', name: 'Security Cams', on: ['sensor.orei_output_2', 'input_5'] }, // input 5 (it was 4, the Dashboard, until Dec 22)
+      { id: 'script.kitchen_magic_mirror', name: 'Magic Mirror', on: ['sensor.orei_output_2', 'input_3'] },
+      { id: 'switch.frame_tvs_32_frame_tv_art_mode', name: 'Art Mode' } // turns Art Mode on
+    ],
+    tvs: [
+      {
+        // Dec 22: laid out like the Frame 65. The TV's own keys, but on HDMI 1 (the matrix) the arrows and OK follow
+        // the matrix source (Google TV 2, Dashboard reload, Magic Mirror); VOL / MUTE always the Denon's Zone 2
+        name: 'Kitchen TV', media: 'media_player.32_frame_tv', keys: { style: 'samsung', remote: 'remote.kitchen_frame_tv' }, keysMatrix: true,
+        layout: 'big', art: 'switch.frame_tvs_32_frame_tv_art_mode', artLabel: 'Art Mode', slowWake: true, // on Wi-Fi
+        volume: { media: 'media_player.living_room_denon_avr_s970h', step: 0.02 },
+        buttons: [{ label: 'Zone 2', service: 'media_player.toggle', id: 'media_player.living_room_denon_avr_s970h' }], // lit while on
+        inputs: [['HDMI 1', 'Matrix'], ['HDMI 2', 'HDMI 2']],
+        matrix: { output: 2, sensor: 'sensor.orei_output_2', input: 'HDMI 1' },
+        powerOnSteps: [{ wait: 4000 }, { source: 'HDMI 1' }, { route: 1 }],
+        modes: [
+          { name: 'Sound output', id: 'select.frame_tvs_32_frame_tv_speaker_select' }, // no soundbar: TV speakers or optical to the Denon
+          {
+            name: 'Picture mode', id: 'select.frame_tvs_32_frame_tv_picture_mode', hide: ['eco', 'entertainment'],
+            number: { id: 'number.frame_tvs_32_frame_tv_backlight', name: 'Backlight' }
+          }
+        ]
+      }
+    ],
+    lights: [
+      { id: 'light.kitchen', name: 'Kitchen' },
+      { id: 'light.cabinent', name: 'Cabinets' },
+      { id: 'light.kitchen_counter', name: 'Island' },
+      { id: 'light.dining_room', name: 'Dining room' }
+    ],
+    allOff: ['light.kitchen', 'light.cabinent', 'light.kitchen_counter', 'light.dining_room'],
+    scenes: [
+      { id: 'scene.kitchen_bright', name: 'Bright' },
+      { id: 'scene.kitchen_concentrate', name: 'Focus' },
+      { id: 'scene.kitchen_read', name: 'Read' },
+      { id: 'scene.kitchen_relax', name: 'Relax' },
+      { id: 'scene.kitchen_dimmed', name: 'Dimmed' },
+      { id: 'scene.kitchen_nightlight', name: 'Nightlight' }
+    ],
+    blinds: [SHADES.kitchen]
+  },
+  {
+    key: 'front', name: 'Front Door', icon: 'home',
+    activities: [],
+    tvs: [
+      {
+        // Dec 22: laid out like the Frame 65: Power, HDMI 1 / HDMI 2, Picture (backlight and colour temperature), the
+        // matrix (on HDMI 3: a matrix source switches the display to it). A signage display: no sound or picture modes
+        name: 'Samsung 50', media: 'media_player.samsung50_display', layout: 'big', powerButton: true,
+        keys: 'matrix', // the keys follow what output 3 shows (MATRIX.keys); volume is always the Samsung
+        volume: { media: 'media_player.samsung50_display', step: 0.02 }, // VOL / MUTE: the Samsung itself, whatever the matrix plays
+        inputs: [['HDMI 1', 'HDMI 1'], ['HDMI 2', 'HDMI 2']],
+        matrix: { output: 3, sensor: 'sensor.orei_output_3', input: 'HDMI 3' },
+        modesLabel: 'Picture',
+        modes: [{
+          name: 'Backlight and colour',
+          numbers: [
+            { id: 'number.samsung50_display_backlight', name: 'Backlight', presets: [0, 25, 50, 75, 100] }, // 0: its minimum, 1
+            { id: 'number.samsung50_display_color_temperature', name: 'Colour temperature' }
+          ]
+        }]
+      }
+    ],
+    lights: [
+      { id: 'light.foyer', name: 'Foyer' },
+      { id: 'light.foyer_light_2', name: 'Foyer light' }
+    ],
+    allOff: ['light.foyer', 'light.foyer_light_2'],
+    scenes: [],
+    // every shade in the house
+    blinds: Object.values(SHADES)
+  },
+  {
+    key: 'upstairs', name: 'Upstairs', icon: 'stairs',
+    activities: [],
+    lights: [
+      { id: 'light.switch_upstairs_light', name: 'Upstairs light' },
+      { id: 'light.switch_laundry_room', name: 'Laundry room' },
+      { id: 'light.switch_rooftop_stairs', name: 'Rooftop stairs' },
+      { id: 'light.attic', name: 'Attic' }
+    ],
+    allOff: ['light.switch_upstairs_light', 'light.switch_laundry_room', 'light.switch_rooftop_stairs', 'light.attic'],
+    scenes: [],
+    blinds: [SHADES.topStairs],
+    panels: [
+      {
+        name: 'Air purifier', icon: 'purifier', state: 'fan.upstairs_air_purifier',
+        rows: [{ name: 'Upstairs purifier', light: 'fan.upstairs_air_purifier' }, vesyncStats('upstairs_air_purifier')]
+      },
+      {
+        name: 'Laundry', icon: 'laundry', activeText: 'running',
+        active: [[`sensor.${WASHER}_machine_state`, RUN], [`sensor.${DRYER}_machine_state`, RUN]],
+        rows: [
+          laundry('Washer', WASHER, [{ id: `binary_sensor.${WASHER}_detergent_low`, label: 'Detergent low' }, { id: `binary_sensor.${WASHER}_softener_low`, label: 'Softener low' }]),
+          laundry('Dryer', DRYER, [])
+        ]
+      },
+      {
+        name: '3D printers', icon: 'printer', activeText: 'printing',
+        active: [['sensor.p1s_01p09c4b3001080_print_status', PRINTING], ['sensor.p1s_01p00c531900353_print_status', PRINTING]],
+        rows: [printer('P1S 1080', '01p09c4b3001080'), printer('P1S 0353', '01p00c531900353')]
+      }
+    ]
+  },
+  {
     key: 'kevin', name: "Kevin's Room", icon: 'bed',
     keysTv: 0, // every Kevin's Room screen: arrows, OK, BACK, MENU, VOL, MUTE go to the Frame 65
     // the new remote's own scripts (the NEEO Bridge remotes keep script.neeo_kevin_room_*)
@@ -191,151 +379,5 @@ export const ROOMS = [
         rows: [{ name: 'Kevin purifier', light: 'fan.kevin_bedroom' }, vesyncStats('kevin_bedroom_purifier')] // On / Off, speed, the air
       }
     ]
-  },
-  {
-    key: 'upstairs', name: 'Upstairs', icon: 'stairs',
-    activities: [],
-    lights: [
-      { id: 'light.switch_upstairs_light', name: 'Upstairs light' },
-      { id: 'light.switch_laundry_room', name: 'Laundry room' },
-      { id: 'light.switch_rooftop_stairs', name: 'Rooftop stairs' },
-      { id: 'light.attic', name: 'Attic' }
-    ],
-    allOff: ['light.switch_upstairs_light', 'light.switch_laundry_room', 'light.switch_rooftop_stairs', 'light.attic'],
-    scenes: [],
-    blinds: [SHADES.topStairs],
-    panels: [
-      {
-        name: 'Air purifier', icon: 'purifier', state: 'fan.upstairs_air_purifier',
-        rows: [{ name: 'Upstairs purifier', light: 'fan.upstairs_air_purifier' }, vesyncStats('upstairs_air_purifier')]
-      },
-      {
-        name: 'Laundry', icon: 'laundry', activeText: 'running',
-        active: [[`sensor.${WASHER}_machine_state`, RUN], [`sensor.${DRYER}_machine_state`, RUN]],
-        rows: [
-          laundry('Washer', WASHER, [{ id: `binary_sensor.${WASHER}_detergent_low`, label: 'Detergent low' }, { id: `binary_sensor.${WASHER}_softener_low`, label: 'Softener low' }]),
-          laundry('Dryer', DRYER, [])
-        ]
-      },
-      {
-        name: '3D printers', icon: 'printer', activeText: 'printing',
-        active: [['sensor.p1s_01p09c4b3001080_print_status', PRINTING], ['sensor.p1s_01p00c531900353_print_status', PRINTING]],
-        rows: [printer('P1S 1080', '01p09c4b3001080'), printer('P1S 0353', '01p00c531900353')]
-      }
-    ]
-  },
-  {
-    key: 'living', name: 'Living Room', icon: 'sofa',
-    activities: [
-      { id: 'script.neeo_living_room_watch_tv', name: 'Watch TV' },
-      { id: 'script.neeo_living_room_movie_night', name: 'Movie Night' },
-      { id: 'script.neeo_living_room_goodnight', name: 'All Off' }
-    ],
-    tvs: [
-      {
-        name: 'Living Room TV', media: 'media_player.85_qled_tv',
-        power: ['media_player.living_room_denon_avr_s970h_denon_reciever', 'media_player.living_room_google_stream'],
-        keys: { style: 'androidtv', remote: 'remote.living_room_google_stream' },
-        volume: { media: 'media_player.living_room_denon_avr_s970h_denon_reciever' },
-        muteAll: ['media_player.living_room_denon_avr_s970h_denon_reciever', 'media_player.living_room_denon_avr_s970h'], // zones 1 and 2
-        buttons: [
-          { label: 'Zone 2 on', service: 'media_player.turn_on', id: 'media_player.living_room_denon_avr_s970h' },
-          { label: 'Zone 2 off', service: 'media_player.turn_off', id: 'media_player.living_room_denon_avr_s970h' }
-        ],
-        inputsOn: 'media_player.living_room_denon_avr_s970h_denon_reciever',
-        inputs: [['Living Room TV', 'Google TV'], ['TV Audio', 'TV Audio'], ['Game', 'Game'], ['Blu-ray', 'Blu-ray'], ['Media Player', 'Media'], ['Bluetooth', 'Bluetooth']]
-      }
-    ],
-    lights: [
-      { id: 'light.living_room', name: 'Living room' },
-      { id: 'light.dining_room', name: 'Dining room' },
-      { id: 'light.foyer_light_2', name: 'Foyer' },
-      { id: 'light.hue_color_downlight_1_2', name: 'Stairs' },
-      { id: ['light.kitchen', 'light.kitchen_counter', 'light.cabinent'], name: 'Kitchen' } // cans, island, cabinets
-    ],
-    allOff: ['light.living_room', 'light.dining_room', 'light.foyer_light_2', 'light.hue_color_downlight_1_2', 'light.kitchen', 'light.kitchen_counter', 'light.cabinent'],
-    // the three at the top of the tablet's Main Floor dashboard; Lights Off stands in for the All off button
-    scenes: [
-      { id: 'scene.downstairs_bright_2', name: 'Lights Bright' },
-      { id: 'scene.downstairs_mood', name: 'Mood Lights' },
-      { id: 'scene.downstairs_lights_off', name: 'Lights Off' }
-    ],
-    scenesAllOff: false,
-    blinds: [SHADES.driveway, SHADES.frontDoor, SHADES.dining, SHADES.kitchen],
-    fans: [{ id: 'fan.living_room_ceiling_fan', name: 'Ceiling fan' }], // on the Climate screen
-    panels: [
-      {
-        name: 'Ambilight', icon: 'lamp', state: 'switch.tv_ambilight',
-        rows: [
-          { name: 'Ambilight', switch: 'switch.tv_ambilight' },
-          { name: 'Ambilight brightness', number: 'number.tv_ambilight_brightness' },
-          { name: 'Warm white', light: 'light.wled', onData: { effect: 'Solid', rgbw_color: [0, 0, 0, 255] } } // WLED's white channel
-        ],
-        note: 'Warm white shows when Ambilight is off'
-      },
-      {
-        name: 'Air purifier', icon: 'purifier', state: `fan.${SAMSUNG_AIR}`,
-        rows: [{ name: 'Samsung purifier', fan: `fan.${SAMSUNG_AIR}`, presets: true }, samsungStats] // modes, no speeds
-      }
-    ]
-  },
-  {
-    key: 'kitchen', name: 'Kitchen', icon: 'kitchen',
-    activities: [
-      { id: 'script.kitchen_hdmi_matrix_1', name: 'Google TV 1' },
-      { id: 'script.kitchen_hdmi_matrix_2', name: 'Google TV 2' },
-      { id: 'script.kitchen_security_cameras', name: 'Security Cams' }
-    ],
-    tvs: [
-      {
-        name: 'Kitchen TV', media: 'media_player.32_frame_tv', keys: { style: 'androidtv', remote: 'remote.google_tv_streamer' },
-        volume: { media: 'media_player.living_room_denon_avr_s970h', step: 0.02 },
-        art: 'switch.frame_tvs_32_frame_tv_art_mode', slowWake: true, topRow: 'inputs', // on Wi-Fi
-        buttons: [
-          { label: 'Zone 2 on', service: 'media_player.turn_on', id: 'media_player.living_room_denon_avr_s970h' },
-          { label: 'Zone 2 off', service: 'media_player.turn_off', id: 'media_player.living_room_denon_avr_s970h' }
-        ],
-        inputs: [['HDMI 1', 'HDMI 1'], ['HDMI 2', 'HDMI 2']],
-        matrix: { output: 2, sensor: 'sensor.orei_output_2', input: 'HDMI 1' },
-        powerOnSteps: [{ wait: 4000 }, { source: 'HDMI 1' }, { route: 1 }]
-      }
-    ],
-    lights: [
-      { id: 'light.kitchen', name: 'Kitchen' },
-      { id: 'light.cabinent', name: 'Cabinets' },
-      { id: 'light.kitchen_counter', name: 'Island' },
-      { id: 'light.dining_room', name: 'Dining room' }
-    ],
-    allOff: ['light.kitchen', 'light.cabinent', 'light.kitchen_counter', 'light.dining_room'],
-    scenes: [
-      { id: 'scene.kitchen_bright', name: 'Bright' },
-      { id: 'scene.kitchen_concentrate', name: 'Focus' },
-      { id: 'scene.kitchen_read', name: 'Read' },
-      { id: 'scene.kitchen_relax', name: 'Relax' },
-      { id: 'scene.kitchen_dimmed', name: 'Dimmed' },
-      { id: 'scene.kitchen_nightlight', name: 'Nightlight' }
-    ],
-    blinds: [SHADES.kitchen]
-  },
-  {
-    key: 'front', name: 'Front Door', icon: 'home',
-    activities: [],
-    tvs: [
-      {
-        name: 'Samsung 50', media: 'media_player.samsung50_display',
-        keys: 'matrix', // the keys follow what output 3 shows (MATRIX.keys); volume is always the Samsung
-        volume: { media: 'media_player.samsung50_display', step: 0.02 }, // VOL / MUTE: the Samsung itself, whatever the matrix plays
-        inputs: [['HDMI 1', 'HDMI 1'], ['HDMI 2', 'HDMI 2'], ['HDMI 3', 'HDMI 3'], ['HDMI 4', 'HDMI 4']],
-        matrix: { output: 3, sensor: 'sensor.orei_output_3', input: 'HDMI 3' }
-      }
-    ],
-    lights: [
-      { id: 'light.foyer', name: 'Foyer' },
-      { id: 'light.foyer_light_2', name: 'Foyer light' }
-    ],
-    allOff: ['light.foyer', 'light.foyer_light_2'],
-    scenes: [],
-    // every shade in the house
-    blinds: Object.values(SHADES)
   }
 ];

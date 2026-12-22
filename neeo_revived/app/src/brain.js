@@ -530,12 +530,16 @@ function noteSerial(ip, serial) {
   try { writeFileSync(SERIALS, JSON.stringify(serials)); } catch { /* only a record */ }
   log(`remote ${ip}: serial ${serial}`);
 }
+// fw_remote: one or more "<address> <serial>" pairs, separated by commas (Dec 22: a second test remote)
+const fwTestRemotes = () => {
+  let s;
+  try { s = readFileSync(FW_REMOTE, 'utf8'); } catch { return []; }
+  return s.split(/[,;\n]/).map((e) => e.trim().split(/\s+/)).filter((e) => e.length === 2 && /^\d+\.\d+\.\d+\.\d+$/.test(e[0]) && /^\d{6,20}$/.test(e[1]));
+};
 export function fwPinned(ip) {
-  let want;
-  try { want = readFileSync(FW_REMOTE, 'utf8').trim().split(/\s+/); } catch { return false; }
-  return want.length === 2 && want[0] === ip && serials[ip] === want[1];
+  return fwTestRemotes().some(([a, sn]) => a === ip && serials[ip] === sn);
 }
-const fwTestIp = () => { try { return readFileSync(FW_REMOTE, 'utf8').trim().split(/\s+/)[0] || null; } catch { return null; } };
+const isFwTestIp = (ip) => fwTestRemotes().some(([a]) => a === ip);
 
 /** The stock files from the brain (checked against the pinned stock bytes) and the build of `build`
  *  (tools/fw/build_kc.py), when the build is missing or stale. Logs what it did; serves and installs nothing. */
@@ -607,7 +611,7 @@ async function handle(req, res) {
     let build = preview ?? fwPatchWhich();
     // NEEO Revived: only the one test remote (fwPinned) is offered a patched build; the others get the brain's files
     if (build && !preview && !fwPinned(req.socket.remoteAddress)) {
-      if (req.socket.remoteAddress === fwTestIp()) log(`firmware: ${req.socket.remoteAddress} is not the test remote (or its serial is not known yet): stock ${url.pathname.split('/').pop()}`);
+      if (isFwTestIp(req.socket.remoteAddress)) log(`firmware: ${req.socket.remoteAddress} is not the test remote (or its serial is not known yet): stock ${url.pathname.split('/').pop()}`);
       build = null;
     }
     if (build && await serveFw(req, res, url, build)) return;

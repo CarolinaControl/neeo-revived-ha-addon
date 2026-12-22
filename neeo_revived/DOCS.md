@@ -16,7 +16,7 @@ Full guide with screenshots: <https://github.com/CarolinaControl/neeo-revived-ha
 | `ui_options` | Advanced, space-separated. `dryrun` logs every action instead of running it. |
 | `fw_build` | `off`, or `kc1`: build and check the test firmware (serves nothing). |
 | `fw_serve` | `true` offers that build, only to `fw_remote`. Leave `false` unless you test firmware. |
-| `fw_remote` | `"<address> <serial>"` of the one test remote. Every other remote gets the Brain's own files. |
+| `fw_remote` | `"<address> <serial>"` of each test remote, separated by commas. Every other remote gets the Brain's own files. |
 
 ## Setup in short
 

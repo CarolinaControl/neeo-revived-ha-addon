@@ -183,20 +183,59 @@
   }
  },
  "media_player.85_qled_tv": {
-  "state": "off",
-  "attributes": {}
+  "state": "on",
+  "attributes": {
+   "source": "External device with AVR-S970H"
+  }
  },
  "media_player.living_room_denon_avr_s970h_denon_reciever": {
-  "state": "off",
+  "state": "on",
   "attributes": {
+   "source": "Videocore",
    "source_list": [
-    "Living Room TV",
-    "TV Audio",
-    "Game",
+    "AUX1",
+    "AUX2",
     "Blu-ray",
-    "Media Player",
-    "Bluetooth"
-   ]
+    "Bluetooth",
+    "CD",
+    "Game",
+    "HEOS Music",
+    "Living Room TV",
+    "Phono",
+    "Source",
+    "TV Audio",
+    "Tuner",
+    "Videocore"
+   ],
+   "volume_level": 0.465,
+   "is_volume_muted": false,
+   "friendly_name": "Denon AVR-S970H Zone 1",
+   "sound_mode_list": [
+    "MUSIC",
+    "MOVIE",
+    "GAME",
+    "AUTO",
+    "STANDARD",
+    "VIRTUAL",
+    "MATRIX",
+    "ROCK ARENA",
+    "JAZZ CLUB",
+    "VIDEO GAME",
+    "MONO MOVIE",
+    "SUPER STADIUM",
+    "CLASSIC CONCERT",
+    "WIDE SCREEN",
+    "DIRECT",
+    "PURE DIRECT",
+    "DOLBY DIGITAL",
+    "DTS SURROUND",
+    "AURO3D",
+    "AURO2DSURR",
+    "MCH STEREO",
+    "STEREO",
+    "ALL ZONE STEREO"
+   ],
+   "sound_mode": "STEREO"
   }
  },
  "media_player.living_room_google_stream": {
@@ -208,8 +247,11 @@
   "attributes": {}
  },
  "media_player.living_room_denon_avr_s970h": {
-  "state": "off",
-  "attributes": {}
+  "state": "on",
+  "attributes": {
+   "volume_level": 0.3,
+   "friendly_name": "Denon AVR-S970H Zone 2"
+  }
  },
  "media_player.32_frame_tv": {
   "state": "on",
@@ -888,6 +930,80 @@
  },
  "sensor.kevin_bedroom_samsung_air_purifier_a_vtww_tp2_21_common_filter_status": {
   "state": "normal",
+  "attributes": {}
+ },
+ "select.frame_tvs_32_frame_tv_speaker_select": {
+  "state": "AudioOut/Optical",
+  "attributes": {
+   "options": [
+    "Internal",
+    "AudioOut/Optical"
+   ]
+  }
+ },
+ "select.frame_tvs_32_frame_tv_picture_mode": {
+  "state": "natural",
+  "attributes": {
+   "options": [
+    "dynamic",
+    "standard",
+    "movie",
+    "filmmaker_mode",
+    "eco",
+    "natural"
+   ]
+  }
+ },
+ "number.frame_tvs_32_frame_tv_backlight": {
+  "state": "50",
+  "attributes": {
+   "min": 0,
+   "max": 50,
+   "step": 1
+  }
+ },
+ "sensor.orei_output_1": {
+  "state": "input_2",
+  "attributes": {}
+ },
+ "select.living_room_85_samsung_qled_picture_mode": {
+  "state": "dynamic",
+  "attributes": {
+   "options": [
+    "dynamic",
+    "standard",
+    "eco",
+    "movie",
+    "filmmaker_mode"
+   ]
+  }
+ },
+ "number.living_room_85_samsung_qled_backlight": {
+  "state": "50",
+  "attributes": {
+   "min": 0,
+   "max": 50,
+   "step": 1
+  }
+ },
+ "number.samsung50_display_backlight": {
+  "state": "100",
+  "attributes": {
+   "min": 1,
+   "max": 100,
+   "step": 1
+  }
+ },
+ "number.samsung50_display_color_temperature": {
+  "state": "100",
+  "attributes": {
+   "min": 28,
+   "max": 168,
+   "step": 1
+  }
+ },
+ "script.kitchen_magic_mirror": {
+  "state": "off",
   "attributes": {}
  }
 }

@@ -238,11 +238,18 @@ patched copy of that firmware, built in the add-on from the Brain's own file:
 - no Wi-Fi power, radio or dock changes; the recovery and bootloader images are never changed.
 
 `fw_build: kc1` builds and checks it (`tools/fw/build_kc.py`, the result in the log) and serves nothing.
-`fw_serve: true` offers it, and only to `fw_remote` (`"<address> <serial>"`), once that remote has reported that
-serial; every other remote gets the Brain's own files. To install: restart that remote on its dock (it downloads
-the files), hold POWER about 15 seconds until it is off, press POWER + MUTE, then OK. To go back: `fw_serve: false`,
-restart it on the dock, then POWER + MUTE and OK again. Never press MENU in that menu (it reinstalls from the
-server), and never change the bootloader.
+`fw_serve: true` offers it, and only to the remotes in `fw_remote` (`"<address> <serial>"`, several separated by
+commas), once each has reported that serial; every other remote gets the Brain's own files. To install:
+
+1. Restart that remote on its dock. It downloads the files (the add-on log shows `FW-PATCH ... PATCHED app image`).
+2. Turn it fully off: hold POWER about 15 seconds until the screen goes dark, or hold POWER about 2 seconds and
+   choose *Turn off the remote*.
+3. Hold POWER + MUTE together until the *NEEO Bootloader* menu shows. **The remote does not need to be on the dock
+   for this**: if it keeps turning itself back on while docked, lift it off for steps 2 and 3.
+4. Press OK. It installs in about a minute (keep it charged; set it back on the dock if the battery is low).
+
+To go back: `fw_serve: false` (or take the remote out of `fw_remote`), restart it on the dock, then steps 2 to 4
+again. Never press MENU in that menu (it reinstalls from the server), and never change the bootloader.
 
 ## Status
 

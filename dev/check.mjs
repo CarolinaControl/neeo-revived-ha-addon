@@ -240,6 +240,33 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
     if (want ? !got.includes(want) : got.includes('dryrun')) fail(`${ref} on ${src}, matrix ${mi}, ${key}: ${got || 'nothing'}`);
   }
   console.log('frames: keys follow the matrix on HDMI 1; VOL stays on the TV');
+  // the Living Room TV: matrix output 1 on the Denon's Media Player input; Google TV 1 is the Denon's own input
+  // (it feeds matrix input 1 through the Denon's second HDMI out, so the matrix must never route 1 to output 1)
+  const DEN = 'media_player.living_room_denon_avr_s970h_denon_reciever';
+  put('media_player.85_qled_tv', 'on', { source: 'HDMI 1' });
+  for (const [den, mi, act, want, not] of [
+    ['Videocore', 4, 'zzk.living-0.ok', 'button.server_closet_homepage_kiosk_reload_page', ''],
+    ['Videocore', 2, 'zzk.living-0.up', 'DPAD_UP","entity_id":"remote.google_tv_streamer', ''],
+    ['Living Room TV', 4, 'zzk.living-0.up', 'DPAD_UP","entity_id":"remote.living_room_google_stream', ''],
+    ['Videocore', 4, 'zzk.living-0.volup', DEN, 'remote.'],
+    ['Videocore', 4, 'zzm.living-0.1', '"source":"Living Room TV"', 'orei_set_route'],
+    ['Living Room TV', 2, 'zzm.living-0.4', '"output_id":1', ''],
+    ['Living Room TV', 2, 'zzm.living-0.4', '"source":"Videocore"', ''],
+    ['Videocore', 4, 'zzt.living-0.mode.0.1', '"sound_mode":"MOVIE","entity_id":"media_player.living_room_denon_avr_s970h_denon_reciever', ''],
+    ['Videocore', 4, 'zzt.living-0.mode.1.3', '"option":"movie","entity_id":"select.living_room_85_samsung_qled_picture_mode', ''],
+    ['Videocore', 4, 'zzt.living-0.mtog.0', 'turn_off {"entity_id":"media_player.living_room_denon_avr_s970h"', ''],
+    ['Videocore', 4, 'zzcv.living.up', '"volume_level":0.32,"entity_id":"media_player.living_room_denon_avr_s970h"', ''],
+    ['Videocore', 4, 'zzt.living-0.tvin', '"source":"External device with AVR-S970H"', ''],
+    ['Videocore', 4, 'zzt.living-0.on', '', 'turn_off'],
+    ['Videocore', 4, 'zzk.living-0.mute', '"entity_id":["media_player.living_room_denon_avr_s970h_denon_reciever","media_player.living_room_denon_avr_s970h"]', ''],
+    ['Videocore', 4, 'zzt.living-0.vmute', '_reciever"}', '"media_player.living_room_denon_avr_s970h"]']
+  ]) {
+    put(DEN, 'on', { source: den }); put('sensor.orei_output_1', `input_${mi}`); put('media_player.living_room_denon_avr_s970h', 'on', { volume_level: 0.3 }); put('media_player.85_qled_tv', 'on', { source: 'HDMI 1' });
+    await pause(130); logs.length = 0; room.uiAction(act); await pause(3100);
+    const got = logs.join(' | ');
+    if ((want && !got.includes(want)) || (not && got.includes(not))) fail(`living room on ${den}, matrix ${mi}, ${act}: ${got || 'nothing'}`);
+  }
+  console.log('living room: matrix via the Denon, keys follow it, Google TV 1 never routed; sound / picture modes, zone 2, CH volume, On, HDMI 1');
 }
 
 // ── Frame 65 sound / picture mode: a tap selects that option ──
@@ -307,9 +334,11 @@ console.log(`actions ${ids.size}; entities missing from snapshot: ${missing.join
 console.log(`dry-run calls:\n  ${logs.filter((l) => l.startsWith('dryrun')).map((l) => l.slice(7)).join('\n  ')}`);
 // in-place updates: a changed level travels as values, not as the whole screen again
 {
-  const l0 = ROOMS[0].lights?.[0]?.id;
+  // a light that is already on (a level change, not on / off), in whichever room has one first
+  const r0 = ROOMS.find((r) => typeof r.lights?.[0]?.id === 'string' && ha.states.get(r.lights[0].id)?.state === 'on');
+  const l0 = r0?.lights[0].id;
   if (l0 && ha.states.get(l0)) {
-    await room.uiAction(`zzon.z${ROOMS[0].key}_lights`);
+    await room.uiAction(`zzon.z${r0.key}_lights`);
     room.uiGuidata(); room.uiGuidata();
     const was = ha.states.get(l0); ha.states.set(l0, { ...was, state: 'on', attributes: { ...was.attributes, brightness: 77 } });
     const g = room.uiGuidata();
