@@ -23,7 +23,7 @@ import { CAMERAS } from './config.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS, SECURITY } from './room-config.js';
 
-export const GUI_LAYOUT = 231; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 232; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -440,18 +440,21 @@ function tvBigBody(r, i) {
   let y = 6;
   out.push(text(P, y, W - 2 * P, 26, tvSummary(tv), { font: 'normal', color: on ? c.ink0 : c.ink2 })); y += 36;
   const big = [
-    ...(tv.inputs ?? []).map(([k, name], j) => ({ label: name, click: TA(`zzt.${ref}.in.${j}`), on: on && src === k, font: 'large' })),
-    ...(tv.art ? [{ label: tv.artLabel ?? 'Art', click: TA(`zzt.${ref}.art`), on: isOn(tv.art), font: 'large' }] : [])
+    ...(tv.inputs ?? []).map(([k, name], j) => ({ label: name, click: TA(`zzt.${ref}.in.${j}`), on: on && src === k })),
+    ...(tv.art ? [{ label: tv.artLabel ?? 'Art', click: TA(`zzt.${ref}.art`), on: isOn(tv.art) }] : [])
   ];
-  const [x, ny] = grid(y, 104, big, 2, G);
+  const modes = (tv.modes ?? []).map((m, k) => ({ label: `${m.name}  >`, click: GO(`z${r.key}_tv${i}_m${k}`, 1) }));
+  const srcs = tv.matrix ? Object.entries(MATRIX.sources).map(([n, name]) => ({ label: name, click: TA(`zzm.${ref}.${n}`), on: Number(n) === mi })) : [];
+  // with modes: every button the same size, two a row, as tall as the screen allows (inputs and Art keep 104 px without)
+  const gap = 10, rows = Math.ceil(big.length / 2) + Math.ceil(modes.length / 2) + Math.ceil(srcs.length / 2);
+  const same = modes.length > 0, bh = same ? Math.min(104, Math.floor((H - y - 8 - 8 * (modes.length ? 2 : 1) - (srcs.length ? 26 : 0)) / rows) - gap) : 0;
+  const font = same ? 'normal' : 'large';
+  const [x, ny] = grid(y, same ? bh : 104, big.map((b) => ({ ...b, font })), 2, same ? gap : G);
   out.push(x); y = ny + 8;
-  if (tv.modes?.length) {
-    out.push(row(y, 56, tv.modes.map((m, k) => ({ label: `${m.name}  >`, click: GO(`z${r.key}_tv${i}_m${k}`, 1), font: 'small' })), G));
-    y += 56 + 12;
-  }
+  if (modes.length) { const [mm, my] = grid(y, bh, modes.map((b) => ({ ...b, font })), 2, gap); out.push(mm); y = my + 8; }
   if (tv.matrix) {
     out.push(label(y, `Matrix source (output ${tv.matrix.output})`)); y += 26;
-    const [m] = grid(y, 62, Object.entries(MATRIX.sources).map(([n, name]) => ({ label: name, click: TA(`zzm.${ref}.${n}`), on: Number(n) === mi, font: 'normal' })), 2, 10);
+    const [m] = grid(y, same ? bh : 62, srcs.map((b) => ({ ...b, font: 'normal' })), 2, same ? gap : 10);
     out.push(m);
   }
   return out.join('');
@@ -463,7 +466,7 @@ const MODE_NAMES = {
   externaladaptive: 'External Adaptive', filmmaker_mode: 'Filmmaker Mode'
 };
 const modeName = (o) => MODE_NAMES[o] ?? String(o ?? '').replace(/_/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase());
-const modeOptions = (m) => (Array.isArray(at(m.id, 'options')) ? at(m.id, 'options').slice(0, 12) : []);
+const modeOptions = (m) => (Array.isArray(at(m.id, 'options')) ? at(m.id, 'options').filter((o) => !(m.hide ?? []).includes(o)).slice(0, 12) : []);
 /** A TV's mode list (e.g. sound mode): the current one lit, a tap selects another. */
 function modeBody(r, i, k) {
   const tv = r.tvs[i], m = tv.modes[k], ref = tvRef(r, i), cur = st(m.id), opts = modeOptions(m);
@@ -472,7 +475,10 @@ function modeBody(r, i, k) {
   const off = !opts.length || ['unavailable', 'unknown'].includes(cur) || st(tv.media) !== 'on';
   out.push(text(P, y, W - 2 * P, 26, off ? `${tv.name} is off` : `Now: ${modeName(cur)}`, { font: 'normal', color: off ? c.ink2 : c.ink0 })); y += 40;
   if (opts.length) {
-    const [g] = grid(y, 72, opts.map((o, j) => ({ label: modeName(o), click: TA(`zzt.${ref}.mode.${k}.${j}`), on: o === cur, font: 'small' })), 2, 12);
+    // two a row, as tall as the screen allows (up to 150 px); large type when every name is short
+    const gap = 14, rows = Math.ceil(opts.length / 2), bh = Math.max(72, Math.min(150, Math.floor((H - y - 8 + gap) / rows) - gap));
+    const font = opts.every((o) => modeName(o).length <= 12) ? 'large' : 'normal';
+    const [g] = grid(y, bh, opts.map((o, j) => ({ label: modeName(o), click: TA(`zzt.${ref}.mode.${k}.${j}`), on: o === cur, font })), 2, gap);
     out.push(g);
   }
   return out.join('');

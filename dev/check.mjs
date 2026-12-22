@@ -243,7 +243,7 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
 // ── Frame 65 sound / picture mode: a tap selects that option ──
 {
   const pause = (ms) => new Promise((r) => setTimeout(r, ms));
-  logs.length = 0; room.uiAction('zzt.kevin-0.mode.0.2'); room.uiAction('zzt.kevin-0.mode.1.3'); await pause(100);
+  logs.length = 0; room.uiAction('zzt.kevin-0.mode.0.0'); room.uiAction('zzt.kevin-0.mode.1.3'); await pause(100);
   const got = logs.join(' | ');
   if (!got.includes('select.select_option {"option":"externalstandard","entity_id":"select.kevin_bedroom_65_frame_tv_sound_mode_ip_control"') ||
       !got.includes('select.select_option {"option":"filmmaker_mode","entity_id":"select.kevin_bedroom_65_frame_tv_picture_mode"')) fail(`frame 65 modes: ${got || 'nothing'}`);
