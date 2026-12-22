@@ -1,10 +1,13 @@
 # Changelog
 
+## 0.8.11 (2026-12-21)
+- Frame 65 screen: a small "Sound / picture mode" heading over the two mode buttons (all buttons now 73 px tall).
+
 ## 0.8.10 (2026-12-21)
 - Frame 65 mode lists: bigger buttons (two a row, up to 150 px tall). Sound mode leaves out Standard and Amplify
   (the External modes stay); Picture mode leaves out Eco. New mode option `hide`.
 - Frame 65 screen: every button the same size (inputs, Art Mode, Sound mode, Picture mode and the 8 matrix
-  sources, two a row, 73 px tall), with a small "Sound / picture mode" heading over the two mode buttons.
+  sources, two a row, 76 px tall).
 
 ## 0.8.9 (2026-12-21)
 - Kevin's Room Frame 65: Sound mode and Picture mode buttons on its screen. Each opens a list of the TV's own
