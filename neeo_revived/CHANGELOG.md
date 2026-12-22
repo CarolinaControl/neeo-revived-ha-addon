@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.13 (2026-12-22)
+- Diagnostic: each log upload from a remote (POST /guilogger/...) is also written to the add-on log as one line
+  (`guilog <ip> ...`), to find what the remotes report about their battery.
+
 ## 0.8.12 (2026-12-21)
 - Blinds tiles in every room: a real roller-blind icon (Lucide `blinds`), drawn as a picture like the Rooms list,
   since the remote's own icon font has none. Icon and label sized to match the other tiles.

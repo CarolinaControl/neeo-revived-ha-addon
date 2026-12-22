@@ -67,7 +67,12 @@ function relayHttp(req, res, transform) {
   if (req.method === 'POST' && req.url.startsWith('/guilogger/')) {
     const parts = [];
     req.on('data', (c) => parts.push(c));
-    req.on('end', () => { try { appendFileSync(new URL('../data/brain/guilogger.log', import.meta.url), `--- ${new Date().toISOString()} ${req.url}\n${Buffer.concat(parts).toString('utf8')}\n`); } catch {} });
+    req.on('end', () => {
+      const body = Buffer.concat(parts).toString('utf8');
+      try { appendFileSync(new URL('../data/brain/guilogger.log', import.meta.url), `--- ${new Date().toISOString()} ${req.url}\n${body}\n`); } catch {}
+      // NEEO Revived (Dec 2026): show what the remotes report (looking for battery level), one line, cut at 600 characters
+      log(`guilog ${req.socket.remoteAddress} ${req.url}: ${body.replace(/\s+/g, ' ').slice(0, 600)}`);
+    });
   }
   const sig = `${req.httpVersion} ${JSON.stringify(req.headers)}`;
   if (!seenHeaders.has(sig)) { seenHeaders.add(sig); log(`req headers ${req.socket.remoteAddress} HTTP/${sig}`); }
