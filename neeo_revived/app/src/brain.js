@@ -567,7 +567,7 @@ export async function prepareFw(build) {
       const logo = createHash('sha256').update(readFileSync(new URL('../assets/carolina-control.png', import.meta.url))).digest('hex');
       fresh = v.passed === true && readFileSync(new URL('patches.json', outDir), 'utf8') === pj && b.logo?.src_sha256 === logo;
     } catch { fresh = false; }
-    if (fresh) { log(`firmware ${build}: built and verified already`); return; }
+    if (fresh) { log(`firmware ${build}: built and verified already`); scanBeep(); return; }
     writeFileSync(new URL('patches.json', outDir), pj);
     log(`firmware ${build}: building from the stock image (${patches.length} pinned code patches, the start-up logo)`);
     const out = await new Promise((ok) => {
@@ -576,7 +576,17 @@ export async function prepareFw(build) {
       p.on('close', (code) => ok(`exit ${code}: ${o.trim().slice(-1500)}`)); p.on('error', (e) => ok(`could not run: ${e.message}`));
     });
     log(`firmware ${build}: ${out}`);
+    scanBeep();
   } catch (e) { log(`firmware ${build}: not prepared: ${e.message}`); }
+}
+// Dec 22, "find my remote": where the stock image plays its dock beep (tools/fw/scan_beep.py; reads only, once a version)
+let scanned = false;
+function scanBeep() {
+  if (scanned) return; scanned = true;
+  const p = spawn('python3', ['tools/fw/scan_beep.py'], { cwd: new URL('..', import.meta.url).pathname });
+  let o = ''; p.stdout.on('data', (d) => (o += d)); p.stderr.on('data', (d) => (o += d));
+  p.on('close', () => o.trim().split('\n').slice(0, 120).forEach((l) => log(`fwscan ${l.slice(0, 300)}`)));
+  p.on('error', (e) => log(`fwscan: could not run: ${e.message}`));
 }
 
 async function serveFw(req, res, url, build) {

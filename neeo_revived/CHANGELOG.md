@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.41 (2026-12-22)
+- "Find my remote", step 1: at start the add-on searches its copy of the official firmware for the dock beep
+  (sound strings, the code that loads them, the screen actions it knows) and logs what it finds (`fwscan`), with
+  the full list in data/firmware/beep-scan.json. Read only: nothing is changed or sent to a remote.
+- The default `fw_remote` lists all four remotes.
+
 ## 0.8.40 (2026-12-22)
 - Kitchen activities: Google TV 2, Security Cams, Magic Mirror, Art Mode (Google TV 1 is gone). The matrix ones are
   lit while the kitchen's output shows them (`on`). In Home Assistant: *Kitchen Security Cameras* routed input 4
