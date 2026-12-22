@@ -161,15 +161,8 @@ export const ROOMS = [
     blinds: [SHADES.kevin, SHADES.kevinBath, SHADES.topStairs],
     panels: [
       {
-        name: 'Upstairs', icon: 'room',
-        rows: [
-          { name: 'Kevin purifier', light: 'fan.kevin_bedroom' }, // fans: On / Off and a speed slider
-          { name: 'Upstairs purifier', light: 'fan.upstairs_air_purifier' },
-          { name: 'Upstairs light', light: 'light.switch_upstairs_light' },
-          { name: 'Laundry room', light: 'light.switch_laundry_room' },
-          { name: 'Rooftop stairs', light: 'light.switch_rooftop_stairs' },
-          { name: 'Attic', light: 'light.attic' }
-        ]
+        name: 'Air purifier', icon: 'purifier', state: 'fan.kevin_bedroom',
+        rows: [{ name: 'Kevin purifier', light: 'fan.kevin_bedroom' }] // On / Off and a speed slider
       }
     ]
   },

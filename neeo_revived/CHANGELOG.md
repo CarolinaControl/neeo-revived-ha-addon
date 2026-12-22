@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.23 (2026-12-22)
+- Kevin's Room: the Upstairs tile is gone (Upstairs is its own room now); an Air purifier tile in its place for
+  Kevin's purifier (on / off and speed), lit while it runs.
+
 ## 0.8.22 (2026-12-22)
 - New room: Upstairs. Lights (Upstairs light, Laundry room, Rooftop stairs, Attic, with All lights off), the top of
   the stairs shade, an Air purifier screen (on / off and speed), a Laundry screen (washer and dryer: state, what it is
