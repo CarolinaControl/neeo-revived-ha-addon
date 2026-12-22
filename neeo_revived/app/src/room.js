@@ -23,7 +23,7 @@ import { CAMERAS } from './config.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS, SECURITY } from './room-config.js';
 
-export const GUI_LAYOUT = 237; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 238; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -256,18 +256,9 @@ const roomById = Object.fromEntries(ROOMS.map((r) => [r.key, r]));
 const tvRef = (r, i) => `${r.key}-${i}`;
 const tvOf = (ref) => { const [k, i] = String(ref).split('-'); return roomById[k]?.tvs?.[Number(i)]; };
 
-// ── battery (EXPERIMENT, Dec 22) ───────────────────────────────────────
-// The remote knows its battery (its top bar shows [[tr2.battery_percentage]]) but sends it nowhere: an action does not
-// fill variables in (tried in 0.8.14: the text came through as written). A picture's address might: an 8 x 8 picture
-// in the Rooms screen's corner whose address carries the three battery variables. Its answer is a real picture, so the
-// remote keeps it and asks again only when the address changes (the battery moved a percent, or it was docked).
-export const BAT_BLANK = card({ w: 8, h: 8, ops: [] });
-// 0.8.15: a picture's address is not filled in either. 0.8.16: a hidden slider whose value is the battery: if the
-// firmware reports a change of a bound value (as it does a drag), the action arrives with the value after it.
-const BAT_PROBE = `<scrollBar value="[[tr2.battery_percentage]]" minValue="0" maxValue="100" image="slider.png" onValueChange="${TA('zzbat')}"`
-  + ` x="${W - 10}" y="0" width="8" height="4" barColor="#00000000" inactiveBarColor="#00000000"/>`;
-/** What a remote's battery picture address said (the part after bat-). */
-export function uiBattery(raw) { log(`battery ${who()}: ${raw}`); }
+// Battery (Dec 22): the remote shows its battery from its own variables ([[tr2.battery_percentage]] in its top bar)
+// but sends it nowhere. Tried and given up, each on the Rooms screen: the variables in an action (0.8.14), in a
+// picture's address (0.8.15) and as a hidden slider's value (0.8.16, its knob showed): none came back filled in.
 
 def('zhome', {
   title: 'Rooms', parent: null, room: null, keys: { ...SETTINGS },
@@ -278,7 +269,6 @@ def('zhome', {
     const h = 76, gap = 14;
     ROOMS.forEach((r, i) => out.push(picRow(P, 10 + i * (h + gap), W - 2 * P, h, ROOM_PIC[r.icon] ?? 'home', r.name, GO(`z${r.key}`, 1))));
     if (CAMS.length) out.push(picRow(P, 10 + ROOMS.length * (h + gap) + 10, W - 2 * P, h, 'cctv', SECURITY.name, GO('zsecurity', 1)));
-    out.push(BAT_PROBE);
     return out.join('');
   }
 });
@@ -888,7 +878,6 @@ export function uiAction(id) {
         return;
       }
       case 'poke': return;
-      case 'bat': uiBattery(`slider ${ctx.getStore()?.raw ?? id}`); return;
       case 'last': if (S.lastRoom && S.cur !== `z${S.lastRoom}`) S.push = GO(`z${S.lastRoom}`, 1); return;
       case 's': { const a = r?.activities?.[Number(p[2])]; if (a) call(a.id.split('.')[0], 'turn_on', {}, ent(a.id)); break; }
       case 'sc': { const s = r?.scenes?.[Number(p[2])]; if (s) call('scene', 'turn_on', {}, ent(s.id)); break; }

@@ -13,7 +13,7 @@ import { createHash } from 'node:crypto';
 import { NP_BUTTON, npScreen, npContent, npAction, npReset, npArt, npVisible } from './nowplaying.js';
 import { to4zl, picKind } from './fourzl.js';
 import { render, setCardLog } from './cards.js';
-import { nativeFonts, uiPopups, uiGuiXml, uiGuidata, uiAction, uiReset, uiTheme, uiCurrent, uiOptions, setUiLog, uiFetchStart, uiFetched, uiWarm, uiStale, uiLost, GUI_LAYOUT, DOOR_SCREEN, BAT_BLANK, uiBattery } from './ui.js';
+import { nativeFonts, uiPopups, uiGuiXml, uiGuidata, uiAction, uiReset, uiTheme, uiCurrent, uiOptions, setUiLog, uiFetchStart, uiFetched, uiWarm, uiStale, uiLost, GUI_LAYOUT, DOOR_SCREEN } from './ui.js';
 import { bus, door } from './controller.js';
 import { DOORBELL } from './config.js';
 import { fwPatchWhich, fwGate, fwBody, loadPatched, FW_PATH, FW_BUILDS, FwRefused } from './fwpatch.js';
@@ -263,16 +263,21 @@ const STARTED = Date.now();
 // then stays up for 3 minutes (no further boot) was not crash-looping. The server goes back to ours and, in the next
 // guidata answer, sends a pushAction ReloadGUI() so the remote fetches our interface by itself (a reload carries
 // ?serial, so it is not counted as a boot). At most 3 recoveries an hour; after that relay stays until a person looks.
-let guardTrip = 0, reloadPending = false;
-const recoveries = [];
+let guardTrip = 0;
+// NEEO Revived (Dec 22): the guard sends only THE LOOPING REMOTE to the brain's screens (relayed: address -> when),
+// the others stay on ours (before, the mode file went to relay and every remote fell to the brain's screens, as when
+// a new remote restarted several times while pairing). After 3 quiet minutes it comes back with a ReloadGUI().
+const relayed = new Map(), reloadFor = new Set(), recoveries = [];
+const lastBootOf = (ip) => (bootsBy.get(ip) ?? []).at(-1) ?? 0;
 setInterval(() => {
-  if (!guardTrip || Date.now() - Math.max(guardTrip, lastBoot) < 180_000) return; // 3 quiet minutes since the trip or the last boot
-  if (mode() !== 'relay') { guardTrip = 0; return; } // a person already set the mode
-  while (recoveries.length && Date.now() - recoveries[0] > 3_600_000) recoveries.shift();
-  if (recoveries.length >= 3) { log('CRASH GUARD: 3 recoveries in the last hour; staying on relay until data/brain/mode is set by hand'); guardTrip = 0; return; }
-  recoveries.push(Date.now()); guardTrip = 0;
-  try { writeFileSync(MODE, 'ours\n'); reloadPending = true; log('CRASH GUARD recovery: no boot for 3 minutes, back to ours; asking the remote to reload our interface'); }
-  catch (e) { log(`CRASH GUARD recovery could not write the mode file: ${e.message}`); }
+  for (const [ip, at] of relayed) {
+    if (Date.now() - Math.max(at, lastBootOf(ip)) < 180_000) continue; // 3 quiet minutes since the trip or its last boot
+    while (recoveries.length && Date.now() - recoveries[0] > 3_600_000) recoveries.shift();
+    if (recoveries.length >= 3) { if (relayed.get(ip) !== Infinity) log(`CRASH GUARD: 3 recoveries in the last hour; remote ${ip} stays on the brain's screens until a restart`); relayed.set(ip, Infinity); continue; }
+    recoveries.push(Date.now()); relayed.delete(ip); reloadFor.add(ip);
+    log(`CRASH GUARD recovery: remote ${ip} had no boot for 3 minutes, back to ours; asking it to reload our interface`);
+  }
+  if (!relayed.size) guardTrip = 0;
 }, 30_000).unref();
 function crashGuard(req, url) {
   if (local(req) || url.search) return;
@@ -284,9 +289,8 @@ function crashGuard(req, url) {
   // query (no boot: it kept reporting focus at once). A fetch within 30 s of a POWER hold is not counted as a boot.
   if (Date.now() - (globalThis.__neeoPwLong ?? 0) < 30_000) { log('gui_xml without a query just after POWER was held: not counted as a boot'); return; }
   if (bootLoop(Date.now(), req.socket.remoteAddress)) {
-    try { writeFileSync(MODE, 'relay\n'); } catch (e) { log(`CRASH GUARD could not write the mode file: ${e.message}`); }
-    guardTrip = Date.now();
-    log(`CRASH GUARD: remote ${req.socket.remoteAddress} booted 3 times within 3 minutes on our interface.`); log(' data/brain/mode is now "relay"; set it back to "ours" once the cause is fixed.');
+    relayed.set(req.socket.remoteAddress, Date.now()); guardTrip = Date.now();
+    log(`CRASH GUARD: remote ${req.socket.remoteAddress} booted 3 times within 3 minutes on our interface: it gets the brain's screens for 3 quiet minutes (the other remotes stay on ours)`);
     throw new Error('crash guard');
   }
 }
@@ -301,7 +305,12 @@ const uiStaleNow = () => loadedLayout !== GUI_LAYOUT || !loadedAt;
 // are the old ones until Settings > Reload, and Home says so
 let loadedLayout = (() => { try { return Number(/layout (\d+)/.exec(readFileSync(LOADED, 'utf8'))?.[1] ?? 1); } catch { return 0; } })();
 uiStale(oursLoaded && loadedLayout !== GUI_LAYOUT);
-function setLoaded(v, why) {
+// NEEO Revived (Dec 22): also per remote (loadedBy: address -> true/false). The single flag above, shared by all
+// remotes, let one remote on the brain's screens stop the screen contents of all the others.
+const loadedBy = new Map();
+const isLoaded = (ip) => loadedBy.get(ip) ?? oursLoaded;
+function setLoaded(v, why, ip) {
+  if (ip) loadedBy.set(ip, v);
   if (v && why === 'fetched gui_xml') {
     loadedLayout = GUI_LAYOUT; uiStale(false); loadedAt = Date.now();
     try { writeFileSync(LOADED, `${new Date().toISOString()} layout ${GUI_LAYOUT}\n`); } catch { /* only a hint */ }
@@ -312,8 +321,8 @@ function setLoaded(v, why) {
   log(`remote ${v ? 'has' : 'no longer has'} our interface (${why})`);
 }
 const TEST_IDS = /^zz(npon|npoff|play|prev|next|volup|voldn|mute|press|ok|menu|img)$/; // ids the test screens also send
-function oursAction(id) {
-  if (!TEST_IDS.test(id)) setLoaded(true, `action ${id}`);
+function oursAction(id, ip) {
+  if (!TEST_IDS.test(id)) setLoaded(true, `action ${id}`, ip);
   return uiAction(id);
 }
 
@@ -377,7 +386,7 @@ async function serveOurs(req, res, url) {
     // and it asks for gui_xml again every few seconds, which is not a crash (seen 2026-12-13 22:06).
     if (!away) crashGuard(req, url);
     const xml = buildOursGui(brainXml);
-    if (!local(req)) { uiReset(url.search ? 'reload' : 'boot or reconnect'); setLoaded(true, 'fetched gui_xml'); } // the remote's fresh GUI starts on Home with empty live areas
+    if (!local(req)) { uiReset(url.search ? 'reload' : 'boot or reconnect'); setLoaded(true, 'fetched gui_xml', who); } // the remote's fresh GUI starts on Home with empty live areas
     send(res, 'text/xml; charset=utf-8', gzipSync(Buffer.from(xml)), ['Vary', 'Accept-Encoding', 'Content-Encoding', 'gzip']);
     log(`ours ${who} ${req.method} ${req.url} -> our gui_xml ${xml.length}B ${Date.now() - t0}ms`);
     return true;
@@ -387,23 +396,15 @@ async function serveOurs(req, res, url) {
     if (!local(req)) lastPoll = Date.now();
     const brain = dropStalePush(await brainGuidata(url.pathname));
     // from this machine: a look at one screen's content (?zzpeek=<name>) that leaves the remote's state alone
-    const ours = local(req) ? uiGuidata({ peek: url.searchParams.get('zzpeek') ?? (uiCurrent() === 'sys' ? 'home' : uiCurrent()) }) : oursLoaded ? uiGuidata() : '';
+    const ours = local(req) ? uiGuidata({ peek: url.searchParams.get('zzpeek') ?? (uiCurrent() === 'sys' ? 'home' : uiCurrent()) }) : isLoaded(who) ? uiGuidata() : '';
     // auto-recovery: once, a reload of the whole interface (the remote then fetches our gui_xml)
-    const reload = !local(req) && reloadPending && !oursLoaded ? `<pushAction actionID="${Date.now()}" callback="ReloadGUI()" />` : '';
-    if (reload) { reloadPending = false; log('CRASH GUARD recovery: ReloadGUI() sent to the remote'); }
+    const reload = !local(req) && reloadFor.has(who) && !isLoaded(who) ? `<pushAction actionID="${Date.now()}" callback="ReloadGUI()" />` : '';
+    if (reload) { reloadFor.delete(who); log(`CRASH GUARD recovery: ReloadGUI() sent to remote ${who}`); }
     const body = Buffer.from(checkGuidata(brain.replace(PUSH_RE, reload ? '' : '$&').replace(/<\/update>\s*$/, reload + ours + '</update>')));
     // round 9: a screen's layout is sent once, so an answer that never left must not count as sent
     if (!local(req) && ours) res.once('close', () => { if (!res.writableFinished) { try { uiLost(); } catch { /* only a resend */ } } });
     send(res, 'text/xml; charset=utf-8', body);
     log(`ours ${who} ${req.method} ${req.url} -> guidata ${body.length}B [${uiCurrent()}]${/<screenContent id="z/.test(ours) ? ' +content' : ''} ${Date.now() - t0}ms`);
-    return true;
-  }
-  // NEEO Revived (Dec 2026): the battery picture (room.js BAT_PROBE): note what its address says, answer a blank picture
-  const bt = url.pathname.match(/^\/neeo\/c\/bat-(.*)$/);
-  if (bt) {
-    try { uiBattery(decodeURIComponent(bt[1])); } catch { uiBattery(bt[1]); }
-    const blank = await render(String(BAT_BLANK).split('/').pop()).catch(() => null);
-    if (blank) send(res, 'application/x-lzip', blank.z); else notFound(res);
     return true;
   }
   const c = url.pathname.match(/^\/neeo\/c\/([0-9a-f]{16})$/);
@@ -436,7 +437,7 @@ async function serveOurs(req, res, url) {
   }
   const su = url.pathname.match(/^\/shorturl\/(zz.*)$/);
   if (su) {
-    oursAction(su[1]);
+    oursAction(su[1], req.socket.remoteAddress);
     send(res, 'text/html; charset=utf-8', Buffer.from('OK'));
     log(`ours ${who} action ${su[1]} via http`);
     return true;
@@ -530,8 +531,12 @@ async function handle(req, res) {
     if (build && await serveFw(req, res, url, build)) return;
   }
   let m = mode();
-  // auto-recovery: a boot while relaying after a trip restarts the 3 quiet minutes
-  if (guardTrip && req.method === 'GET' && url.pathname === '/projects/home/tr2/gui_xml' && !url.search && !local(req)) lastBoot = Date.now();
+  // a remote the crash guard sent to the brain's screens: relayed, while the others get ours
+  if (m === 'ours' && !local(req) && relayed.has(req.socket.remoteAddress)) {
+    m = 'relay';
+    // auto-recovery: a boot while relaying after a trip restarts its 3 quiet minutes
+    if (req.method === 'GET' && url.pathname === '/projects/home/tr2/gui_xml' && !url.search) bootLoop(Date.now(), req.socket.remoteAddress);
+  }
   // from this machine only: ?zzmode=relay|test|ours answers one request in that mode, to check a mode before the
   // remote is switched to it
   if (local(req) && url.searchParams.has('zzmode')) {
@@ -546,7 +551,7 @@ async function handle(req, res) {
     if (res.headersSent) return;
   }
   // the remote is being given a gui_xml that is not ours (relay, test, or ours failed and fell back)
-  if (!local(req) && url.pathname === '/projects/home/tr2/gui_xml' && m !== 'test') setLoaded(false, `gui_xml in mode ${m}`);
+  if (!local(req) && url.pathname === '/projects/home/tr2/gui_xml' && m !== 'test') setLoaded(false, `gui_xml in mode ${m}`, req.socket.remoteAddress);
   relayHttp(req, res);
 }
 
@@ -602,12 +607,12 @@ export function startBrain() {
   udp.on('message', (msg, from) => {
     const text = msg.toString('utf8');
     const id = text.trim().split('/').pop();
-    const m = mode();
+    const m = mode() === 'ours' && relayed.has(from.address) ? 'relay' : mode();
     // the poke (KNOWLEDGE 8f) arrives every ~2 s while the remote is awake: log the first and then every 20th
     if (id !== 'zzpoke') log(`udp ${from.address}:${from.port} ${JSON.stringify(text.slice(0, 300))}`);
     else if (pokes++ % 20 === 0) log(`udp ${from.address} zzpoke (#${pokes}, logged every 20th)`);
     // TriggerAction ids starting zz are ours and never reach the brain
-    if (/^zz/.test(id) && (m === 'ours' || m === 'test')) { if (m === 'ours') oursAction(id); else npAction(id); return; }
+    if (/^zz/.test(id) && (m === 'ours' || m === 'test')) { if (m === 'ours') oursAction(id, from.address); else npAction(id); return; }
     out.send(msg, 3201, REAL_BRAIN);
   });
   udp.on('error', (e) => console.warn('[brain] :3201', e.message));

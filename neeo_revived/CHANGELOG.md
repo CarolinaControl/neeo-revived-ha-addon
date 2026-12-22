@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.17 (2026-12-22)
+- Crash guard per remote: a remote that restarts 3 times within 3 minutes (as a new one does while pairing) gets the
+  Brain's own screens for 3 quiet minutes and then a ReloadGUI(); the other remotes stay on ours. Before, the whole
+  add-on went to relay and every remote fell to the Brain's screens.
+- "Our interface is loaded" is kept per remote too: one remote on the Brain's screens no longer leaves the others
+  without screen contents.
+- Battery experiments removed (the remote fills its battery variables only into its own top bar; the white dots
+  on the Rooms screen were the test slider's knob).
+
 ## 0.8.16 (2026-12-22)
 - Battery experiment, third try: the picture's address arrived unfilled too. Now a hidden slider on the Rooms
   screen bound to the battery percentage; if the remote reports its change, the add-on logs `battery <ip>: slider ...`.
