@@ -154,8 +154,8 @@ const nameLink = (x, y, w, h, label, click) =>
 const MAX_LIGHTS = 6; // rows on a Lights screen (each light's own screen too)
 // Dec 22: a quick drag to the end sent no value, or one short of it (3 of 0, 97 of 100): the firmware reports the value
 // while the knob moves, not where it is let go. onRelease (a slider attribute the firmware reads, REMOTE-ASSETS) sends
-// the same action with .r added, to see whether it carries the final value; sliderRaw also takes 2 or less as 0 and
-// 98 or more as 100.
+// the same action with .r added, to see whether it carries the final value; sliderRaw also takes 1 or less as 0 and
+// 99 or more as 100.
 const slider = (x, y, w, key, change) => `<scrollBar value="[[${key}]]" minValue="0" maxValue="100" image="slider.png" onValueChange="${esc(change)}" onRelease="${esc(change.replace(/'\)$/, ".r')"))}" x="${x}" y="${y}" width="${w}" height="4" barColor="${A(c.amber)}" inactiveBarColor="${A(c.track)}"/>`;
 const label = (y, s) => text(P, y, W - 2 * P, 22, s.toUpperCase(), { color: c.ink2 });
 const bar = (x, y, w, h, pct) => `<progressBar progressBarColor="${A(c.amber)}" backgroundColor="${A(c.track)}" frameColor="${A(c.track)}" x="${x}" y="${y}" height="${h}" width="${w}" value="${Math.max(0, Math.min(100, Math.round(pct)))}"/>`;
@@ -853,7 +853,7 @@ function sliderRaw(raw, via) {
   if (!vm) return;
   const r = roomById[m[3]], shade = m[2] === 'sh';
   let knob = Math.max(0, Math.min(100, Math.round(Number(vm[0]))));
-  if (knob <= 2) knob = 0; else if (knob >= 98) knob = 100; // a drag to the end often stops just short of it
+  if (knob <= 1) knob = 0; else if (knob >= 99) knob = 100; // a drag to the end often stops just short of it
   if (m[2] === 'sn') { // a panel row: a number over its range, or a light's brightness
     const row = panelRow(r, Number(m[4])), id = row?.number ?? row?.light;
     if (!id) return;
