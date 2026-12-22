@@ -8,6 +8,7 @@
 //   lights: { id, name } (up to 6; 5 fit beside 6 scenes); id may be a list: several lights as one row,
 //     or a fan (fan.*): On / Off and a speed slider, scenes: { id, name } (at most 8), allOff: lights "All lights off" switches off;
 //   scenesAllOff: false drops the All off button beside the scenes on the Lights screen
+//   fans: { id, name } (at most 2): ceiling fans on the room's Climate screen, On / Off and a speed slider
 //   keysTv: index of a TV that gets the remote's TV keys on every screen of the room (optional)
 //   blinds: { id, name } (at most 8), toggles: extra tiles that toggle one entity { id, name, icon }
 //   panels: extra tiles that open a screen of rows { name, icon, state (lights the tile), rows, note }; a row is
@@ -170,7 +171,6 @@ export const ROOMS = [
     lights: [
       { id: 'light.kevin_bedroom', name: 'Bedroom' },
       { id: 'light.hue_color_lamp_1', name: 'Bedside lamp' },
-      { id: 'fan.kevin_ceiling_fan', name: 'Ceiling fan' }, // a fan: On / Off and a speed slider
       { id: 'light.kevin_bathroom', name: 'Kevin Bathroom' } // the Kevin Bathroom group: shower and bathroom lights
     ],
     allOff: ['light.kevin_bedroom', 'light.hue_color_lamp_1', 'light.hue_color_downlight_1_8', 'light.kevin_bathroom', 'light.switch_kevinclosetlight'],
@@ -184,14 +184,11 @@ export const ROOMS = [
       { id: 'scene.kevin_bedroom_chinatown', name: 'Red' }
     ],
     blinds: [SHADES.kevin, SHADES.kevinBath, SHADES.topStairs],
+    fans: [{ id: 'fan.kevin_ceiling_fan', name: 'Ceiling fan' }], // on the Climate screen
     panels: [
       {
-        name: 'Air & fan', icon: 'purifier', active: [['fan.kevin_bedroom', ['on']], ['fan.kevin_ceiling_fan', ['on']]],
-        rows: [
-          { name: 'Kevin purifier', light: 'fan.kevin_bedroom' }, // On / Off and a speed slider
-          vesyncStats('kevin_bedroom_purifier'),
-          { name: 'Ceiling fan', light: 'fan.kevin_ceiling_fan' }
-        ]
+        name: 'Air purifier', icon: 'purifier', state: 'fan.kevin_bedroom',
+        rows: [{ name: 'Kevin purifier', light: 'fan.kevin_bedroom' }, vesyncStats('kevin_bedroom_purifier')] // On / Off, speed, the air
       }
     ]
   },
@@ -265,6 +262,7 @@ export const ROOMS = [
     ],
     scenesAllOff: false,
     blinds: [SHADES.driveway, SHADES.frontDoor, SHADES.dining, SHADES.kitchen],
+    fans: [{ id: 'fan.living_room_ceiling_fan', name: 'Ceiling fan' }], // on the Climate screen
     panels: [
       {
         name: 'Ambilight', icon: 'lamp', state: 'switch.tv_ambilight',
@@ -276,12 +274,8 @@ export const ROOMS = [
         note: 'Warm white shows when Ambilight is off'
       },
       {
-        name: 'Air & fan', icon: 'purifier', active: [['fan.living_room_ceiling_fan', ['on']], [`fan.${SAMSUNG_AIR}`, ['on']]],
-        rows: [
-          { name: 'Ceiling fan', light: 'fan.living_room_ceiling_fan' },
-          { name: 'Air purifier', fan: `fan.${SAMSUNG_AIR}`, presets: true }, // the Samsung has modes, no speeds
-          samsungStats
-        ]
+        name: 'Air purifier', icon: 'purifier', state: `fan.${SAMSUNG_AIR}`,
+        rows: [{ name: 'Samsung purifier', fan: `fan.${SAMSUNG_AIR}`, presets: true }, samsungStats] // modes, no speeds
       }
     ]
   },

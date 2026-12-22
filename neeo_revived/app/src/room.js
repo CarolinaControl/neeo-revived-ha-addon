@@ -23,7 +23,7 @@ import { CAMERAS } from './config.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS, SECURITY } from './room-config.js';
 
-export const GUI_LAYOUT = 245; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 246; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -411,7 +411,7 @@ for (const r of ROOMS) {
   (r.lights ?? []).slice(0, MAX_LIGHTS).forEach((l, i) => def(`z${r.key}_light${i}`, { title: l.name, parent: `z${r.key}_lights`, room: r.key, keys: { ...roomKeys, ...tvAll }, body: () => lightBody(r, i) }));
   (r.panels ?? []).forEach((pn, j) => def(`z${r.key}_p${j}`, { title: pn.name, parent: `z${r.key}`, room: r.key, keys: { ...roomKeys, ...tvAll }, body: () => panelBody(r, j) }));
   if (r.blinds?.length) def(`z${r.key}_blinds`, { title: r.blinds.length > 4 ? 'All blinds' : `${r.name} blinds`, parent: `z${r.key}`, room: r.key, keys: { ...roomKeys, ...tvAll }, body: () => blindsBody(r) });
-  def(`z${r.key}_climate`, { title: 'Climate', parent: `z${r.key}`, room: r.key, keys: { ...roomKeys, ...climateKeys(), ...tvAll }, body: climateBody });
+  def(`z${r.key}_climate`, { title: 'Climate', parent: `z${r.key}`, room: r.key, keys: { ...roomKeys, ...climateKeys(), ...tvAll }, body: () => climateBody(r) });
 }
 
 function tvBody(r, i) {
@@ -545,7 +545,8 @@ function lightsBody(r) {
 }
 // ── panels: a screen of switches, number sliders and lights (e.g. a TV's ambient light) ─────────
 // A row's slider id is zzsn.<room>.<panel * 10 + row>; its knob variable k.sn.<room>.<same>.
-const panelRow = (r, n) => (n >= 900 ? { number: r?.tvs?.[Math.floor((n - 900) / 10)]?.modes?.[n % 10]?.number?.id } : r?.panels?.[Math.floor(n / 10)]?.rows?.[n % 10]);
+const FAN_SN = 950; // a Climate screen's fans: row 950 + i, an On / Off and a speed slider like a panel's light row
+const panelRow = (r, n) => (n >= FAN_SN ? (r?.fans?.[n - FAN_SN] ? { light: r.fans[n - FAN_SN].id } : undefined) : n >= 900 ? { number: r?.tvs?.[Math.floor((n - 900) / 10)]?.modes?.[n % 10]?.number?.id } : r?.panels?.[Math.floor(n / 10)]?.rows?.[n % 10]);
 const numRange = (id) => { const lo = Number(at(id, 'min') ?? 0), hi = Number(at(id, 'max') ?? 100); return hi > lo ? [lo, hi] : [0, 100]; };
 const numKnob = (id) => {
   const o = setLevels.get(id);
@@ -717,7 +718,7 @@ function blindsBody(r) {
 function climateKeys() {
   return { UP: { p: TA('zzc.0.up') }, DOWN: { p: TA('zzc.0.down') } };
 }
-function climateBody() {
+function climateBody(r) {
   const out = [];
   CLIMATES.slice(0, 2).forEach((cl, i) => {
     const y = 6 + i * 226, id = cl.id, mode = st(id), off = mode === 'off' || mode === 'unavailable';
@@ -734,7 +735,17 @@ function climateBody() {
     const names = { off: 'Off', heat: 'Heat', cool: 'Cool', heat_cool: 'Auto', auto: 'Auto', dry: 'Dry', fan_only: 'Fan' };
     out.push(row(y + 146, 56, modes.map((m) => ({ label: names[m] ?? m, click: TA(`zzc.${i}.mode.${m}`), on: m === mode, font: 'small' }))));
   });
-  out.push(text(P, 466, W - 2 * P, 24, `Keys: up and down for ${CLIMATES[0].name}, CH changes room`, { color: c.ink2 }));
+  // the room's ceiling fans: On / Off and a speed slider
+  let y = 452;
+  (r?.fans ?? []).slice(0, 2).forEach((f, i) => {
+    const n = FAN_SN + i, p = levelOf(f.id), on = isOn(f.id), off = st(f.id) === 'unavailable';
+    out.push(text(P, y + 4, 230, 30, f.name, { font: 'normal', color: c.ink0 }));
+    out.push(text(P + 230, y + 4, 106, 30, off ? 'offline' : p ? `${p}%` : 'off', { font: 'normal', color: on ? c.amber : c.ink2, align: 'Right' }));
+    out.push(btn(W - P - 100, y, 100, 40, on ? 'On' : 'Off', TA(`zzpt.${r.key}.${n}`), { on, font: 'small' }));
+    out.push(slider(40, y + 64, W - 80, `k.sn.${r.key}.${n}`, TA(`zzsn.${r.key}.${n}`)));
+    y += 104;
+  });
+  out.push(text(P, (r?.fans ?? []).length ? Math.min(y + 4, H - 28) : 466, W - 2 * P, 24, `Keys: up and down for ${CLIMATES[0].name}, CH changes room`, { color: c.ink2 }));
   return out.join('');
 }
 export const screenNames = () => Object.keys(SCREENS);
@@ -861,6 +872,8 @@ function sliderVars(id) {
     const r = roomById[one[1]], l = r?.lights?.[Number(one[2])];
     return l ? [[`k.sl.${r.key}.${one[2]}`, levelOf(l.id)], ...(hasCt(l.id) ? [[`k.st.${r.key}.${one[2]}`, tonePos(l.id)]] : [])] : [];
   }
+  const cm = /^z([a-z0-9]+)_climate$/.exec(id);
+  if (cm) { const r = roomById[cm[1]]; return (r?.fans ?? []).slice(0, 2).map((f, i) => [`k.sn.${r.key}.${FAN_SN + i}`, levelOf(f.id)]); }
   const mm = /^z([a-z0-9]+)_tv(\d+)_m(\d+)$/.exec(id);
   if (mm) {
     const r = roomById[mm[1]], i = Number(mm[2]), k = Number(mm[3]), nm = r?.tvs?.[i]?.modes?.[k]?.number;

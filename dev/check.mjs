@@ -158,8 +158,8 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
   const seen = room.remotes().map((x) => x.who);
   if (!seen.includes('127.0.0.2') || !seen.includes('127.0.0.3')) fail(`two remotes: seen ${seen.join(', ')}`);
   // a slider's value after its id, however the remote sends it
-  for (const [from, raw] of [['127.0.0.2', 'zzsl.kevin.1/42'], ['127.0.0.2', 'zzsl.kevin.2?value=7']]) await send(from, raw);
-  await get('127.0.0.2', '/act?id=zzsl.kevin.3/63');
+  for (const [from, raw] of [['127.0.0.2', 'zzsl.kevin.1/42'], ['127.0.0.2', 'zzsl.kevin.2?value=63']]) await send(from, raw);
+  await get('127.0.0.2', '/act?id=zzsn.kevin.950/7'); // the ceiling fan on Kevin's Climate screen
   await send('127.0.0.2', 'zzsh.front.4?value=33.6');
   await send('127.0.0.2', 'zzst.kevin.0?value=100');
   await new Promise((r) => setTimeout(r, 30));
