@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.19 (2026-12-22)
+- Sliders dragged to the end: a value of 2 or less counts as 0 and 98 or more as 100 (a quick drag stopped at 3 or
+  97). Sliders also send their action when let go (onRelease, logged as "(release)"), to find out whether the
+  firmware reports the final position there; a quick drag sometimes sent nothing at all.
+
 ## 0.8.18 (2026-12-22)
 From upstream danieledge/neeo (Dec 19-21), the parts that fit this add-on:
 - Slides between screens take 150 ms (was the firmware's 350).

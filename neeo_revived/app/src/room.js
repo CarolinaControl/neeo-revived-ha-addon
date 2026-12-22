@@ -23,7 +23,7 @@ import { CAMERAS } from './config.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS, SECURITY } from './room-config.js';
 
-export const GUI_LAYOUT = 239; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 240; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -152,7 +152,11 @@ const nameLink = (x, y, w, h, label, click) =>
 // The position goes through a variable, as the stock brain does it (a plain number is not kept: the knob sat at 0):
 // value="[[k.sl.<room>.<i>]]" here, and <element key="k.sl.<room>.<i>">57</element> in guidata (sliderVars).
 const MAX_LIGHTS = 6; // rows on a Lights screen (each light's own screen too)
-const slider = (x, y, w, key, change) => `<scrollBar value="[[${key}]]" minValue="0" maxValue="100" image="slider.png" onValueChange="${esc(change)}" x="${x}" y="${y}" width="${w}" height="4" barColor="${A(c.amber)}" inactiveBarColor="${A(c.track)}"/>`;
+// Dec 22: a quick drag to the end sent no value, or one short of it (3 of 0, 97 of 100): the firmware reports the value
+// while the knob moves, not where it is let go. onRelease (a slider attribute the firmware reads, REMOTE-ASSETS) sends
+// the same action with .r added, to see whether it carries the final value; sliderRaw also takes 2 or less as 0 and
+// 98 or more as 100.
+const slider = (x, y, w, key, change) => `<scrollBar value="[[${key}]]" minValue="0" maxValue="100" image="slider.png" onValueChange="${esc(change)}" onRelease="${esc(change.replace(/'\)$/, ".r')"))}" x="${x}" y="${y}" width="${w}" height="4" barColor="${A(c.amber)}" inactiveBarColor="${A(c.track)}"/>`;
 const label = (y, s) => text(P, y, W - 2 * P, 22, s.toUpperCase(), { color: c.ink2 });
 const bar = (x, y, w, h, pct) => `<progressBar progressBarColor="${A(c.amber)}" backgroundColor="${A(c.track)}" frameColor="${A(c.track)}" x="${x}" y="${y}" height="${h}" width="${w}" value="${Math.max(0, Math.min(100, Math.round(pct)))}"/>`;
 /** n buttons in a row across the page (or from x0, w0). */
@@ -844,10 +848,12 @@ function sliderRaw(raw, via) {
   if (!m) return;
   const after = raw.slice(m.index + m[1].length);
   const vm = /-?\d+(?:\.\d+)?/.exec(after);
-  if (sliderLogs++ < 20) log(`slider ${via} raw ${JSON.stringify(raw.slice(0, 200))} -> ${m[1]} value ${vm ? vm[0] : 'none'}`);
+  const release = /^\.r\b/.test(after);
+  if (release || sliderLogs++ < 40) log(`slider ${via} raw ${JSON.stringify(raw.slice(0, 200))} -> ${m[1]}${release ? ' (release)' : ''} value ${vm ? vm[0] : 'none'}`);
   if (!vm) return;
   const r = roomById[m[3]], shade = m[2] === 'sh';
-  const knob = Math.max(0, Math.min(100, Math.round(Number(vm[0]))));
+  let knob = Math.max(0, Math.min(100, Math.round(Number(vm[0]))));
+  if (knob <= 2) knob = 0; else if (knob >= 98) knob = 100; // a drag to the end often stops just short of it
   if (m[2] === 'sn') { // a panel row: a number over its range, or a light's brightness
     const row = panelRow(r, Number(m[4])), id = row?.number ?? row?.light;
     if (!id) return;
