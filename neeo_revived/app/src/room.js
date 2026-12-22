@@ -23,7 +23,7 @@ import { CAMERAS } from './config.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS, SECURITY } from './room-config.js';
 
-export const GUI_LAYOUT = 233; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 234; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -77,7 +77,7 @@ const iconRow = (y, h, icon, name, click) => iconBtn(P, y, h, icon, click) + btn
 
 // Pictures (cards.js draws them, brain.js serves them at neeo/c/<hash>): icon and text in one button, which the
 // firmware's own button cannot do (its icon always sits above its text). Lucide icons the upstream set lacks:
-const PIC_ICONS = { bed: 'bed-double', sofa: 'sofa', kitchen: 'cooking-pot', door: 'door-open', thermometer: 'thermometer', cctv: 'cctv' };
+const PIC_ICONS = { bed: 'bed-double', sofa: 'sofa', kitchen: 'cooking-pot', door: 'door-open', thermometer: 'thermometer', cctv: 'cctv', blinds: 'blinds' };
 {
   const dir = path.join(path.dirname(createRequire(import.meta.url).resolve('lucide-static/package.json')), 'icons');
   for (const [ours, lucide] of Object.entries(PIC_ICONS)) {
@@ -97,8 +97,20 @@ function picRow(x, y, w, h, icon, name, click) {
     + ` backgroundColor="${A(c.surface)}" activeBackgroundColor="${A(c.lit)}" edgeRadius="18"/>`;
 }
 const ROOM_PIC = { bed: 'bed', sofa: 'sofa', kitchen: 'kitchen', home: 'door' };
+/** A tile drawn as a picture (an icon the remote's own font lacks): the icon above its label, centred, like tile(). */
+function picTile(x, y, w, h, icon, name, click) {
+  const z = Math.min(38, Math.round(h * 0.3));
+  const url = card({ w, h, ops: [
+    { o: 'i', n: icon, x: Math.round((w - z) / 2), y: Math.round(h * 0.26), z, c: c.ink0 },
+    { o: 't', x: Math.round(w / 2), y: Math.round(h * 0.73), w: w - 16, s: name, z: 17, wt: 400, c: c.ink0, a: 'middle' }
+  ] });
+  return `<button image="${url}" placeholderText="${esc(asc(name) || '.')}" placeholderTextColor="${A(c.ink2)}" onClick="${esc(click)}" x="${x}" y="${y}" width="${w}" height="${h}"`
+    + ` backgroundColor="${A(c.surface)}" activeBackgroundColor="${A(c.lit)}" edgeRadius="18"/>`;
+}
+const PIC_TILES = new Set(['blinds']);
 /** A native button with a 58 px glyph and a label under it. */
 function tile(x, y, w, h, icon, label, click, { on = false } = {}) {
+  if (PIC_TILES.has(icon) && !on) return picTile(x, y, w, h, icon, label, click);
   const bg = on ? c.amber : c.surface, fg = on ? c.amberInk : c.ink0;
   return `<button x="${x}" y="${y}" height="${h}" width="${w}" onClick="${esc(click)}" backgroundColor="${A(bg)}" activeBackgroundColor="${A(on ? mix(c.amber, '#000000', 0.15) : c.lit)}" edgeRadius="18"`
     + ` icoFont="symbol" icoChar="#${SYMBOL[icon] ?? SYMBOL.room}" icoColor="${A(fg)}" activeIcoColor="${A(fg)}"`
@@ -360,7 +372,7 @@ for (const r of ROOMS) {
       const tiles = [
         ...(r.tvs ?? []).map((t, i) => [ 'tv', t.name, GO(`z${r.key}_tv${i}`, 1), st(t.media) === 'on' ]),
         ...(r.lights?.length ? [['light', 'Lights', GO(`z${r.key}_lights`, 1), lit]] : []),
-        ...(r.blinds?.length ? [['open', r.blinds.length > 4 ? 'All blinds' : 'Blinds', GO(`z${r.key}_blinds`, 1), false]] : []),
+        ...(r.blinds?.length ? [['blinds', r.blinds.length > 4 ? 'All blinds' : 'Blinds', GO(`z${r.key}_blinds`, 1), false]] : []),
         ['thermostat', 'Climate', GO(`z${r.key}_climate`, 1), false],
         ...(r.toggles ?? []).map((t, i) => [t.icon ?? 'room', `${t.name} ${isOn(t.id) ? 'on' : 'off'}`, TA(`zzg.${r.key}.${i}`), isOn(t.id)]),
         ...(r.panels ?? []).map((pn, j) => [pn.icon ?? 'room', pn.state ? `${pn.name} ${isOn(pn.state) ? 'on' : 'off'}` : pn.name, GO(`z${r.key}_p${j}`, 1), pn.state ? isOn(pn.state) : false])

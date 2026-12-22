@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.12 (2026-12-21)
+- Blinds tiles in every room: a real roller-blind icon (Lucide `blinds`), drawn as a picture like the Rooms list,
+  since the remote's own icon font has none. Icon and label sized to match the other tiles.
+
 ## 0.8.11 (2026-12-21)
 - Frame 65 screen: a small "Sound / picture mode" heading over the two mode buttons (all buttons now 73 px tall).
 
