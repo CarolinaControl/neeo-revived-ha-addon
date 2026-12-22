@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.24 (2026-12-22)
+- Frame 65 picture mode: Entertainment left off the list; a Backlight slider under the modes (0 to 50, the TV's
+  own range). A mode list can now carry a slider (`modes[].number`).
+
 ## 0.8.23 (2026-12-22)
 - Kevin's Room: the Upstairs tile is gone (Upstairs is its own room now); an Air purifier tile in its place for
   Kevin's purifier (on / off and speed), lit while it runs.

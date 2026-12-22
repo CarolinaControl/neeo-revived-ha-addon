@@ -638,7 +638,8 @@
     "standard",
     "movie",
     "filmmaker_mode",
-    "eco"
+    "eco",
+    "entertainment"
    ]
   }
  },
@@ -801,5 +802,14 @@
  "binary_sensor.p1s_01p00c531900353_hms_errors": {
   "state": "off",
   "attributes": {}
+ },
+ "number.kevin_bedroom_65_frame_tv_backlight": {
+  "state": "50",
+  "attributes": {
+   "min": 0,
+   "max": 50,
+   "step": 1,
+   "friendly_name": "65 Frame TV Backlight"
+  }
  }
 }

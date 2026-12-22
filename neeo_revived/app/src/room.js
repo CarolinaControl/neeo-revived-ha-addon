@@ -23,7 +23,7 @@ import { CAMERAS } from './config.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS, SECURITY } from './room-config.js';
 
-export const GUI_LAYOUT = 243; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 244; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -493,18 +493,29 @@ const MODE_NAMES = {
 const modeName = (o) => MODE_NAMES[o] ?? String(o ?? '').replace(/_/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase());
 const modeOptions = (m) => (Array.isArray(at(m.id, 'options')) ? at(m.id, 'options').filter((o) => !(m.hide ?? []).includes(o)).slice(0, 12) : []);
 /** A TV's mode list (e.g. sound mode): the current one lit, a tap selects another. */
+// a mode screen's slider (m.number) goes through the panel sliders' zzsn action with row number 900 + tv * 10 + mode
+const MODE_SN = 900;
+const modeSn = (i, k) => MODE_SN + i * 10 + k;
 function modeBody(r, i, k) {
   const tv = r.tvs[i], m = tv.modes[k], ref = tvRef(r, i), cur = st(m.id), opts = modeOptions(m);
   const out = [];
   let y = 6;
   const off = !opts.length || ['unavailable', 'unknown'].includes(cur) || st(tv.media) !== 'on';
   out.push(text(P, y, W - 2 * P, 26, off ? `${tv.name} is off` : `Now: ${modeName(cur)}`, { font: 'normal', color: off ? c.ink2 : c.ink0 })); y += 40;
+  const numH = m.number ? 120 : 0; // the slider's room at the bottom
   if (opts.length) {
     // two a row, as tall as the screen allows (up to 150 px); large type when every name is short
-    const gap = 14, rows = Math.ceil(opts.length / 2), bh = Math.max(72, Math.min(150, Math.floor((H - y - 8 + gap) / rows) - gap));
+    const gap = 14, rows = Math.ceil(opts.length / 2), bh = Math.max(72, Math.min(150, Math.floor((H - y - 8 - numH + gap) / rows) - gap));
     const font = opts.every((o) => modeName(o).length <= 12) ? 'large' : 'normal';
-    const [g] = grid(y, bh, opts.map((o, j) => ({ label: modeName(o), click: TA(`zzt.${ref}.mode.${k}.${j}`), on: o === cur, font })), 2, gap);
-    out.push(g);
+    const [g, ny] = grid(y, bh, opts.map((o, j) => ({ label: modeName(o), click: TA(`zzt.${ref}.mode.${k}.${j}`), on: o === cur, font })), 2, gap);
+    out.push(g); y = ny;
+  }
+  if (m.number) {
+    const id = m.number.id, v = Number(st(id)), unit = at(id, 'unit_of_measurement') ?? '', n = modeSn(i, k);
+    y += 30;
+    out.push(text(P, y, 300, 30, m.number.name, { font: 'normal', color: c.ink0 }));
+    out.push(text(W - P - 120, y, 120, 30, st(id) === 'unavailable' || !isFinite(v) ? 'offline' : `${Math.round(v)}${unit}`, { font: 'normal', color: c.ink2, align: 'Right' }));
+    out.push(slider(40, y + 60, W - 80, `k.sn.${r.key}.${n}`, TA(`zzsn.${r.key}.${n}`)));
   }
   return out.join('');
 }
@@ -534,7 +545,7 @@ function lightsBody(r) {
 }
 // ── panels: a screen of switches, number sliders and lights (e.g. a TV's ambient light) ─────────
 // A row's slider id is zzsn.<room>.<panel * 10 + row>; its knob variable k.sn.<room>.<same>.
-const panelRow = (r, n) => r?.panels?.[Math.floor(n / 10)]?.rows?.[n % 10];
+const panelRow = (r, n) => (n >= 900 ? { number: r?.tvs?.[Math.floor((n - 900) / 10)]?.modes?.[n % 10]?.number?.id } : r?.panels?.[Math.floor(n / 10)]?.rows?.[n % 10]);
 const numRange = (id) => { const lo = Number(at(id, 'min') ?? 0), hi = Number(at(id, 'max') ?? 100); return hi > lo ? [lo, hi] : [0, 100]; };
 const numKnob = (id) => {
   const o = setLevels.get(id);
@@ -810,6 +821,11 @@ function sliderVars(id) {
   if (one) {
     const r = roomById[one[1]], l = r?.lights?.[Number(one[2])];
     return l ? [[`k.sl.${r.key}.${one[2]}`, levelOf(l.id)], ...(hasCt(l.id) ? [[`k.st.${r.key}.${one[2]}`, tonePos(l.id)]] : [])] : [];
+  }
+  const mm = /^z([a-z0-9]+)_tv(\d+)_m(\d+)$/.exec(id);
+  if (mm) {
+    const r = roomById[mm[1]], i = Number(mm[2]), k = Number(mm[3]), nm = r?.tvs?.[i]?.modes?.[k]?.number;
+    return nm ? [[`k.sn.${r.key}.${modeSn(i, k)}`, numKnob(nm.id)]] : [];
   }
   const pm = /^z([a-z0-9]+)_p(\d+)$/.exec(id);
   if (pm) {
