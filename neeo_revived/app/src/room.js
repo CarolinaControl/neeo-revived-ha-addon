@@ -23,7 +23,7 @@ import { CAMERAS } from './config.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS, SECURITY } from './room-config.js';
 
-export const GUI_LAYOUT = 230; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 231; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -379,6 +379,11 @@ for (const r of ROOMS) {
     // a 'big' TV screen has no power button: POWER on the remote turns this TV off
     keys: { ...tvKeys(tvRef(r, i), tv), ...(tv.layout === 'big' ? { POWER: { r: TA(`zzt.${tvRef(r, i)}.off`), lp: "ShowPopup('PowerOffConfirm')" } } : {}) }
   }));
+  // a TV's mode lists (sound mode, picture mode): one screen each, reached from the TV screen
+  (r.tvs ?? []).forEach((tv, i) => (tv.modes ?? []).forEach((m, k) => def(`z${r.key}_tv${i}_m${k}`, {
+    title: `${tv.name} ${m.name.toLowerCase()}`, parent: `z${r.key}_tv${i}`, room: r.key, body: () => modeBody(r, i, k),
+    keys: { ...tvKeys(tvRef(r, i), tv), POWER: { r: TA(`zzt.${tvRef(r, i)}.off`), lp: "ShowPopup('PowerOffConfirm')" } }
+  })));
   if (r.lights?.length) def(`z${r.key}_lights`, { title: `${r.name} lights`, parent: `z${r.key}`, room: r.key, keys: { ...roomKeys, ...tvAll }, body: () => lightsBody(r) });
   // every light (of the first four) gets its own screen; the Lights list links to it when the light has white tones or colour
   (r.lights ?? []).slice(0, MAX_LIGHTS).forEach((l, i) => def(`z${r.key}_light${i}`, { title: l.name, parent: `z${r.key}_lights`, room: r.key, keys: { ...roomKeys, ...tvAll }, body: () => lightBody(r, i) }));
@@ -440,10 +445,35 @@ function tvBigBody(r, i) {
   ];
   const [x, ny] = grid(y, 104, big, 2, G);
   out.push(x); y = ny + 8;
+  if (tv.modes?.length) {
+    out.push(row(y, 56, tv.modes.map((m, k) => ({ label: `${m.name}  >`, click: GO(`z${r.key}_tv${i}_m${k}`, 1), font: 'small' })), G));
+    y += 56 + 12;
+  }
   if (tv.matrix) {
     out.push(label(y, `Matrix source (output ${tv.matrix.output})`)); y += 26;
     const [m] = grid(y, 62, Object.entries(MATRIX.sources).map(([n, name]) => ({ label: name, click: TA(`zzm.${ref}.${n}`), on: Number(n) === mi, font: 'normal' })), 2, 10);
     out.push(m);
+  }
+  return out.join('');
+}
+// option values (select entities) as people read them; anything else: words with capitals
+const MODE_NAMES = {
+  amplify: 'Amplify', externalstandard: 'External Standard', external3dsurround: 'External 3D Surround',
+  externaldtsvirtualx: 'External DTS Virtual:X', externalbassboost: 'External Bass Boost', externalgame: 'External Game',
+  externaladaptive: 'External Adaptive', filmmaker_mode: 'Filmmaker Mode'
+};
+const modeName = (o) => MODE_NAMES[o] ?? String(o ?? '').replace(/_/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase());
+const modeOptions = (m) => (Array.isArray(at(m.id, 'options')) ? at(m.id, 'options').slice(0, 12) : []);
+/** A TV's mode list (e.g. sound mode): the current one lit, a tap selects another. */
+function modeBody(r, i, k) {
+  const tv = r.tvs[i], m = tv.modes[k], ref = tvRef(r, i), cur = st(m.id), opts = modeOptions(m);
+  const out = [];
+  let y = 6;
+  const off = !opts.length || ['unavailable', 'unknown'].includes(cur) || st(tv.media) !== 'on';
+  out.push(text(P, y, W - 2 * P, 26, off ? `${tv.name} is off` : `Now: ${modeName(cur)}`, { font: 'normal', color: off ? c.ink2 : c.ink0 })); y += 40;
+  if (opts.length) {
+    const [g] = grid(y, 72, opts.map((o, j) => ({ label: modeName(o), click: TA(`zzt.${ref}.mode.${k}.${j}`), on: o === cur, font: 'small' })), 2, 12);
+    out.push(g);
   }
   return out.join('');
 }
@@ -914,6 +944,11 @@ function keyAction(ref, key) {
 function tvAction(ref, p) {
   const tv = tvOf(ref);
   if (!tv) return;
+  if (p[0] === 'mode') { // mode.<list>.<option>
+    const m = tv.modes?.[Number(p[1])], o = m && modeOptions(m)[Number(p[2])];
+    if (o && throttle(`mode.${m.id}`, 500)) call('select', 'select_option', { option: o }, ent(m.id));
+    return;
+  }
   if (p[0] === 'power') {
     if (!throttle(`power.${ref}`, 3000)) return;
     const ids = [tv.media, ...(tv.power ?? [])];
@@ -988,7 +1023,7 @@ export const WATCH = [...new Set([
     ...(r.activities ?? []).map((a) => a.id), ...(r.lights ?? []).flatMap((l) => [].concat(l.id)), ...(r.allOff ?? []), ...(r.scenes ?? []).map((s) => s.id),
     ...(r.blinds ?? []).map((b) => b.id), ...(r.toggles ?? []).map((t) => t.id),
     ...(r.panels ?? []).flatMap((pn) => [pn.state, ...(pn.rows ?? []).map((x) => x.switch ?? x.number ?? x.light)].filter(Boolean)),
-    ...(r.tvs ?? []).flatMap((t) => [t.media, ...(t.power ?? []), ...(t.keys === 'matrix' ? Object.values(MATRIX.keys ?? {}).map((k) => k.remote) : [t.keys?.remote]), t.volume?.media, t.inputsOn, t.art, t.matrix?.sensor].filter(Boolean))
+    ...(r.tvs ?? []).flatMap((t) => [t.media, ...(t.power ?? []), ...(t.keys === 'matrix' ? Object.values(MATRIX.keys ?? {}).map((k) => k.remote) : [t.keys?.remote]), t.volume?.media, t.inputsOn, t.art, t.matrix?.sensor, ...(t.modes ?? []).map((m) => m.id)].filter(Boolean))
   ]),
   ...CLIMATES.flatMap((x) => [x.id, x.humidity].filter(Boolean))
 ])];

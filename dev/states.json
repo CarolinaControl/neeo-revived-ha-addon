@@ -614,5 +614,32 @@
  "sensor.orei_output_3": {
   "state": "input_2",
   "attributes": {}
+ },
+ "select.kevin_bedroom_65_frame_tv_sound_mode_ip_control": {
+  "state": "externaldtsvirtualx",
+  "attributes": {
+   "options": [
+    "standard",
+    "amplify",
+    "externalstandard",
+    "external3dsurround",
+    "externaldtsvirtualx",
+    "externalbassboost",
+    "externalgame",
+    "externaladaptive"
+   ]
+  }
+ },
+ "select.kevin_bedroom_65_frame_tv_picture_mode": {
+  "state": "dynamic",
+  "attributes": {
+   "options": [
+    "dynamic",
+    "standard",
+    "movie",
+    "filmmaker_mode",
+    "eco"
+   ]
+  }
  }
 }

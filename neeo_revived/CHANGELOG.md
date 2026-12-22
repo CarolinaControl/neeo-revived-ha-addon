@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.9 (2026-12-21)
+- Kevin's Room Frame 65: Sound mode and Picture mode buttons on its screen. Each opens a list of the TV's own
+  options with the current one lit; a tap selects another. New TV option `modes` (select entities).
+
 ## 0.8.8 (2026-12-21)
 - Kevin's Room Frames 65 and 43: while a Frame is on its matrix input (HDMI 1), the arrows, OK, BACK and MENU
   follow what the matrix sends it, as on the Front Door TV: Google TV 1, Google TV 2, Magic Mirror (UP or OK

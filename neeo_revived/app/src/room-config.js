@@ -30,6 +30,7 @@
 //   slowWake: true for a TV on Wi-Fi: an input button waits for the TV to be reported on before switching
 //   matrix: { output, sensor, input } - OREI output feeding the TV, its sensor, the TV input it is wired to
 //   buttons: extra buttons on the TV screen: { label, service: 'domain.service', id }
+//   modes: [{ name, id }] - buttons that open a list of a select entity's options (sound mode, picture mode)
 //   powerOnSteps: what follows a power on, in order: { wait: ms } | { source: name } | { route: matrix input }
 
 export const MATRIX = {
@@ -94,7 +95,11 @@ export const ROOMS = [
         name: 'Frame 65', media: 'media_player.65_frame_tv', keys: { style: 'samsung', remote: 'remote.65_frame_tv' }, keysMatrix: true,
         layout: 'big', art: 'switch.kevin_bedroom_65_frame_tv_art_mode', artLabel: 'Art Mode',
         inputs: [['HDMI 1', 'Matrix'], ['HDMI 2', 'Google TV'], ['HDMI 4', 'Game Console']],
-        matrix: { output: 5, sensor: 'sensor.orei_output_5', input: 'HDMI 1' }
+        matrix: { output: 5, sensor: 'sensor.orei_output_5', input: 'HDMI 1' },
+        modes: [ // buttons on its screen, each opening a list of the TV's own options
+          { name: 'Sound mode', id: 'select.kevin_bedroom_65_frame_tv_sound_mode_ip_control' },
+          { name: 'Picture mode', id: 'select.kevin_bedroom_65_frame_tv_picture_mode' }
+        ]
       },
       {
         name: 'Frame 43', media: 'media_player.43_frame_tv', keys: { style: 'samsung', remote: 'remote.43_frame_tv' }, keysMatrix: true,
