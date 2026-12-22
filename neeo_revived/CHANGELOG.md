@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.21 (2026-12-22)
+- Firmware test build "kc1" for ONE test remote: the official app image from the Brain (checked against its pinned
+  bytes) with a Carolina Control start-up logo and upstream's speed patches (picture pacing, 200 ms state tick, first
+  poll after a key at once, faster reconnect, slide and vsync timing). Version stays 0.53.8; no Wi-Fi power, radio or
+  dock changes; recovery and bootloader never touched. Options: `fw_build` (makes and checks the build, serves
+  nothing), `fw_serve` (offers it), `fw_remote` ("address serial": only that remote, and only after it has reported
+  that serial, is ever offered it; every other remote gets the Brain's own files).
+- The add-on records each remote's serial when it reloads its screens (layout 241 makes each reload once).
+
 ## 0.8.20 (2026-12-22)
 - Slider ends: 1 or less counts as 0 and 99 or more as 100 (was 2 and 98).
 

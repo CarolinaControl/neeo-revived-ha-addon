@@ -1,5 +1,5 @@
 name: NEEO Revived
-version: "0.8.20"
+version: "0.8.21"
 slug: neeo_revived
 description: Your NEEO remote as a Home Assistant remote - rooms, TVs, lights, shades and climate
 url: https://github.com/CarolinaControl/neeo-revived-ha-addon
@@ -16,8 +16,14 @@ options:
   public_host: "10.0.1.77"
   mode: relay
   ui_options: ""
+  fw_build: kc1
+  fw_serve: false
+  fw_remote: "10.0.1.103 63360202173500113"
 schema:
   brain_ip: str
   public_host: str
   mode: list(relay|test|ours)
   ui_options: str?
+  fw_build: list(off|kc1)
+  fw_serve: bool?
+  fw_remote: str?

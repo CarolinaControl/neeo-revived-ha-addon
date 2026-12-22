@@ -16,7 +16,8 @@ import { render, setCardLog } from './cards.js';
 import { nativeFonts, uiPopups, uiGuiXml, uiGuidata, uiAction, uiReset, uiTheme, uiCurrent, uiOptions, setUiLog, uiFetchStart, uiFetched, uiWarm, uiStale, uiLost, GUI_LAYOUT, DOOR_SCREEN } from './ui.js';
 import { bus, door } from './controller.js';
 import { DOORBELL } from './config.js';
-import { fwPatchWhich, fwGate, fwBody, loadPatched, FW_PATH, FW_BUILDS, FwRefused } from './fwpatch.js';
+import { fwPatchWhich, fwGate, fwBody, loadPatched, FW_PATH, FW_BUILDS, FwRefused, CODE_PATCHES, parseManifest, checkStockFile } from './fwpatch.js';
+import { spawn } from 'node:child_process';
 import { fwFontStyles, fwTestScreen } from './fwfont.js';
 export { lz4Block, to4zl } from './fourzl.js';
 
@@ -516,6 +517,64 @@ async function fwState(folder, build) {
   fwCache = { folder, build, at: Date.now(), gate };
   return gate;
 }
+// ── NEEO Revived (Dec 22): one test remote ────────────────────────────
+// A patched app is offered to ONE remote only: data/brain/fw-remote holds "<address> <serial>" (from the add-on's
+// fw_remote option). Its address must be the one asking, and the serial that address last reported (gui_xml
+// ?serial=, kept in data/brain/serials.json) must be the one named. Anything else, any doubt: the brain's stock files,
+// untouched, as with the switch off. Every other remote never sees a patched manifest.
+const SERIALS = new URL('../data/brain/serials.json', import.meta.url), FW_REMOTE = new URL('../data/brain/fw-remote', import.meta.url);
+let serials = (() => { try { return JSON.parse(readFileSync(SERIALS, 'utf8')); } catch { return {}; } })();
+function noteSerial(ip, serial) {
+  if (!/^\d{6,20}$/.test(serial ?? '') || serials[ip] === serial) return;
+  serials = { ...serials, [ip]: serial };
+  try { writeFileSync(SERIALS, JSON.stringify(serials)); } catch { /* only a record */ }
+  log(`remote ${ip}: serial ${serial}`);
+}
+export function fwPinned(ip) {
+  let want;
+  try { want = readFileSync(FW_REMOTE, 'utf8').trim().split(/\s+/); } catch { return false; }
+  return want.length === 2 && want[0] === ip && serials[ip] === want[1];
+}
+const fwTestIp = () => { try { return readFileSync(FW_REMOTE, 'utf8').trim().split(/\s+/)[0] || null; } catch { return null; } };
+
+/** The stock files from the brain (checked against the pinned stock bytes) and the build of `build`
+ *  (tools/fw/build_kc.py), when the build is missing or stale. Logs what it did; serves and installs nothing. */
+export async function prepareFw(build) {
+  if (!build || !CODE_PATCHES[build] || !build.startsWith('kc')) return;
+  const dir = new URL('../data/firmware/', import.meta.url), stockDir = new URL('stock/', dir), outDir = new URL(`${build}/`, dir);
+  try {
+    mkdirSync(stockDir, { recursive: true }); mkdirSync(outDir, { recursive: true });
+    const stockApp = new URL('neeo_release.bin', stockDir);
+    let have = null;
+    try { have = readFileSync(stockApp); checkStockFile('app', have); } catch { have = null; }
+    if (!have) {
+      const m = parseManifest((await fetchBrain('/1c5e991f04ecf55708298be91907df8894a0c38c/neeo.xml', 15_000)).toString('latin1'));
+      const buf = await fetchBrain(m.f, 60_000);
+      checkStockFile('app', buf);
+      writeFileSync(stockApp, buf);
+      log(`firmware: the brain's stock app image kept (${buf.length} B, checked against the pinned stock bytes)`);
+    }
+    const patches = CODE_PATCHES[build].map((p) => ({ at: p.at, old: p.old, new: p.new, what: p.what }));
+    const pj = JSON.stringify(patches);
+    let fresh = false;
+    try {
+      const v = JSON.parse(readFileSync(new URL('verify.json', outDir), 'utf8'));
+      const b = JSON.parse(readFileSync(new URL('build.json', outDir), 'utf8'));
+      const logo = createHash('sha256').update(readFileSync(new URL('../assets/carolina-control.png', import.meta.url))).digest('hex');
+      fresh = v.passed === true && readFileSync(new URL('patches.json', outDir), 'utf8') === pj && b.logo?.src_sha256 === logo;
+    } catch { fresh = false; }
+    if (fresh) { log(`firmware ${build}: built and verified already`); return; }
+    writeFileSync(new URL('patches.json', outDir), pj);
+    log(`firmware ${build}: building from the stock image (${patches.length} pinned code patches, the start-up logo)`);
+    const out = await new Promise((ok) => {
+      const p = spawn('python3', ['tools/fw/build_kc.py', build], { cwd: new URL('..', import.meta.url).pathname });
+      let o = ''; p.stdout.on('data', (d) => (o += d)); p.stderr.on('data', (d) => (o += d));
+      p.on('close', (code) => ok(`exit ${code}: ${o.trim().slice(-1500)}`)); p.on('error', (e) => ok(`could not run: ${e.message}`));
+    });
+    log(`firmware ${build}: ${out}`);
+  } catch (e) { log(`firmware ${build}: not prepared: ${e.message}`); }
+}
+
 async function serveFw(req, res, url, build) {
   const kind = FW_PATH.exec(url.pathname)[1], who = req.socket.remoteAddress;
   let gate;
@@ -539,12 +598,18 @@ async function handle(req, res) {
   // and took the whole server down; it is answered 400
   let url;
   try { url = new URL(req.url, 'http://x'); } catch { res.writeHead(400, 'Bad Request', ['Content-Length', '0']).end(); return; }
+  if (!local(req) && url.pathname === '/projects/home/tr2/gui_xml' && url.searchParams.has('serial')) noteSerial(req.socket.remoteAddress, url.searchParams.get('serial'));
   if (req.method === 'GET' && FW_PATH.test(url.pathname)) {
     // from this machine only: ?zzfwpatch=1 previews the first build (poc), ?zzfwpatch=v2 the v2 build, whatever the switch says
     const pv = local(req) ? url.searchParams.get('zzfwpatch') : null;
     const preview = pv === '1' ? 'poc' : pv && Object.hasOwn(FW_BUILDS, pv) ? FW_BUILDS[pv] : null;
     if (preview) { url.searchParams.delete('zzfwpatch'); req.url = url.pathname + url.search; }
-    const build = preview ?? fwPatchWhich();
+    let build = preview ?? fwPatchWhich();
+    // NEEO Revived: only the one test remote (fwPinned) is offered a patched build; the others get the brain's files
+    if (build && !preview && !fwPinned(req.socket.remoteAddress)) {
+      if (req.socket.remoteAddress === fwTestIp()) log(`firmware: ${req.socket.remoteAddress} is not the test remote (or its serial is not known yet): stock ${url.pathname.split('/').pop()}`);
+      build = null;
+    }
     if (build && await serveFw(req, res, url, build)) return;
   }
   let m = mode();

@@ -59,6 +59,38 @@ CODE_PATCHES.v5 = sorted([...CODE_PATCHES.v4, ...WIFI_PATCHES]);
 CODE_PATCHES.v3w = sorted([...CODE_PATCHES.v3, ...WIFI_PATCHES]);
 // v6 = v5 with only the font /rom/fonts/ico28 rebuilt, 41 glyphs instead of 38 (docs/FIRMWARE-V6.md): the same code.
 CODE_PATCHES.v6 = CODE_PATCHES.v5;
+// NEEO Revived (Dec 22): kc1 = the stock image (its fonts and icons) with the Carolina Control start-up logo
+// (tools/fw/build_kc.py) and upstream danieledge/neeo's speed patches only, copied from its src/fwpatch.js (Dec 21) as
+// pinned there: v3's picture pacing, poll queue and reconnect (P1, P2a, P5, P6), v11's timing (P22 StateManager tick
+// 200 ms with its four jobs kept at their period, P3 first poll after a key at once, P23 idle dim 150 ms) and v12's
+// picture and drawing patches (P24-P28). Not: v4 see-through widgets, v5 Wi-Fi LOW_LATENCY (battery), v7 keepalive,
+// v8 dock, P21 version string (kc1 keeps 0.53.8, so no remote starts NEEO's own update path). Every `old` is the stock
+// bytes (checked again here, by checkPatchedImage, and by the build).
+CODE_PATCHES.kc1 = sorted([
+  P(0x0b4c4, '34f0ccf8', 'aff30080', 'P26 no SetVariable tr2.wifi_rssi each StateManager tick (nop.w)'),
+  P(0x0b98a, '6307', '2307', 'P22a ambient light every 16 ticks (was 8): 3.2 s kept'),
+  P(0x0b994, '9b09', 'db09', 'P22b logs and memory info: n / 240 (was 120): 48 s kept'),
+  P(0x0b99a, 'b4ebc30f', 'b4eb031f', 'P22b logs and memory info: n == q * 240'),
+  P(0x0b9ae, '9b09', 'db09', 'P22c TR2_STATS: n / 1200 (was 600): 240 s kept'),
+  P(0x0b9b0, '4ff41672', '4ff49662', 'P22c TR2_STATS: n - q * 1200'),
+  P(0x0b9c2, '5b0c', '9b0c', 'P22d logSlabInfo: n / 345600 (was 172800): 19.2 h kept'),
+  P(0x0b9ce, '4ff4c870', '4ff0c800', 'P22 StateManager tick 200 ms (was 400)'),
+  P(0x0b9ea, 'ced4', '00bf', 'P2a poll queue every StateManager tick'),
+  P(0x0ba06, '6307', '2307', 'P22a ambient light every 16 ticks (second path)'),
+  P(0x0ba94, '00a30200', '00460500', 'P22d logSlabInfo literal 345600 (was 172800)'),
+  P(0x0dc40, '4ff4fa72', '4ff00002', 'P3 first poll after a key at +0 ms (next 200 ms tick)'),
+  P(0x0df9e, '4ff49670', '4ff00100', 'P24 picture threads: cyg_thread_delay(1) (was 300) before waiting for work'),
+  P(0x0e16c, '4ff49670', '4ff01400', 'P1 20 ms (was 300) after each picture'),
+  P(0x0ea16, '4ff4fa70', '4ff03200', 'P6 reconnect wait in 50 ms steps'),
+  P(0x10bbc, '4ff4fa71', '4ff09601', 'P23 idle dim fade-out 150 ms (was 500)'),
+  P(0x2198e, '4ff47a70002139f0eefe14f0ff0401d0002ee3d1', '002e07d04ff47a70002139f0ecfee4b2002ce3d1', 'P5 no 1 s sleep after a good ping'),
+  P(0x28ecc, '10b5054c', '52f07eba', 'P27 vsync wait: b.w to the P28 code'),
+  P(0x36fe6, '4ff49670', '4ff03200', 'P25 slide step: SetPause(50) on the picture queue (was 300)'),
+  P(0x7b3cc,
+    '7f4118bf494292ea030f3fd0a2f1010241fa03fc10eb0c00c3f1200301fa03f100f0004302d5494260eb4000b0f5000f13d3b0f1807f06d340084fea',
+    '70b50d4ca36c5b070ed46569c5f30a05666cb6b25f36ae4207d201200021e0f7c3f9a36c5b07f0d570bda36c5b07fbd4ebf7c0fcf9e700bf00680140',
+    'P28 vsync wait: sleep 1 ms ticks until 2 ms before the vsync, then poll as stock (dead __aeabi_fadd body)')
+]);
 Object.freeze(CODE_PATCHES);
 
 export class FwRefused extends Error {}
@@ -165,7 +197,7 @@ const DIR = new URL('../data/', import.meta.url);
  *  data/firmware/v5 (v4 plus the Wi-Fi LOW_LATENCY policy), `v3w` = data/firmware/v3w (v3 plus the same), `v6` =
  *  data/firmware/v6 (v5 with three more glyphs in ico28: sofa, lbpause, lbrestore). Anything
  *  else, or no file: off. Returns the folder under data/firmware/ to serve from, or null. */
-export const FW_BUILDS = { on: 'poc', v2: 'v2', v3: 'v3', v4: 'v4', v5: 'v5', v3w: 'v3w', v6: 'v6' };
+export const FW_BUILDS = { on: 'poc', v2: 'v2', v3: 'v3', v4: 'v4', v5: 'v5', v3w: 'v3w', v6: 'v6', kc1: 'kc1' };
 export function fwPatchWhich(file = new URL('brain/fw-patch', DIR)) {
   try { const w = readFileSync(file, 'utf8').trim(); return Object.hasOwn(FW_BUILDS, w) ? FW_BUILDS[w] : null; } catch { return null; }
 }
