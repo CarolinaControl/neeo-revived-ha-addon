@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.22 (2026-12-22)
+- New room: Upstairs. Lights (Upstairs light, Laundry room, Rooftop stairs, Attic, with All lights off), the top of
+  the stairs shade, an Air purifier screen (on / off and speed), a Laundry screen (washer and dryer: state, what it is
+  doing, progress, time left, detergent / softener low, alarms) and a 3D printers screen (both P1S: state, progress,
+  time left, the job's name, nozzle and bed temperature, layer, errors). The Laundry and 3D printer tiles light up
+  while a machine runs.
+- Picture tiles (blinds, purifier, laundry, printer) are drawn lit too, in the dark ink on amber.
+
 ## 0.8.21 (2026-12-22)
 - Firmware test build "kc1" for ONE test remote: the official app image from the Brain (checked against its pinned
   bytes) with a Carolina Control start-up logo and upstream's speed patches (picture pacing, 200 ms state tick, first

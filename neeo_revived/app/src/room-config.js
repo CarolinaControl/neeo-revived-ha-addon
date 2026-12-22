@@ -12,7 +12,15 @@
 //   blinds: { id, name } (at most 8), toggles: extra tiles that toggle one entity { id, name, icon }
 //   panels: extra tiles that open a screen of rows { name, icon, state (lights the tile), rows, note }; a row is
 //     { name, switch } (On / Off), { name, number } (a slider over the number's range) or { name, light, onData } (On / Off
-//     and a brightness slider; onData goes with turn_on); at most 6 rows
+//     and a brightness slider; onData goes with turn_on), or { name, status } (read only: see STATUS below); at most 6 rows
+//     active: [[entity, [states]]] - the tile is lit while any entity is in one of its states (in place of state);
+//     activeText: added to the tile's name while lit (default 'on')
+//
+// A status row (an appliance or a printer, read only):
+//   state: its state sensor (Running, Paused, Finished...), detail: what it is doing now (Rinse, Spin, Printing...),
+//   active: the states that count as busy, pct: progress %, left: time left (min or h), task: what it works on,
+//   facts: [{ label, id } | { label, id, of }] (a value; `of` makes it "id / of"), alerts: [{ id, label, not }] (shown
+//   while id is on, or while it is not `not`)
 //
 // A TV:
 //   name, media (its media_player: state, source, power), power: extra entities switched on and off with it
@@ -80,6 +88,31 @@ const SHADES = {
   kitchen: { id: 'cover.shade_kitchen_cover', name: 'Kitchen' }
 };
 
+// the laundry machines and the 3D printers (status rows on the Upstairs room's panels)
+const WASHER = 'laundry_room_samsung_washer_da_wm_tp2_20_common', DRYER = 'laundry_room_samsung_dryer_da_wm_tp2_20_common';
+const RUN = ['run', 'pause'], PRINTING = ['running', 'pause', 'prepare', 'slicing'];
+const laundry = (name, k, alerts) => ({
+  name,
+  status: {
+    state: `sensor.${k}_machine_state`, detail: `sensor.${k}_progress`, active: RUN,
+    pct: `sensor.${k}_progress_percent`, left: `sensor.${k}_completion_time`,
+    alerts: [...alerts, { id: `sensor.${k}_alarm_code`, label: 'Alarm', not: 'none' }]
+  }
+});
+const printer = (name, s) => ({
+  name,
+  status: {
+    state: `sensor.p1s_${s}_print_status`, detail: `sensor.p1s_${s}_current_stage`, active: PRINTING,
+    pct: `sensor.p1s_${s}_print_progress`, left: `sensor.p1s_${s}_remaining_time`, task: `sensor.p1s_${s}_task_name`,
+    facts: [
+      { label: 'Nozzle', id: `sensor.p1s_${s}_nozzle_temperature` },
+      { label: 'Bed', id: `sensor.p1s_${s}_bed_temperature` },
+      { label: 'Layer', id: `sensor.p1s_${s}_current_layer`, of: `sensor.p1s_${s}_total_layer_count` }
+    ],
+    alerts: [{ id: `binary_sensor.p1s_${s}_print_error`, label: 'Print error' }, { id: `binary_sensor.p1s_${s}_hms_errors`, label: 'Printer warning' }]
+  }
+});
+
 export const ROOMS = [
   {
     key: 'kevin', name: "Kevin's Room", icon: 'bed',
@@ -137,6 +170,38 @@ export const ROOMS = [
           { name: 'Rooftop stairs', light: 'light.switch_rooftop_stairs' },
           { name: 'Attic', light: 'light.attic' }
         ]
+      }
+    ]
+  },
+  {
+    key: 'upstairs', name: 'Upstairs', icon: 'stairs',
+    activities: [],
+    lights: [
+      { id: 'light.switch_upstairs_light', name: 'Upstairs light' },
+      { id: 'light.switch_laundry_room', name: 'Laundry room' },
+      { id: 'light.switch_rooftop_stairs', name: 'Rooftop stairs' },
+      { id: 'light.attic', name: 'Attic' }
+    ],
+    allOff: ['light.switch_upstairs_light', 'light.switch_laundry_room', 'light.switch_rooftop_stairs', 'light.attic'],
+    scenes: [],
+    blinds: [SHADES.topStairs],
+    panels: [
+      {
+        name: 'Air purifier', icon: 'purifier', state: 'fan.upstairs_air_purifier',
+        rows: [{ name: 'Upstairs purifier', light: 'fan.upstairs_air_purifier' }] // On / Off and a speed slider
+      },
+      {
+        name: 'Laundry', icon: 'laundry', activeText: 'running',
+        active: [[`sensor.${WASHER}_machine_state`, RUN], [`sensor.${DRYER}_machine_state`, RUN]],
+        rows: [
+          laundry('Washer', WASHER, [{ id: `binary_sensor.${WASHER}_detergent_low`, label: 'Detergent low' }, { id: `binary_sensor.${WASHER}_softener_low`, label: 'Softener low' }]),
+          laundry('Dryer', DRYER, [])
+        ]
+      },
+      {
+        name: '3D printers', icon: 'printer', activeText: 'printing',
+        active: [['sensor.p1s_01p09c4b3001080_print_status', PRINTING], ['sensor.p1s_01p00c531900353_print_status', PRINTING]],
+        rows: [printer('P1S 1080', '01p09c4b3001080'), printer('P1S 0353', '01p00c531900353')]
       }
     ]
   },

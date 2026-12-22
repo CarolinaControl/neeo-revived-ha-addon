@@ -23,7 +23,7 @@ import { CAMERAS } from './config.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS, SECURITY } from './room-config.js';
 
-export const GUI_LAYOUT = 241; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 242; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -77,7 +77,8 @@ const iconRow = (y, h, icon, name, click) => iconBtn(P, y, h, icon, click) + btn
 
 // Pictures (cards.js draws them, brain.js serves them at neeo/c/<hash>): icon and text in one button, which the
 // firmware's own button cannot do (its icon always sits above its text). Lucide icons the upstream set lacks:
-const PIC_ICONS = { bed: 'bed-double', sofa: 'sofa', kitchen: 'cooking-pot', door: 'door-open', thermometer: 'thermometer', cctv: 'cctv', blinds: 'blinds' };
+const PIC_ICONS = { bed: 'bed-double', sofa: 'sofa', kitchen: 'cooking-pot', door: 'door-open', thermometer: 'thermometer', cctv: 'cctv', blinds: 'blinds',
+  stairs: 'stairs-arrow-up-right', purifier: 'air-vent', laundry: 'washing-machine', printer: 'printer-3d' };
 {
   const dir = path.join(path.dirname(createRequire(import.meta.url).resolve('lucide-static/package.json')), 'icons');
   for (const [ours, lucide] of Object.entries(PIC_ICONS)) {
@@ -96,21 +97,22 @@ function picRow(x, y, w, h, icon, name, click) {
   return `<button image="${url}" placeholderText="${esc(asc(name) || '.')}" placeholderTextColor="${A(c.ink2)}" onClick="${esc(click)}" x="${x}" y="${y}" width="${w}" height="${h}"`
     + ` backgroundColor="${A(c.surface)}" activeBackgroundColor="${A(c.lit)}" edgeRadius="18"/>`;
 }
-const ROOM_PIC = { bed: 'bed', sofa: 'sofa', kitchen: 'kitchen', home: 'door' };
+const ROOM_PIC = { bed: 'bed', sofa: 'sofa', kitchen: 'kitchen', home: 'door', stairs: 'stairs' };
 /** A tile drawn as a picture (an icon the remote's own font lacks): the icon above its label, centred, like tile(). */
-function picTile(x, y, w, h, icon, name, click) {
-  const z = Math.min(38, Math.round(h * 0.3));
+function picTile(x, y, w, h, icon, name, click, { on = false } = {}) {
+  const z = Math.min(38, Math.round(h * 0.3)), fg = on ? c.amberInk : c.ink0;
   const url = card({ w, h, ops: [
-    { o: 'i', n: icon, x: Math.round((w - z) / 2), y: Math.round(h * 0.26), z, c: c.ink0 },
-    { o: 't', x: Math.round(w / 2), y: Math.round(h * 0.73), w: w - 16, s: name, z: 17, wt: 400, c: c.ink0, a: 'middle' }
+    { o: 'i', n: icon, x: Math.round((w - z) / 2), y: Math.round(h * 0.26), z, c: fg },
+    { o: 't', x: Math.round(w / 2), y: Math.round(h * 0.73), w: w - 16, s: name, z: 17, wt: 400, c: fg, a: 'middle' }
   ] });
-  return `<button image="${url}" placeholderText="${esc(asc(name) || '.')}" placeholderTextColor="${A(c.ink2)}" onClick="${esc(click)}" x="${x}" y="${y}" width="${w}" height="${h}"`
-    + ` backgroundColor="${A(c.surface)}" activeBackgroundColor="${A(c.lit)}" edgeRadius="18"/>`;
+  // lit (Dec 22): the same picture in the dark ink on the amber the native lit tiles use
+  return `<button image="${url}" placeholderText="${esc(asc(name) || '.')}" placeholderTextColor="${A(on ? c.amberInk : c.ink2)}" onClick="${esc(click)}" x="${x}" y="${y}" width="${w}" height="${h}"`
+    + ` backgroundColor="${A(on ? c.amber : c.surface)}" activeBackgroundColor="${A(on ? mix(c.amber, '#000000', 0.15) : c.lit)}" edgeRadius="18"/>`;
 }
-const PIC_TILES = new Set(['blinds']);
+const PIC_TILES = new Set(['blinds', 'purifier', 'laundry', 'printer']);
 /** A native button with a 58 px glyph and a label under it. */
 function tile(x, y, w, h, icon, label, click, { on = false } = {}) {
-  if (PIC_TILES.has(icon) && !on) return picTile(x, y, w, h, icon, label, click);
+  if (PIC_TILES.has(icon)) return picTile(x, y, w, h, icon, label, click, { on });
   const bg = on ? c.amber : c.surface, fg = on ? c.amberInk : c.ink0;
   return `<button x="${x}" y="${y}" height="${h}" width="${w}" onClick="${esc(click)}" backgroundColor="${A(bg)}" activeBackgroundColor="${A(on ? mix(c.amber, '#000000', 0.15) : c.lit)}" edgeRadius="18"`
     + ` icoFont="symbol" icoChar="#${SYMBOL[icon] ?? SYMBOL.room}" icoColor="${A(fg)}" activeIcoColor="${A(fg)}"`
@@ -383,7 +385,7 @@ for (const r of ROOMS) {
         ...(r.blinds?.length ? [['blinds', r.blinds.length > 4 ? 'All blinds' : 'Blinds', GO(`z${r.key}_blinds`, 1), false]] : []),
         ['thermostat', 'Climate', GO(`z${r.key}_climate`, 1), false],
         ...(r.toggles ?? []).map((t, i) => [t.icon ?? 'room', `${t.name} ${isOn(t.id) ? 'on' : 'off'}`, TA(`zzg.${r.key}.${i}`), isOn(t.id)]),
-        ...(r.panels ?? []).map((pn, j) => [pn.icon ?? 'room', pn.state ? `${pn.name} ${isOn(pn.state) ? 'on' : 'off'}` : pn.name, GO(`z${r.key}_p${j}`, 1), pn.state ? isOn(pn.state) : false])
+        ...(r.panels ?? []).map((pn, j) => [pn.icon ?? 'room', panelLabel(pn), GO(`z${r.key}_p${j}`, 1), panelLit(pn)])
       ];
       out.push(label(y, 'Room')); y += 26;
       const allOffH = r.allOff?.length ? 68 : 0;
@@ -541,6 +543,46 @@ const numKnob = (id) => {
   return isFinite(v) ? Math.max(0, Math.min(100, Math.round(((v - lo) / (hi - lo)) * 100))) : 0;
 };
 const rowKnob = (row) => (row.number ? numKnob(row.number) : row.light ? levelOf(row.light) : null);
+// a panel's tile: lit while its state entity is on, or while any `active` entity is in one of its states
+const panelLit = (pn) => (pn.active ? pn.active.some(([id, sts]) => sts.includes(st(id))) : pn.state ? isOn(pn.state) : false);
+const panelLabel = (pn) => (pn.active ? (panelLit(pn) ? `${pn.name} ${pn.activeText ?? 'on'}` : pn.name) : pn.state ? `${pn.name} ${isOn(pn.state) ? 'on' : 'off'}` : pn.name);
+// ── status rows: a machine's state, progress and time left, read only (laundry, 3D printers) ─────────
+const STATE_WORDS = { run: 'Running', running: 'Printing', pause: 'Paused', stop: 'Stopped', idle: 'Idle', finish: 'Finished', failed: 'Failed', prepare: 'Preparing', slicing: 'Slicing', unavailable: 'Offline', unknown: '--', none: '--' };
+const words = (v) => STATE_WORDS[v] ?? String(v ?? '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').replace(/^\w/, (ch) => ch.toUpperCase());
+const minutesOf = (id) => {
+  const v = Number(st(id)), u = String(at(id, 'unit_of_measurement') ?? 'min');
+  if (!isFinite(v) || v <= 0) return 0;
+  return Math.round(u === 'h' ? v * 60 : u === 's' ? v / 60 : u === 'd' ? v * 1440 : v);
+};
+const duration = (m) => (m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`);
+const fact = (f) => {
+  const v = Number(st(f.id));
+  if (!isFinite(v)) return null;
+  if (f.of) { const t = Number(st(f.of)); return `${f.label} ${Math.round(v)}${isFinite(t) && t > 0 ? ` / ${Math.round(t)}` : ''}`; }
+  const u = String(at(f.id, 'unit_of_measurement') ?? '');
+  return `${f.label} ${Math.round(v)}${u.startsWith('°') ? '°' : u ? ` ${u}` : ''}`;
+};
+export const STATUS_H = 150;
+function statusRow(y, row) {
+  const s = row.status, out = [], state = st(s.state), busy = (s.active ?? []).includes(state);
+  const detail = s.detail ? st(s.detail) : null;
+  const showDetail = busy && detail && !['idle', 'none', 'unknown', 'unavailable', ''].includes(detail) && words(detail) !== words(state);
+  out.push(text(P, y + 2, 200, 30, row.name, { font: 'normal', color: c.ink0 }));
+  out.push(text(P + 200, y + 2, W - 2 * P - 200, 30, showDetail ? `${words(state)} - ${words(detail)}` : words(state), { font: 'normal', color: busy ? c.amber : c.ink2, align: 'Right' }));
+  const pct = s.pct ? Number(st(s.pct)) : NaN, live = !['idle', 'unavailable', 'unknown', 'none', 'stop'].includes(state);
+  out.push(bar(P, y + 44, W - 2 * P, 12, live && isFinite(pct) ? pct : 0));
+  const left = busy && s.left ? minutesOf(s.left) : 0, task = s.task ? st(s.task) : null;
+  const line1 = [live && isFinite(pct) ? `${Math.round(pct)}%` : null, left ? `${duration(left)} left` : null,
+    task && !['unknown', 'unavailable', ''].includes(task) ? asc(task, 34) : null].filter(Boolean).join('  -  ');
+  if (line1) out.push(text(P, y + 66, W - 2 * P, 24, line1, { color: c.ink1 }));
+  let ly = y + 66 + (line1 ? 26 : 0);
+  const line2 = (s.facts ?? []).map(fact).filter(Boolean).join('  -  ');
+  if (line2) { out.push(text(P, ly, W - 2 * P, 24, line2, { color: c.ink2 })); ly += 26; }
+  const alerts = (s.alerts ?? []).filter((a) => { const v = st(a.id); return a.not != null ? !['unknown', 'unavailable', '', a.not].includes(v) : v === 'on'; })
+    .map((a) => (a.not != null ? `${a.label} ${st(a.id)}` : a.label));
+  if (alerts.length) out.push(text(P, ly, W - 2 * P, 24, alerts.join('  -  '), { color: c.amber }));
+  return out.join('');
+}
 function panelBody(r, j) {
   const pn = r.panels[j], out = [];
   let y = 6;
@@ -558,6 +600,9 @@ function panelBody(r, j) {
       out.push(text(W - P - 120, y + 4, 120, 30, off || !isFinite(v) ? 'offline' : `${Math.round(v)}${unit}`, { font: 'normal', color: c.ink2, align: 'Right' }));
       out.push(slider(40, y + 64, W - 80, `k.sn.${r.key}.${n}`, TA(`zzsn.${r.key}.${n}`)));
       y += 104;
+    } else if (row.status) {
+      out.push(statusRow(y, row));
+      y += STATUS_H + 10;
     }
   });
   if (pn.note) out.push(text(P, y + 4, W - 2 * P, 24, pn.note, { color: c.ink2 }));

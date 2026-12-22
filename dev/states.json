@@ -1,5 +1,5 @@
 {
- "_note": "Snapshot of the rooms' entities from Home Assistant, 2026-12-18 18:20 (used by dev/check.mjs only)",
+ "_note": "Snapshot of the rooms' entities from Home Assistant, 2026-12-18 18:20 (used by dev/check.mjs only); Dec 22: laundry and 3D printer entities with example values (a washer and a printer busy)",
  "media_player.65_frame_tv": {
   "state": "on",
   "attributes": {
@@ -641,5 +641,165 @@
     "eco"
    ]
   }
+ },
+ "sensor.laundry_room_samsung_washer_da_wm_tp2_20_common_machine_state": {
+  "state": "run",
+  "attributes": {}
+ },
+ "sensor.laundry_room_samsung_washer_da_wm_tp2_20_common_progress": {
+  "state": "rinse",
+  "attributes": {}
+ },
+ "sensor.laundry_room_samsung_washer_da_wm_tp2_20_common_progress_percent": {
+  "state": "62",
+  "attributes": {
+   "unit_of_measurement": "%"
+  }
+ },
+ "sensor.laundry_room_samsung_washer_da_wm_tp2_20_common_completion_time": {
+  "state": "24",
+  "attributes": {
+   "unit_of_measurement": "min"
+  }
+ },
+ "sensor.laundry_room_samsung_washer_da_wm_tp2_20_common_alarm_code": {
+  "state": "none",
+  "attributes": {}
+ },
+ "binary_sensor.laundry_room_samsung_washer_da_wm_tp2_20_common_detergent_low": {
+  "state": "on",
+  "attributes": {}
+ },
+ "binary_sensor.laundry_room_samsung_washer_da_wm_tp2_20_common_softener_low": {
+  "state": "off",
+  "attributes": {}
+ },
+ "sensor.laundry_room_samsung_dryer_da_wm_tp2_20_common_machine_state": {
+  "state": "idle",
+  "attributes": {}
+ },
+ "sensor.laundry_room_samsung_dryer_da_wm_tp2_20_common_progress": {
+  "state": "idle",
+  "attributes": {}
+ },
+ "sensor.laundry_room_samsung_dryer_da_wm_tp2_20_common_progress_percent": {
+  "state": "0",
+  "attributes": {
+   "unit_of_measurement": "%"
+  }
+ },
+ "sensor.laundry_room_samsung_dryer_da_wm_tp2_20_common_completion_time": {
+  "state": "0",
+  "attributes": {
+   "unit_of_measurement": "min"
+  }
+ },
+ "sensor.laundry_room_samsung_dryer_da_wm_tp2_20_common_alarm_code": {
+  "state": "none",
+  "attributes": {}
+ },
+ "sensor.p1s_01p09c4b3001080_print_status": {
+  "state": "running",
+  "attributes": {}
+ },
+ "sensor.p1s_01p09c4b3001080_current_stage": {
+  "state": "printing",
+  "attributes": {}
+ },
+ "sensor.p1s_01p09c4b3001080_print_progress": {
+  "state": "41",
+  "attributes": {
+   "unit_of_measurement": "%"
+  }
+ },
+ "sensor.p1s_01p09c4b3001080_remaining_time": {
+  "state": "72",
+  "attributes": {
+   "unit_of_measurement": "min"
+  }
+ },
+ "sensor.p1s_01p09c4b3001080_task_name": {
+  "state": "m5paper-wall-mount-bezel-v2.stl",
+  "attributes": {}
+ },
+ "sensor.p1s_01p09c4b3001080_nozzle_temperature": {
+  "state": "428.0",
+  "attributes": {
+   "unit_of_measurement": "°F"
+  }
+ },
+ "sensor.p1s_01p09c4b3001080_bed_temperature": {
+  "state": "140.0",
+  "attributes": {
+   "unit_of_measurement": "°F"
+  }
+ },
+ "sensor.p1s_01p09c4b3001080_current_layer": {
+  "state": "24",
+  "attributes": {}
+ },
+ "sensor.p1s_01p09c4b3001080_total_layer_count": {
+  "state": "58",
+  "attributes": {}
+ },
+ "binary_sensor.p1s_01p09c4b3001080_print_error": {
+  "state": "off",
+  "attributes": {}
+ },
+ "binary_sensor.p1s_01p09c4b3001080_hms_errors": {
+  "state": "off",
+  "attributes": {}
+ },
+ "sensor.p1s_01p00c531900353_print_status": {
+  "state": "finish",
+  "attributes": {}
+ },
+ "sensor.p1s_01p00c531900353_current_stage": {
+  "state": "idle",
+  "attributes": {}
+ },
+ "sensor.p1s_01p00c531900353_print_progress": {
+  "state": "100",
+  "attributes": {
+   "unit_of_measurement": "%"
+  }
+ },
+ "sensor.p1s_01p00c531900353_remaining_time": {
+  "state": "0.0",
+  "attributes": {
+   "unit_of_measurement": "h"
+  }
+ },
+ "sensor.p1s_01p00c531900353_task_name": {
+  "state": "AMS_disconnect_tool-plain(2)",
+  "attributes": {}
+ },
+ "sensor.p1s_01p00c531900353_nozzle_temperature": {
+  "state": "82.4",
+  "attributes": {
+   "unit_of_measurement": "°F"
+  }
+ },
+ "sensor.p1s_01p00c531900353_bed_temperature": {
+  "state": "77.0",
+  "attributes": {
+   "unit_of_measurement": "°F"
+  }
+ },
+ "sensor.p1s_01p00c531900353_current_layer": {
+  "state": "85",
+  "attributes": {}
+ },
+ "sensor.p1s_01p00c531900353_total_layer_count": {
+  "state": "85",
+  "attributes": {}
+ },
+ "binary_sensor.p1s_01p00c531900353_print_error": {
+  "state": "off",
+  "attributes": {}
+ },
+ "binary_sensor.p1s_01p00c531900353_hms_errors": {
+  "state": "off",
+  "attributes": {}
  }
 }
