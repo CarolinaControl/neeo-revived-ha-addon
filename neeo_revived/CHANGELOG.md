@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.47 (2026-12-23)
+
+- Kitchen TV (and any Wi-Fi TV marked `slowWake`): if it misses a wake-up, the add-on sends it again every 12 s until Home Assistant reports it on, 3 tries in all, then picks the input. HDMI 1, the TV input and Power all do this. The screen shows "(try 2)" while it retries, and more presses while it wakes do nothing.
+
 ## 0.8.46 (2026-12-23)
 
 - The Denon moved to the Living Room area, so its entities are `living_room_denon_avr_s970h…` now

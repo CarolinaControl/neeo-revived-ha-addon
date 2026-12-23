@@ -23,7 +23,7 @@ import { CAMERAS } from './config.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS, SECURITY } from './room-config.js';
 
-export const GUI_LAYOUT = 262; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 263; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -226,7 +226,7 @@ const offIds = (tv) => [tv.media, ...(tv.power ?? []), ...(tv.offAlso ?? [])];
 const waking = new Map();
 function tvSummary(tv) {
   const s = st(tv.media), w = waking.get(tv.media);
-  if (w && s !== 'on' && Date.now() - w.at < 25_000) return w.label;
+  if (w && s !== 'on' && Date.now() - w.at < (tv.slowWake ? 45_000 : 25_000)) return w.label;
   if (s === 'unavailable' || s === 'unknown') return tv.art && isOn(tv.art) ? 'Art mode' : 'Off or asleep';
   if (s === 'off' || s === 'standby') return tv.art && isOn(tv.art) ? 'Art mode' : 'Off';
   const src = at(tv.inputsOn ?? tv.media, 'source');
@@ -1109,6 +1109,21 @@ export function uiActing(w = who(), t = Date.now()) {
 }
 const ent = (entity_id) => ({ entity_id });
 const wait = (ms) => new Promise((r) => setTimeout(r, isDry() ? 0 : ms));
+// A Wi-Fi TV (slowWake) can miss a wake-up: on 12/23 the Kitchen Frame ignored one, and a second press 39 s later
+// woke it in 8 s. After the first turn_on, send it again every 12 s (longer than Home Assistant takes to report a
+// waking Samsung on) until it is reported on, 3 tries in all; true once it is on.
+// a press while a Wi-Fi TV is still being woken (and retried) does nothing
+const stillWaking = (tv) => !!tv.slowWake && Date.now() - (waking.get(tv.media)?.at ?? 0) < 40_000;
+async function wakeRetry(tv, label) {
+  for (let n = 1; ; n++) {
+    for (let t = 0; t < 24 && st(tv.media) !== 'on' && !isDry(); t++) await wait(500);
+    if (st(tv.media) === 'on' || isDry()) return true;
+    if (n === 3) { log(`${tv.name} still not on after 3 wake-ups`); return false; }
+    log(`${tv.name} not on ${n * 12} s after waking it, sending turn_on again`);
+    if (label) waking.set(tv.media, { at: waking.get(tv.media)?.at ?? Date.now(), label: `${label} (try ${n + 1})` });
+    await call('media_player', 'turn_on', {}, ent(tv.media));
+  }
+}
 
 // ── sliders ───────────────────────────────────────────────────────────
 // The value's place in the remote's message is not documented: take the first number after the id (path, query or
@@ -1339,11 +1354,12 @@ function tvAction(ref, p) {
   if (p[0] === 'tvin' && tv.tvInput) { // the 'av' layout's TV input (HDMI 1): wakes the TV first
     const pick = () => call('media_player', 'select_source', { source: tv.tvInput[0] }, ent(tv.media));
     if (st(tv.media) === 'on') { pick(); return; }
-    if (!throttle(`wake.${ref}`, 8000)) return;
+    if (!throttle(`wake.${ref}`, 8000) || stillWaking(tv)) return;
     waking.set(tv.media, { at: Date.now(), label: `Turning on, then ${tv.tvInput[1]}...` });
     (async () => {
       await call('media_player', 'turn_on', {}, ent(tv.media));
-      for (let t = 0; t < 50 && st(tv.media) !== 'on' && !isDry(); t++) await wait(500);
+      if (tv.slowWake) await wakeRetry(tv, `Turning on, then ${tv.tvInput[1]}...`);
+      else for (let t = 0; t < 50 && st(tv.media) !== 'on' && !isDry(); t++) await wait(500);
       if (!isDry()) await wait(1000);
       await pick();
     })().catch((e) => log(`TV input for ${tv.name} failed: ${e.message}`)).finally(() => waking.delete(tv.media));
@@ -1356,8 +1372,9 @@ function tvAction(ref, p) {
     if (p[0] === 'power' && tvGroupOn(tv)) { waking.delete(tv.media); call('media_player', 'turn_off', {}, ent(offIds(tv))); return; }
     call('media_player', 'turn_on', {}, ent(ids));
     waking.set(tv.media, { at: Date.now(), label: 'Turning on...' });
-    if (tv.powerOnSteps?.length) (async () => {
-      for (const s of tv.powerOnSteps) {
+    if (tv.powerOnSteps?.length || tv.slowWake) (async () => {
+      if (tv.slowWake && !(await wakeRetry(tv, 'Turning on...'))) return;
+      for (const s of tv.powerOnSteps ?? []) {
         if (s.wait) await wait(s.wait);
         else if (s.source) await call('media_player', 'select_source', { source: s.source }, ent(tv.media));
         else if (s.route && tv.matrix) await call(MATRIX.service[0], MATRIX.service[1], { input_id: s.route, output_id: tv.matrix.output });
@@ -1385,13 +1402,13 @@ function tvAction(ref, p) {
     // off or in Art Mode: wake it, then pick the input. Home Assistant reports a Samsung on only at its next poll
     // (seen: 10 s after the TV was up), so the input is sent 4 s after waking whatever it reports, and once more
     // as soon as it reports on (1 s later, in case the TV was still starting).
-    if (!throttle(`wake.${ref}`, 8000)) return; // a second press while it wakes does nothing
+    if (!throttle(`wake.${ref}`, 8000) || stillWaking(tv)) return; // a second press while it wakes does nothing
     waking.set(tv.media, { at: Date.now(), label: `Turning on, then ${i[1]}...` });
     (async () => {
       const t0 = Date.now();
       await call('media_player', 'turn_on', {}, ent(tv.media));
-      if (tv.slowWake) { // a Wi-Fi TV: wait for it to be reported on, then 2 s (as before 0.7.1)
-        for (let t = 0; t < 60 && st(tv.media) !== 'on' && !isDry(); t++) await wait(500);
+      if (tv.slowWake) { // a Wi-Fi TV: wake it (again if it missed it), then 2 s once it is reported on
+        await wakeRetry(tv, `Turning on, then ${i[1]}...`);
         if (!isDry()) await wait(2000);
         await pick();
         return;
