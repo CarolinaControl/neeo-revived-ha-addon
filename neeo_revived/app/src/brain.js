@@ -16,9 +16,13 @@ import { render, setCardLog } from './cards.js';
 import { nativeFonts, uiPopups, uiGuiXml, uiGuidata, uiAction, uiReset, uiTheme, uiCurrent, uiOptions, setUiLog, uiFetchStart, uiFetched, uiWarm, uiStale, uiLost, GUI_LAYOUT, DOOR_SCREEN } from './ui.js';
 import { bus, door } from './controller.js';
 import { DOORBELL } from './config.js';
-import { fwPatchWhich, fwGate, fwBody, loadPatched, FW_PATH, FW_BUILDS, FwRefused, CODE_PATCHES, parseManifest, checkStockFile } from './fwpatch.js';
+import { fwPatchWhich, fwGate, fwBody, loadPatched, FW_PATH, FW_BUILDS, FwRefused, CODE_PATCHES, ROM_CODE, parseManifest, checkStockFile } from './fwpatch.js';
 import { spawn } from 'node:child_process';
 import { fwFontStyles, fwTestScreen } from './fwfont.js';
+import { fwEntries, buildOf, hasDock } from './remotes.js';
+import { dockAttrs, withDockAttrs } from './dock.js';
+import { liveFrame, LIVE_RE } from './live.js';
+import { feedFor } from './hasensors.js';
 export { lz4Block, to4zl } from './fourzl.js';
 
 export const REAL_BRAIN = process.env.NEEO_BRAIN_IP ?? '172.24.20.103';
@@ -199,7 +203,7 @@ export function topLevel(xml) {
 
 const KEEP_SCREENS = ['loading', '0', 'settings', 'systeminfo', 'regulatory'];
 /** Our gui_xml: what the firmware needs from the brain's file, verbatim, plus our screens. Throws if anything is off. */
-export function buildOursGui(brainXml) {
+export function buildOursGui(brainXml, ip = null) {
   const items = topLevel(brainXml);
   const one = (name) => { const x = items.filter((it) => it.name === name); if (x.length !== 1) throw new Error(`brain gui_xml: ${x.length} <${name}>`); return x[0]; };
   for (const n of ['keypadMapping', 'header', 'guiConfig', 'appConfig', 'font-styles']) one(n);
@@ -222,6 +226,9 @@ export function buildOursGui(brainXml) {
       x = /\sscrollingDuration="[^"]*"/.test(x) ? x.replace(/\sscrollingDuration="[^"]*"/, ' scrollingDuration="150"')
         : x.replace(/^<guiConfig\b/, '<guiConfig scrollingDuration="150"');
     }
+    // kc2 (Dec 23): the docked screen's settings for a remote fw_remote lists; dockLcdOff "1" (the stock dark dock) for
+    // the others it lists, so a remote taken back from kc2 also gets key 11 back before it leaves (dock.js)
+    if (it.name === 'appConfig' && ip && fwEntries().some((e) => e.ip === String(ip).replace(/^::ffff:/, ''))) x = withDockAttrs(x, dockAttrs(hasDock(ip)));
     if (it.name === 'header') x = x.replace(/^<header ([^>]*?)backgroundColor="[^"]*"/, `<header $1backgroundColor="${argb(t.gradTop)}"`);
     if (it.name === 'screen' && it.id === 'settings') {
       // Settings is reached from Home's gear: its back goes there, not to the brain's Welcome screen. It tells us
@@ -400,7 +407,7 @@ async function serveOurs(req, res, url) {
     // Not counted while the brain is away: the remote's next boot step (checkAirkey, relayed to the brain) then fails
     // and it asks for gui_xml again every few seconds, which is not a crash (seen 2026-12-13 22:06).
     if (!away) crashGuard(req, url);
-    const xml = buildOursGui(brainXml);
+    const xml = buildOursGui(brainXml, local(req) ? null : who);
     if (!local(req)) { uiReset(url.search ? 'reload' : 'boot or reconnect'); setLoaded(true, 'fetched gui_xml', who); } // the remote's fresh GUI starts on Home with empty live areas
     send(res, 'text/xml; charset=utf-8', gzipSync(Buffer.from(xml)), ['Vary', 'Accept-Encoding', 'Content-Encoding', 'gzip']);
     log(`ours ${who} ${req.method} ${req.url} -> our gui_xml ${xml.length}B ${Date.now() - t0}ms`);
@@ -509,12 +516,13 @@ async function serveTest(req, res, url) {
 // brain's own manifest and files, untouched, and a loud line in the log. Recovery and bootloader are never read from
 // our disk: they are relayed from the brain and compared with the bytes just checked.
 // From this machine only, ?zzfwpatch=1 on one of the four paths shows what the remote would get with the switch on.
-let fwCache = null;
+const fwCache = new Map(); // build -> { folder, at, gate } (Dec 23: kc1 and kc2 side by side)
 async function fwState(folder, build) {
-  if (fwCache && fwCache.folder === folder && fwCache.build === build && Date.now() - fwCache.at < 30_000) return fwCache.gate;
-  fwCache = null;
+  const c = fwCache.get(build);
+  if (c && c.folder === folder && Date.now() - c.at < 30_000) return c.gate;
+  fwCache.delete(build);
   const gate = await fwGate({ get: (p) => fetchBrain(p), manifestPath: `${folder}/neeo.xml`, ...loadPatched(build) });
-  fwCache = { folder, build, at: Date.now(), gate };
+  fwCache.set(build, { folder, at: Date.now(), gate });
   return gate;
 }
 // ── NEEO Revived (Dec 22): one test remote ────────────────────────────
@@ -530,12 +538,9 @@ function noteSerial(ip, serial) {
   try { writeFileSync(SERIALS, JSON.stringify(serials)); } catch { /* only a record */ }
   log(`remote ${ip}: serial ${serial}`);
 }
-// fw_remote: one or more "<address> <serial>" pairs, separated by commas (Dec 22: a second test remote)
-const fwTestRemotes = () => {
-  let s;
-  try { s = readFileSync(FW_REMOTE, 'utf8'); } catch { return []; }
-  return s.split(/[,;\n]/).map((e) => e.trim().split(/\s+/)).filter((e) => e.length === 2 && /^\d+\.\d+\.\d+\.\d+$/.test(e[0]) && /^\d{6,20}$/.test(e[1]));
-};
+// fw_remote: one or more "<address> <serial> [<build>]" entries, separated by commas (Dec 22: a second test remote;
+// Dec 23: a build word per remote, src/remotes.js)
+const fwTestRemotes = () => fwEntries().map((e) => [e.ip, e.serial, e.build]);
 export function fwPinned(ip) {
   return fwTestRemotes().some(([a, sn]) => a === ip && serials[ip] === sn);
 }
@@ -560,15 +565,18 @@ export async function prepareFw(build) {
     }
     const patches = CODE_PATCHES[build].map((p) => ({ at: p.at, old: p.old, new: p.new, what: p.what }));
     const pj = JSON.stringify(patches);
+    const rc = JSON.stringify((ROM_CODE[build] ?? []).map((p) => ({ at: p.at, old: p.old, new: p.new, what: p.what })));
     let fresh = false;
     try {
       const v = JSON.parse(readFileSync(new URL('verify.json', outDir), 'utf8'));
       const b = JSON.parse(readFileSync(new URL('build.json', outDir), 'utf8'));
       const logo = createHash('sha256').update(readFileSync(new URL('../assets/carolina-control.png', import.meta.url))).digest('hex');
-      fresh = v.passed === true && readFileSync(new URL('patches.json', outDir), 'utf8') === pj && b.logo?.src_sha256 === logo;
+      const rcHave = (() => { try { return readFileSync(new URL('romcode.json', outDir), 'utf8'); } catch { return '[]'; } })();
+      fresh = v.passed === true && readFileSync(new URL('patches.json', outDir), 'utf8') === pj && rcHave === rc && b.logo?.src_sha256 === logo;
     } catch { fresh = false; }
     if (fresh) { log(`firmware ${build}: built and verified already`); scanBeep(); return; }
     writeFileSync(new URL('patches.json', outDir), pj);
+    if (rc !== '[]') writeFileSync(new URL('romcode.json', outDir), rc); else rmSync(new URL('romcode.json', outDir), { force: true });
     log(`firmware ${build}: building from the stock image (${patches.length} pinned code patches, the start-up logo)`);
     const out = await new Promise((ok) => {
       const p = spawn('python3', ['tools/fw/build_kc.py', build], { cwd: new URL('..', import.meta.url).pathname });
@@ -613,6 +621,22 @@ async function handle(req, res) {
   let url;
   try { url = new URL(req.url, 'http://x'); } catch { res.writeHead(400, 'Bad Request', ['Content-Length', '0']).end(); return; }
   if (!local(req) && url.pathname === '/projects/home/tr2/gui_xml' && url.searchParams.has('serial')) noteSerial(req.socket.remoteAddress, url.searchParams.get('serial'));
+  // Dec 23: what Home Assistant hears of a remote (src/hasensors.js; only the remotes ha_remotes names), before anything else
+  if (!local(req)) {
+    const f = feedFor(req.socket.remoteAddress);
+    if (f) {
+      if (url.pathname === '/projects/home/tr2/guidata_xml') f.poll();
+      else if (url.pathname.startsWith('/shorturl/zz')) f.action(url.pathname.slice(10));
+      else if (url.pathname === '/projects/home/tr2/gui_xml' && url.searchParams.has('serial')) f.boot(url.searchParams.get('serial'));
+    }
+  }
+  // Dec 23 (kc2, from upstream's live.js): a live camera picture: held until a new frame, or 204 (the remote's loop ends)
+  if (req.method === 'GET' && LIVE_RE.test(url.pathname)) {
+    const t0 = Date.now(), r = await liveFrame(url.pathname, { from: req.socket.remoteAddress }).catch((e) => ({ status: 204, why: e.message }));
+    if (r.status === 200) send(res, 'application/x-lzip', r.body);
+    else { res.writeHead(204, 'No Content', ['Content-Length', '0']).end(); log(`live ${req.socket.remoteAddress} ${url.pathname.slice(0, 22)}...: 204 (${r.why}) ${Date.now() - t0}ms`); }
+    return;
+  }
   if (req.method === 'GET' && FW_PATH.test(url.pathname)) {
     // from this machine only: ?zzfwpatch=1 previews the first build (poc), ?zzfwpatch=v2 the v2 build, whatever the switch says
     const pv = local(req) ? url.searchParams.get('zzfwpatch') : null;
@@ -624,6 +648,8 @@ async function handle(req, res) {
       if (isFwTestIp(req.socket.remoteAddress)) log(`firmware: ${req.socket.remoteAddress} is not the test remote (or its serial is not known yet): stock ${url.pathname.split('/').pop()}`);
       build = null;
     }
+    // Dec 23: a remote whose fw_remote entry names a build gets that build (kc2 for one remote, kc1 for the others)
+    if (build && !preview) { const own = buildOf(req.socket.remoteAddress); if (own && Object.hasOwn(FW_BUILDS, own)) build = FW_BUILDS[own]; }
     if (build && await serveFw(req, res, url, build)) return;
   }
   let m = mode();
@@ -707,7 +733,7 @@ export function startBrain() {
     const id = text.trim().split('/').pop();
     const m = mode() === 'ours' && relayed.has(from.address) ? 'relay' : mode();
     // the poke (KNOWLEDGE 8f) arrives every ~2 s while the remote is awake: log the first and then every 20th
-    if (id !== 'zzpoke') log(`udp ${from.address}:${from.port} ${JSON.stringify(text.slice(0, 300))}`);
+    if (id !== 'zzpoke') { log(`udp ${from.address}:${from.port} ${JSON.stringify(text.slice(0, 300))}`); feedFor(from.address)?.action(id); }
     else if (pokes++ % 20 === 0) log(`udp ${from.address} zzpoke (#${pokes}, logged every 20th)`);
     // TriggerAction ids starting zz are ours and never reach the brain
     if (/^zz/.test(id) && (m === 'ours' || m === 'test')) { if (m === 'ours') oursAction(id, from.address); else npAction(id); return; }

@@ -15,6 +15,8 @@ import { build, popup } from './screens.js';
 import { handleImage } from './images.js';
 import { startBrain, prepareFw } from './brain.js';
 import { fwPatchWhich } from './fwpatch.js';
+import { fwEntries } from './remotes.js';
+import { startHaSensors } from './hasensors.js';
 
 const SIM = fileURLToPath(new URL('../sim/', import.meta.url));
 const TYPES = { '.woff2': 'font/woff2', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
@@ -87,6 +89,11 @@ for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { console.log(`[n
 startHa();
 startBrain();
 // NEEO Revived: the test remote's firmware build (add-on option fw_build), made in the background when missing or stale
-setTimeout(() => prepareFw(fwPatchWhich(new URL('../data/brain/fw-build', import.meta.url))).catch(() => {}), 5000).unref();
+// Dec 23: also every build a fw_remote entry names (kc2 for one remote), one after the other
+setTimeout(async () => {
+  const builds = new Set([fwPatchWhich(new URL('../data/brain/fw-build', import.meta.url)), ...fwEntries().map((e) => e.build)].filter(Boolean));
+  for (const b of builds) await prepareFw(b).catch(() => {});
+}, 5000).unref();
+startHaSensors().catch((e) => console.warn('[ha-sensors] start', e.message));
 startMusic().catch((e) => console.warn('[ma] start', e.message));
 server.listen(PORT, '0.0.0.0', () => console.log(`[neeo] listening on :${PORT}  simulator: http://localhost:${PORT}/sim/`));

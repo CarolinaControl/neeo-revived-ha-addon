@@ -113,6 +113,13 @@ class HA extends EventEmitter {
   state(id, fallback = undefined) { return this.states.get(id)?.state ?? fallback; }
   attr(id, key) { return this.states.get(id)?.attributes?.[key]; }
 
+  /** Dec 23: an authenticated HA path as a stream (camera_proxy_stream): the fetch Response, its body not read. */
+  async openStream(path, signal) {
+    const r = await fetch(`${HA_URL}${path}`, { headers: { Authorization: `Bearer ${HA_TOKEN}` }, signal });
+    if (!r.ok || !r.body) throw new Error(`HA ${path.split('?')[0]} -> ${r.status}`);
+    return r;
+  }
+
   /** GET an authenticated HA path (camera_proxy, media_player_proxy...) as a Buffer. */
   async fetchBuffer(path) {
     // An absolute URL (an entity_picture can be a provider's own https link) is fetched WITHOUT the token:

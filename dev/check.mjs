@@ -177,6 +177,95 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
   console.log(`two remotes: ${room.remotes().filter((x) => /^127\.0\.0\.[23]$/.test(x.who)).map((x) => `${x.who} on ${x.cur} (last room ${x.lastRoom})`).join('; ')}`);
 }
 
+// ── kc2 (Dec 23): the docked screen, the live camera, the dock settings in gui_xml, the MQTT devices ──
+{
+  const B = '10.0.1.103', O = '10.0.1.104';
+  writeFileSync(join(tmp, 'data/brain/fw-remote'), `${B} 63360202173500113 kc2, ${O} 63360201173100113`);
+  (await import(pathToFileURL(join(tmp, 'src/remotes.js')))).remotesReload();
+  // gui_xml: dock settings for the kc2 remote, the stock dark dock for the other listed one, nothing for an unlisted one
+  const gB = brain.buildOursGui(FAKE, B), gO = brain.buildOursGui(FAKE, O), gX = brain.buildOursGui(FAKE, '10.0.1.200');
+  const ac = (g) => /<appConfig[^>]*>/.exec(g)?.[0] ?? '';
+  if (!/dockLcdOff="0"/.test(ac(gB)) || !/dockMax="\d+"/.test(ac(gB))) fail(`kc2: appConfig for ${B}: ${ac(gB)}`);
+  if (!/dockLcdOff="1"/.test(ac(gO))) fail(`kc2: appConfig for ${O}: ${ac(gO)}`);
+  if (/dock/.test(ac(gX)) || !/projectId="1"/.test(ac(gX))) fail(`kc2: appConfig for an unlisted remote: ${ac(gX)}`);
+  if (!gB.includes('id="zdock"')) fail('kc2: no zdock screen in gui_xml');
+  // the dock jump, on a clock we move
+  const realNow = Date.now; let T = realNow();
+  Date.now = () => T;
+  try {
+    const at = (fn) => room.asRemote(B, fn);
+    at(() => room.uiReset());
+    at(() => { room.uiAction('zzon.zkitchen'); room.uiAction('zzcam.0'); });
+    const poll = (dt) => { T += dt; return at(() => room.uiGuidata()); };
+    poll(100_000); poll(30_000);
+    const g3 = poll(30_000);
+    if (!/ChangeScreen\('zdock',1\)/.test(g3)) fail(`kc2 dock: not moved after two 30 s gaps and no key: ${g3.slice(0, 120)}`);
+    at(() => room.uiAction('zzon.zdock'));
+    const g4 = poll(4000);
+    if (/ChangeScreen/.test(g4)) fail('kc2 dock: moved back by the poll right after the jump');
+    if (!/zdock_live/.test(g4 + poll(1000)) && !/zdock_live/.test(at(() => room.screenContent('zdock')))) fail('kc2 dock: no docked screen content');
+    poll(30_000);
+    at(() => room.uiAction('zzundock'));
+    const g6 = poll(500);
+    if (!/ChangeScreen\('zkitchen',-1\)/.test(g6)) fail(`kc2 dock: a key on the docked screen did not go back: ${g6.slice(0, 160)}`);
+    // the night starting while docked: one ReloadGUI
+    at(() => room.uiAction('zzon.zdock'));
+    const d = new Date(T), hm = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    const nowM = d.getHours() * 60 + d.getMinutes(), was = process.env.NEEO_DOCK_NIGHT;
+    process.env.NEEO_DOCK_NIGHT = `${hm(nowM + 1440 - 5)}-${hm(nowM + 30)}`;
+    const g7 = poll(30_000);
+    process.env.NEEO_DOCK_NIGHT = was ?? '';
+    if (!/ReloadGUI\(\)/.test(g7)) fail('kc2 dock: no ReloadGUI when the night began while docked');
+    // another remote is never moved
+    room.asRemote(O, () => room.uiReset());
+    for (const dt of [100_000, 30_000, 30_000]) { T += dt; if (/zdock/.test(room.asRemote(O, () => room.uiGuidata()))) fail('kc2 dock: a kc1 remote was moved to the docked screen'); }
+  } finally { Date.now = realNow; }
+  // live: a live address on the open camera for the kc2 remote only, frames only to it
+  const live = await import(pathToFileURL(join(tmp, 'src/live.js')));
+  live.setLiveLog((l) => logs.push(l));
+  const sharpL = (await import('node:module')).createRequire(join(tmp, 'src/room.js'))('sharp');
+  const jpg = await sharpL({ create: { width: 640, height: 360, channels: 3, background: '#336699' } }).jpeg().toBuffer();
+  ha.openStream = async () => ({ headers: new Map([['content-type', 'multipart/x-mixed-replace;boundary=frame']]), body: (async function* () {
+    for (let n = 0; n < 50; n++) { yield Buffer.concat([Buffer.from(`--frame\r\nContent-Type: image/jpeg\r\n\r\n`), jpg, Buffer.from('\r\n')]); await new Promise((r) => setTimeout(r, 100)); }
+  })() });
+  room.asRemote(B, () => { room.uiReset(); room.uiAction('zzon.zsecurity_cam0'); });
+  const cB = room.asRemote(B, () => room.screenContent('zsecurity_cam0')), cO = room.asRemote(O, () => room.screenContent('zsecurity_cam0'));
+  const url = /image="(neeo\/live\/\d+\/[0-9a-f]{32}\.live)"/.exec(cB)?.[1];
+  if (!url) fail('kc2 live: no live address on the open camera for the kc2 remote');
+  if (/\.live"/.test(cO)) fail('kc2 live: a live address for a kc1 remote');
+  if (url) {
+    const r1 = await live.liveFrame('/' + url, { from: B }), r2 = await live.liveFrame('/' + url, { from: B }), rX = await live.liveFrame('/' + url, { from: O });
+    const ok = (r) => r?.status === 200 && r.body.toString('latin1', 0, 4) === '4ZL\0' && r.body.readUInt16LE(4) === 448 && r.body.readUInt16LE(6) === 252 && r.body.readUInt32LE(8) === 448 * 252 * 2 && r.body[13] === 2;
+    if (!ok(r1) || !ok(r2)) fail(`kc2 live: frames ${r1?.status} ${r1?.why ?? ''} / ${r2?.status} ${r2?.why ?? ''}`);
+    if (rX?.status !== 204) fail('kc2 live: another remote got a frame');
+    room.asRemote(B, () => { room.uiAction('zzon.zsecurity'); room.uiGuidata(); });
+    const r3 = await live.liveFrame('/' + url, { from: B });
+    if (r3?.status !== 204) fail('kc2 live: the session did not end when the remote left the camera');
+    console.log(`kc2 live: ${r1.body.length} B and ${r2.body.length} B frames (livez 448 x 252), 204 for another remote and after leaving`);
+  }
+  live.liveReset();
+  // MQTT: discovery, states, the action trigger; only the named remote
+  const hs = await import(pathToFileURL(join(tmp, 'src/hasensors.js')));
+  const pubs = [];
+  const fake = { handlers: {}, on(e, f) { this.handlers[e] = f; return this; }, publish(t, p, o) { pubs.push([t, String(p), !!o?.retain]); } };
+  await hs.startHaSensors({ env: { NEEO_HA_REMOTES: `${B} Black remote` }, broker: { host: 'broker', port: 1883 }, mqttConnect: () => fake });
+  fake.handlers.connect();
+  await new Promise((r) => setTimeout(r, 1100));
+  hs.feedFor(B).poll(); hs.feedFor(B).action('zzt.kitchen-0.in.0'); hs.feedFor(B).screen('Kitchen: Frame TV');
+  await new Promise((r) => setTimeout(r, 1100));
+  const topics = pubs.map((p) => p[0]);
+  const trig = pubs.find((p) => /device_automation\/neeo_[0-9a-f]{10}\/action\/config$/.test(p[0]));
+  const act = pubs.find((p) => /^neeo\/neeo_[0-9a-f]{10}\/action$/.test(p[0]));
+  if (!trig || !/"type":"action"/.test(trig[1])) fail('kc2 mqtt: no action device trigger');
+  if (!act || act[1] !== 'zzt.kitchen-0.in.0' || act[2]) fail(`kc2 mqtt: action not published (or retained): ${act}`);
+  for (const k of ['awake', 'last_key', 'last_action', 'screen', 'docked', 'firmware']) if (!topics.some((t) => new RegExp(`/${k}/config$`).test(t))) fail(`kc2 mqtt: no discovery for ${k}`);
+  if (!pubs.some((p) => /\/screen$/.test(p[0]) && p[1] === 'Kitchen: Frame TV')) fail('kc2 mqtt: screen not published');
+  if (!pubs.some((p) => /\/firmware$/.test(p[0]) && p[1] === 'kc2')) fail('kc2 mqtt: firmware build not kc2');
+  if (hs.feedFor(O)) fail('kc2 mqtt: a remote ha_remotes does not name has a feed');
+  console.log(`kc2 mqtt: ${pubs.length} messages (${pubs.filter((p) => p[0].startsWith('homeassistant/')).length} discovery), action trigger and states for ${B} only`);
+  console.log('kc2: dock settings in gui_xml per remote; docked screen after two 30 s gaps and 90 s without a key, back on a key; ReloadGUI when the night begins');
+}
+
 // ── Front Door keys follow the matrix source on output 3; volume always the Samsung ──
 {
   const pause = (ms) => new Promise((r) => setTimeout(r, ms));

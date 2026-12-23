@@ -14,6 +14,12 @@ jq -r '.fw_build // "off"' $O > /data/brain/fw-build
 if [ "$(jq -r '.fw_serve // false' $O)" = "true" ]; then cp /data/brain/fw-build /data/brain/fw-patch; else echo off > /data/brain/fw-patch; fi
 jq -r '.fw_remote // ""' $O > /data/brain/fw-remote
 echo "[run] firmware build $(cat /data/brain/fw-build), offered: $(cat /data/brain/fw-patch), test remote '$(cat /data/brain/fw-remote)'"
+# Dec 23: the remotes Home Assistant gets as MQTT devices, and the docked screen's settings (kc2)
+export NEEO_HA_REMOTES="$(jq -r '.ha_remotes // ""' $O)"
+export NEEO_DOCK_BRIGHTNESS="$(jq -r '.dock_brightness // "15-60"' $O)"
+export NEEO_DOCK_NIGHT="$(jq -r '.dock_night // "23:00-06:30"' $O)"
+export NEEO_WEATHER="$(jq -r '.weather // ""' $O)"
+echo "[run] Home Assistant devices: '$NEEO_HA_REMOTES'; dock brightness $NEEO_DOCK_BRIGHTNESS, night '$NEEO_DOCK_NIGHT'"
 echo "[run] fonts: $( (fc-list 2>/dev/null | grep -c Geist) || echo none) Geist faces"
 echo "[run] brain $NEEO_BRAIN_IP, public host $NEEO_PUBLIC_HOST, mode $(cat /data/brain/mode)"
 exec node /app/src/server.js

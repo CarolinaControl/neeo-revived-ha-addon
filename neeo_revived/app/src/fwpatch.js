@@ -91,7 +91,42 @@ CODE_PATCHES.kc1 = sorted([
     '70b50d4ca36c5b070ed46569c5f30a05666cb6b25f36ae4207d201200021e0f7c3f9a36c5b07f0d570bda36c5b07fbd4ebf7c0fcf9e700bf00680140',
     'P28 vsync wait: sleep 1 ms ticks until 2 ms before the vsync, then poll as stock (dead __aeabi_fadd body)')
 ]);
+// NEEO Revived (Dec 23): kc2 = kc1 plus, copied from upstream danieledge/neeo's src/fwpatch.js (a14f30a) as pinned
+// there, for ONE remote (fw_remote names its build): v4's see-through widget code (P9-P11; v16's P35 hands every other
+// widget on to v4's P12 code), v14's whole-image download and ReloadGUI after a failed update (P29-P31), v15 / v16's
+// live picture redrawn alone (P32-P35), and v18's docked screen (P40, P41 here, its code P42 in the ROMFS region's
+// padding: KC_ROM below). Not: v5 Wi-Fi LOW_LATENCY (battery), v7 keepalive, v8 dock polls, P21 version string (kc2
+// keeps 0.53.8 like kc1: installed by hand, never NEEO's own update path), v17 Wi-Fi move. Checked Dec 23: no branch or
+// literal in this set reaches a patch left out. Every `old` is the stock bytes.
+CODE_PATCHES.kc2 = sorted([...CODE_PATCHES.kc1,
+  P(0x0ba2e, '0af029fa', 'def059fc', 'P41 the StateManager\'s brightness call: BRIGHT (P42)'),
+  P(0x0e150, 'faf7f2ff', '6df064f9', 'P32 the picture loop: the queue item\'s "done" goes through P33'),
+  P(0x16d12, '04900690089006ab04aacdf8008012a920468df814708df81c708df82470', 'cde904000690089006ab04aacdf8008012a920468df81c708df8247000bf', 'P29 Upgrade: the app image holder split 0 (strd r0, r0, [sp, #0x10]); recovery and bootloader split 1 as stock'),
+  P(0x16d42, '02f083fd', '64f061fb', 'P30 Upgrade failure: bl P31 instead of the logger'),
+  P(0x19154, 'fff7a6fa', 'd1f0b2f8', 'P40 UpdateFromGuiXml: also dockLcdOff, dockMin, dockMax (READS, P42)'),
+  P(0x3a294, '90f87300', '42f09ab8', 'P34 ShouldDraw\'s layer-0 path: P35 first, then v4\'s P12'),
+  P(0x40c96, '2de9ff47', '39f0efbf', 'P10 FillRect: see-through colour paints nothing'),
+  P(0x41602, '2de9f04f', '39f045bb', 'P11 rounded box: see-through colour paints nothing'),
+  P(0x7ac78,
+    '50ea010208bf704730b54ff000050ae050ea010208bf704730b511f0004502d5404261eb41014ff4806404f132045fea915c3ff4d8ae4ff003025feadc0c18bf03325feadc0c18bf033202ebdc02c2f1200300fa03fc20fa02f001fa03fe40ea',
+    'ddf804c01cf07f4f02d1bcf1000f23d12de9ff47c6f705b8ddf804c01cf07f4f02d1bcf1000f17d12de9f04fc6f7afbc93f8730083f8732070b15a6b0ab1120e03d09a6b42b1120e06d1044a12681ab1012082f8c8090020704700bf40220020',
+    'P9 code for P10-P12 over the unused __aeabi_ul2d/__aeabi_l2d'),
+  P(0x7b408, '310102f10102fe2a51d2b1f1004f40ebc25008bf', '10b5029c82b000949ef71cfa02b096f7f5ff10bd', 'P31 the failure log line, then the ReloadGUI action (dead __aeabi_fadd body after P28)'),
+  P(0x7b41c,
+    '20f0010040ea03007047490040eb000010f4000fa2f10102edd1b0fa80fcacf1080cb2eb0c0200fa0cf0aabf00ebc25052421843bcbfd0401843704792f0000f81f4000106bf80f400000132013bb5e74fea41037fea226c18bf7fea236c21d092ea030f04d092f0000f08bf0846704790ea010f1cbf0020704712f07f4f04d1400028bf40f00040704712f100723cbf00f50000704700f0004343f0fe4040f4000070477fea226216bf08467fea23630146420206bf5fea412390ea010f40f4800070474ff0000304e000bf10f0004348bf40425fea000c08bf704743f0964301464ff000001ce0',
+    '2de9ff418846364f4a69042a5fd30b69134453f8043c314a934258d1d7f8940194f7eaff07f2141095f752fc002000900190384608f10c016a4695f72ff92046694692f7c5fc0546009810b103685b689847002d3bd02348ebf710fcd7f8b000406800f6d00606f1240008f10c01cdf775feb16af26a1144884221d006692846cdf7b0fd02903046cdf7acfd0299884216d1706803689b689847014668680368d3f82cc00022029be047012386f839300c48ebf7f9fb284603685b689847ade70848ebf7f1fb284603685b689847206841468df723febde8ff8100bf6c69766560140020f0220020',
+    'P33 the live picture loop: each frame copied, then the stored picture marked (no redraw of the whole screen)'),
+  P(0x7c3cc,
+    'e0ec0201e0ec0211e0ec0221e0ec0231e0ec0241e0ec0251e0ec0261e0ec0271e0ec0281e0ec0291',
+    '1868084a90420ad1d3f8300138b190f8392022b1002280f83920bdf750bf0022fef75cbc687f1d08',
+    'P35 ShouldDraw: a Button whose picture is marked draws now (dead __gnu_Unwind_Save_WMMXD: iWMMXt, never reached)')
+]);
 Object.freeze(CODE_PATCHES);
+
+const KC_P42 = P(0xea2bc, '', '08b5384b22460b2128462ef7edf9364b2246212128462ef7e7f9344b2246222128462ef7e1f908bd70b504460d462b4b9b7f052b27d1637923bb222000f029f800f036f8064601301dd0642e00d96426212000f01ef800f02bf8411c00d10020b04200d93046082d00d90825311a6943c90846183ff7c6fdb04203d03046fa213ff778fd70bd20462946bde870402bf79bbd134b59689a680a44914206d20b78834201d01431f8e7081d70470020704710b580b18168426869b103290bd800200a241378303b092b05d86043c01801320139f6d110bd0020013810bd741500201c160020aca31c08b8a31c08c0a31c08646f636b4c63644f66660000646f636b4d696e00646f636b4d617800', 'P42 READS, BRIGHT: the docked screensaver');
+/** Code a build keeps in the ROMFS region's zero padding (after its own ROMFS, before the stock ROMFS end: bytes the
+ *  gate lets differ from stock), pinned byte for byte as the code patches are (upstream's ROM_CODE). */
+export const ROM_CODE = Object.freeze({ kc2: Object.freeze([KC_P42]) });
 
 export class FwRefused extends Error {}
 const refuse = (why) => { throw new FwRefused(why); };
@@ -151,7 +186,7 @@ export function checkStockFile(kind, buf) {
 
 /** The patched app image: stock everywhere outside the ROMFS (bar the pinned code patches `codePatches`, if any), a
  *  right header, the stock version, the offline verification passed for exactly this file. Returns its manifest crc. */
-export function checkPatchedImage(img, stockApp, verify, codePatches = []) {
+export function checkPatchedImage(img, stockApp, verify, codePatches = [], romCode = []) {
   checkStockFile('app', stockApp);
   if (!Buffer.isBuffer(img)) refuse('no patched image');
   if (img.length !== STOCK.app.size || img.length > STOCK.slot) refuse(`patched image is ${img.length} bytes, stock is ${STOCK.app.size}`);
@@ -172,20 +207,26 @@ export function checkPatchedImage(img, stockApp, verify, codePatches = []) {
   if (!img.subarray(4, a).equals(want.subarray(4, a))) refuse('patched image differs from stock before the ROMFS (code!)');
   if (!img.subarray(b).equals(stockApp.subarray(b))) refuse('patched image differs from stock after the ROMFS');
   if (img.equals(stockApp)) refuse('the "patched" image is the stock image');
+  // code in the ROMFS region's padding (ROM_CODE): there, byte for byte, and only inside the stock ROMFS region
+  for (const p of romCode) {
+    const nu = Buffer.from(p.new, 'hex');
+    if (!Number.isInteger(p.at) || p.at < a || p.at + nu.length > b || !nu.length) refuse(`bad ROMFS-region code at ${p.at}`);
+    if (!img.subarray(p.at, p.at + nu.length).equals(nu)) refuse(`ROMFS-region code at ${p.at} is not the pinned bytes`);
+  }
   const crc = hex8(cksum(img));
   if (!verify || verify.passed !== true || verify.sha256 !== sha(img) || verify.crc !== crc) refuse('the offline verification (tools/fw/verify_poc.py, verify_v2.py, verify_v3.py, verify_v4.py, verify_v5.py or verify_v6.py) has not passed for this exact file');
   return crc;
 }
 
 /** The whole gate. `get(path)` fetches a path from the real brain (Buffer). Returns what to serve, or throws FwRefused. */
-export async function fwGate({ get, manifestPath, patchedImage, verify, codePatches = [] }) {
+export async function fwGate({ get, manifestPath, patchedImage, verify, codePatches = [], romCode = [] }) {
   const xml = (await get(manifestPath)).toString('latin1');
   const m = parseManifest(xml);
   if (!manifestPath.startsWith(m.f.slice(0, 41))) refuse('the manifest names another folder than the one asked for');
   const [recovery, bootloader, stockApp] = await Promise.all([get(m.r), get(m.b), get(m.f)]);
   checkStockFile('recovery', recovery);
   checkStockFile('bootloader', bootloader);
-  const crc = checkPatchedImage(patchedImage, stockApp, verify, codePatches);
+  const crc = checkPatchedImage(patchedImage, stockApp, verify, codePatches, romCode);
   const manifest = patchedManifest(xml, crc);
   return { manifest: Buffer.from(manifest, 'latin1'), brainManifest: xml, image: patchedImage, crc, paths: m, recovery, bootloader };
 }
@@ -197,7 +238,7 @@ const DIR = new URL('../data/', import.meta.url);
  *  data/firmware/v5 (v4 plus the Wi-Fi LOW_LATENCY policy), `v3w` = data/firmware/v3w (v3 plus the same), `v6` =
  *  data/firmware/v6 (v5 with three more glyphs in ico28: sofa, lbpause, lbrestore). Anything
  *  else, or no file: off. Returns the folder under data/firmware/ to serve from, or null. */
-export const FW_BUILDS = { on: 'poc', v2: 'v2', v3: 'v3', v4: 'v4', v5: 'v5', v3w: 'v3w', v6: 'v6', kc1: 'kc1' };
+export const FW_BUILDS = { on: 'poc', v2: 'v2', v3: 'v3', v4: 'v4', v5: 'v5', v3w: 'v3w', v6: 'v6', kc1: 'kc1', kc2: 'kc2' };
 export function fwPatchWhich(file = new URL('brain/fw-patch', DIR)) {
   try { const w = readFileSync(file, 'utf8').trim(); return Object.hasOwn(FW_BUILDS, w) ? FW_BUILDS[w] : null; } catch { return null; }
 }
@@ -205,7 +246,7 @@ export const fwPatchOn = (file) => fwPatchWhich(file) !== null;
 export function loadPatched(build = 'poc') {
   if (!Object.values(FW_BUILDS).includes(build)) refuse(`no such patched build: ${build}`);
   const dir = new URL(`firmware/${build}/`, DIR);
-  return { patchedImage: readFileSync(new URL('neeo_release.bin', dir)), verify: JSON.parse(readFileSync(new URL('verify.json', dir), 'utf8')), codePatches: CODE_PATCHES[build] ?? [] };
+  return { patchedImage: readFileSync(new URL('neeo_release.bin', dir)), verify: JSON.parse(readFileSync(new URL('verify.json', dir), 'utf8')), codePatches: CODE_PATCHES[build] ?? [], romCode: ROM_CODE[build] ?? [] };
 }
 export const FW_PATH = /^\/[0-9a-f]{40}\/(neeo\.xml|neeo_release\.bin|recovery_release\.bin|bootloader_release\.bin)$/;
 

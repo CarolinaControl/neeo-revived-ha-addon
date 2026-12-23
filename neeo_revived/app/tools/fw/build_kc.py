@@ -7,6 +7,10 @@ The stock app image the Brain serves (data/firmware/stock/neeo_release.bin, chec
     64 colours, 8-bit RGBA, IHDR IDAT IEND like the stock one, decoding to under 32 kB (the Generic32k picture class
     the stock 186 x 36 word used: docs/FIRMWARE-V13.md upstream);
   - /gui/startup.xml.gz: only the x / y of the six bootlogo <image>s, the logo centred where the stock word sat.
+kc2 on (Dec 23): data/firmware/<build>/romcode.json (from src/fwpatch.js ROM_CODE) lists code kept in the ROMFS
+region's zero padding (upstream v18's P42). Then every stock gzip file but jn.bin and Naneye is deflated again (pigz
+-11, lossless, as upstream's v2 did for every font) so the ROMFS ends before that code, and the bytes between the
+ROMFS's end and the stock ROMFS end are zero but for that code.
 Nothing else: the header keeps version 0.53.8 (so no remote ever starts NEEO's own update path for it), the length
 stays, code outside the pinned sites and everything after the ROMFS are stock byte for byte, the recovery and
 bootloader images are never read or written. If the ROMFS does not fit, the stock gzip files of upstream's v9 are
@@ -99,6 +103,8 @@ def main(build):
                                                  and cksum(stock) == STOCK_CRC)
     assert checks['stock is the pinned stock image'], 'data/firmware/stock/neeo_release.bin is not the stock image'
     patches = json.load(open(os.path.join(out_dir, 'patches.json')))
+    rp = os.path.join(out_dir, 'romcode.json')
+    romcode = json.load(open(rp)) if os.path.exists(rp) else []
     img = Image(stock)
     assert img.header_ok() and img.version == bytes([0, 53, 8, 0])
 
@@ -109,7 +115,11 @@ def main(build):
     assert bytes(again) == stock[img.rom_off:img.rom_off + img.rom_used], 'stock ROMFS does not rebuild byte-identical'
     nodes = {p: rom.nodes[i] for p, i, _ in rom.walk()}
     old_xml = gzip.decompress(nodes['/gui/startup.xml.gz'].data).decode('utf-8')
-    stock_gz = {p: nodes[p].data for p in REPACK + ['/gui/startup.xml.gz']}
+    repack = REPACK
+    if romcode:   # every stock gzip file but the two that stay byte for byte
+        repack = [p for p in nodes if p.endswith('.gz') and p not in NEVER and p != '/gui/startup.xml.gz' and nodes[p].data is not None]
+    stock_gz = {p: nodes[p].data for p in repack + ['/gui/startup.xml.gz']}
+    limit = min([r['at'] for r in romcode], default=img.rom_off + img.rom_used) - img.rom_off   # where the ROMFS must end
     repacked = []
     # the logo with as many colours as fit: 64, else 32, else 16 (the stock files deflated again first)
     for colours in (LOGO_COLOURS, 32, 16):
@@ -118,11 +128,11 @@ def main(build):
         nodes['/images/bootlogo.png'].data = logo
         nodes['/gui/startup.xml.gz'].data = regz(stock_gz['/gui/startup.xml.gz'], new_xml.encode('utf-8'))
         blob = rom.build()
-        if len(blob) > img.rom_used and not repacked:
-            for p in REPACK:
+        if (len(blob) > img.rom_used or romcode) and not repacked:
+            for p in repack:
                 nodes[p].data = regz(stock_gz[p]); repacked.append(p)
             blob = rom.build()
-        free = img.rom_used - len(blob)
+        free = limit - len(blob)
         if free >= 0:
             break
     if free < 0:
@@ -130,9 +140,18 @@ def main(build):
     decoded, rows = w * h * 4, h * (1 + w * 4)
     checks['logo decodes under 32 kB'] = decoded <= LOGO_MAX and rows <= LOGO_MAX
     assert rom.size <= img.rom_size
-    blob = bytearray(blob + bytes(free))
+    rom_end = img.rom_off + len(blob)
+    blob = bytearray(blob + bytes(img.rom_used - len(blob)))
     struct.pack_into('<I', blob, 8, img.rom_size)
     out = bytearray(img.with_romfs(bytes(blob)))
+    # code in the ROMFS region's padding: after this ROMFS, before the stock ROMFS end, on zero bytes, no overlap
+    end = rom_end
+    for r in sorted(romcode, key=lambda r: r['at']):
+        at, new = r['at'], bytes.fromhex(r['new'])
+        assert at >= end and at + len(new) <= img.rom_off + img.rom_used and r['old'] == '', r['at']
+        assert out[at:at + len(new)] == bytes(len(new)), f'ROMFS-region code at {at:#x}: not zero padding'
+        out[at:at + len(new)] = new
+        end = at + len(new)
 
     # code: the pinned sites, each holding the stock bytes first
     end = 0x1000
@@ -166,6 +185,10 @@ def main(build):
         (gzip.decompress(files[p]) == gzip.decompress(d)) if p.endswith('.gz') else files[p] == d for p, d in others.items())
     checks['jn.bin.gz and Naneye byte for byte stock'] = all(p in others and files.get(p) == others[p] for p in NEVER)
     checks['ROMFS size field stock'] = struct.unpack_from('<I', out, img.rom_off + 8)[0] == img.rom_size
+    if romcode:
+        rc = {i: b for r in romcode for i, b in enumerate(bytes.fromhex(r['new']), r['at'])}
+        pad = range(rom_end, img.rom_off + img.rom_used)
+        checks['ROMFS region after the ROMFS: zero but the pinned code'] = all(out[i] == rc.get(i, 0) for i in pad) and all(i in pad for i in rc)
     passed = all(checks.values())
 
     os.makedirs(out_dir, exist_ok=True)
@@ -174,7 +197,8 @@ def main(build):
                 stock_sha256=STOCK_SHA, patches=len(patches), code_bytes_changed=len(code_diff),
                 logo=dict(width=w, height=h, colours=colours, bytes=len(logo), decoded=decoded, sha256=hashlib.sha256(logo).hexdigest(),
                           src_sha256=hashlib.sha256(open(LOGO_SRC, 'rb').read()).hexdigest()),
-                romfs_free=free, repacked=repacked)
+                romfs_free=free, repacked=repacked, romfs_end='0x%x' % rom_end,
+                romcode=[dict(at='0x%x' % r['at'], bytes=len(r['new']) // 2) for r in romcode])
     json.dump(meta, open(os.path.join(out_dir, 'build.json'), 'w'), indent=1)
     json.dump(dict(passed=passed, sha256=meta['sha256'], crc=meta['crc'], checks=checks), open(os.path.join(out_dir, 'verify.json'), 'w'), indent=1)
     print(json.dumps(dict(passed=passed, crc=meta['crc'], logo=f'{w}x{h}', free=free, repacked=len(repacked),

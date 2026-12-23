@@ -1,5 +1,5 @@
 name: NEEO Revived
-version: "0.8.47"
+version: "0.8.48"
 slug: neeo_revived
 description: Your NEEO remote as a Home Assistant remote - rooms, TVs, lights, shades and climate
 url: https://github.com/CarolinaControl/neeo-revived-ha-addon
@@ -11,6 +11,8 @@ startup: application
 boot: manual
 host_network: true
 homeassistant_api: true
+services:
+  - mqtt:want
 options:
   brain_ip: "10.0.1.101"
   public_host: "10.0.1.77"
@@ -18,7 +20,10 @@ options:
   ui_options: ""
   fw_build: kc1
   fw_serve: false
-  fw_remote: "10.0.1.103 63360202173500113, 10.0.1.105 63360201172600239, 10.0.1.104 63360201173100113, 10.0.1.106 63360201174600596"
+  fw_remote: "10.0.1.103 63360202173500113 kc2, 10.0.1.105 63360201172600239, 10.0.1.104 63360201173100113, 10.0.1.106 63360201174600596"
+  ha_remotes: "10.0.1.103 Black remote"
+  dock_brightness: "15-60"
+  dock_night: "23:00-06:30"
 schema:
   brain_ip: str
   public_host: str
@@ -27,3 +32,7 @@ schema:
   fw_build: list(off|kc1)
   fw_serve: bool?
   fw_remote: str?
+  ha_remotes: str?
+  dock_brightness: str?
+  dock_night: str?
+  weather: str?

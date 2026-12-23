@@ -22,8 +22,12 @@ import { card, prewarm } from './cards.js';
 import { CAMERAS } from './config.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS, SECURITY } from './room-config.js';
+import { hasDock, hasLive } from './remotes.js';
+import { liveUrl, liveKeep, liveIdleMs } from './live.js';
+import { dockAttrs, dockKey } from './dock.js';
+import { feedFor } from './hasensors.js';
 
-export const GUI_LAYOUT = 263; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 264; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -289,6 +293,57 @@ def('zhome', {
   }
 });
 
+// ── the docked screen (kc2, Dec 23) ───────────────────────────────────
+// A remote whose build keeps its screen on in the dock (remotes.js hasDock) is moved here when it sits docked: two poll
+// gaps in a row of 20 to 50 s (an awake remote on the dock re-arms every 30 s; in the hand it sleeps and stops polling)
+// and no key for 90 s. A key, a touch, or a quick poll (a lift) takes it back to where it was. The firmware sets the
+// brightness from the room's light within the add-on's dock_brightness, and dark in its dock_night window (dock.js).
+const DOCK_IDLE = 90_000;
+const weatherId = () => process.env.NEEO_WEATHER || [...ha.states.keys()].find((k) => k.startsWith('weather.'));
+const COND = { 'clear-night': 'Clear', cloudy: 'Cloudy', exceptional: 'Exceptional', fog: 'Fog', hail: 'Hail', lightning: 'Storms', 'lightning-rainy': 'Storms', partlycloudy: 'Partly cloudy', pouring: 'Heavy rain', rainy: 'Rain', snowy: 'Snow', 'snowy-rainy': 'Sleet', sunny: 'Sunny', windy: 'Windy', 'windy-variant': 'Windy' };
+def('zdock', {
+  title: '', parent: null, room: null,
+  keys: Object.fromEntries(['OK', 'BACK', 'HOME', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'MENU'].map((k) => [k, { p: TA('zzundock') }])),
+  body() {
+    const now = new Date(), out = [];
+    out.push(`<button x="0" y="0" width="${W}" height="${H}" onClick="${esc(TA('zzundock'))}" backgroundColor="#00000000" activeBackgroundColor="#00000000" text=" " />`);
+    out.push(text(0, 150, W, 70, now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }), { font: 'xlargelight', color: c.ink0, align: 'Center' }));
+    out.push(text(0, 232, W, 34, now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }), { font: 'normal', color: c.ink2, align: 'Center' }));
+    const wx = weatherId();
+    if (wx && st(wx) !== 'unavailable') {
+      const tmp = at(wx, 'temperature'), u = at(wx, 'temperature_unit') ?? '';
+      out.push(text(0, 330, W, 44, `${tmp != null ? `${Math.round(Number(tmp))}${u.replace(/^°/, '')}` : ''}`, { font: 'large', color: c.amber, align: 'Center' }));
+      out.push(text(0, 378, W, 30, COND[st(wx)] ?? st(wx), { font: 'normal', color: c.ink1, align: 'Center' }));
+    }
+    // what is playing in a room, if anything (the rooms' TVs and their media players)
+    const playing = ROOMS.flatMap((r) => (r.tvs ?? []).map((tv) => [r, tv])).find(([, tv]) => tv.media && st(tv.media) === 'playing' && at(tv.media, 'media_title'));
+    if (playing) {
+      const [r, tv] = playing;
+      out.push(text(P, 500, W - 2 * P, 26, r.name, { font: 'small', color: c.ink2, align: 'Center' }));
+      out.push(text(P, 528, W - 2 * P, 34, at(tv.media, 'media_title'), { font: 'normal', color: c.ink0, align: 'Center' }));
+    }
+    out.push(text(0, H - 40, W, 24, 'Press any key', { font: 'small', color: c.ink2, align: 'Center' }));
+    return out.join('');
+  }
+});
+/** Every poll of a remote with the docked screen: move it there, back from it, or reload it when the night changes. */
+function dockStep(S, t) {
+  const gap = S.pollAt ? t - S.pollAt : 0; S.pollAt = t;
+  if (gap) S.gaps = [...(S.gaps ?? []).slice(-1), gap];
+  const key = dockKey(dockAttrs(true));
+  if (S.cur === 'zdock') {
+    if (S.dockGot && S.dockGot !== key && !S.push) { S.dockGot = key; log(`dock ${who()}: dock settings now ${key}: ReloadGUI()`); return '<pushAction actionID="' + Date.now() + '" callback="ReloadGUI()" />'; }
+    if (gap > 0 && gap < 15_000 && t - (S.dockAt ?? 0) > 20_000 && !S.push) { S.push = GO(S.dockFrom ?? 'zhome', -1); log(`dock ${who()}: picked up (a poll after ${Math.round(gap / 1000)} s): back to ${S.dockFrom}`); }
+    return '';
+  }
+  const dockLike = (S.gaps ?? []).length === 2 && S.gaps.every((g) => g >= 20_000 && g <= 50_000);
+  if (dockLike && t - (S.lastKey ?? 0) >= DOCK_IDLE && SCREENS[S.cur] && !S.push) {
+    S.dockFrom = S.cur; S.dockAt = t; S.push = GO('zdock', 1);
+    log(`dock ${who()}: docked (polls ${S.gaps.map((g) => Math.round(g / 1000)).join(', ')} s apart, no key for ${Math.round((t - (S.lastKey ?? 0)) / 1000)} s): to the docked screen from ${S.cur}`);
+  }
+  return '';
+}
+
 // ── keep the Brain sending remotes here ───────────────────────────────
 // The Brain forgets overrideBrainHost when it restarts, and a remote paired after that goes to the Brain itself (seen
 // Dec 2026: the spare Brain restarted an hour after the override and new pairings landed on its stock screens). Every
@@ -326,16 +381,16 @@ const gridKey = (i) => `g${Math.floor((Date.now() + i * (GRID_MS / Math.max(1, C
 const viewKey = (i) => `v${Math.floor(Date.now() / VIEW_MS)}.${camBump.get(i) ?? 0}`;
 // the page behind the live area (header 70 px, gradient over the 800 px screen): JPEG is opaque, so the corners get it
 const pageAt = (y) => mix(c.gradTop, c.gradBottom, Math.max(0, Math.min(1, (70 + y) / 800)));
-function camPic(x, y, w, h, i, key, name, click) {
+function camPic(x, y, w, h, i, key, name, click, live = null) {
   const cm = CAMS[i];
-  const url = card({ w, h, q: 'j', p: true, ops: [
+  const url = live ?? card({ w, h, q: 'j', p: true, ops: [
     { o: 'g', x: 0, y: 0, w, h, c0: pageAt(y), c1: pageAt(y + h) },
     { o: 'r', x: 0, y: 0, w, h, r: 14, c: c.surface },
     { o: 'im', u: `cam:${cm.id}|${key}`, x: 0, y: 0, w, h, r: 14 },
     ...(name ? [{ o: 'r', x: 0, y: h - 32, w, h: 32, r: 14, c: '#000000', op: 0.55, bo: true },
       { o: 't', x: 12, y: h - 10, w: w - 24, s: name, z: 18, wt: 600, c: '#ffffff' }] : [])
   ] });
-  prewarm(url); // fetch and encode now, before the remote asks
+  if (!live) prewarm(url); // fetch and encode now, before the remote asks
   return `<button image="${url}" placeholderText="${esc(asc(cm.name) || '.')}" placeholderTextColor="${A(c.ink2)}" onClick="${esc(click)}" x="${x}" y="${y}" width="${w}" height="${h}"`
     + ` backgroundColor="${A(c.surface)}" activeBackgroundColor="${A(c.lit)}" edgeRadius="14"/>`;
 }
@@ -354,11 +409,14 @@ if (CAMS.length) {
       title: cm.name, parent: 'zsecurity', room: null,
       keys: { LEFT: { p: GO(`zsecurity_cam${prev}`, -1) }, RIGHT: { p: GO(`zsecurity_cam${next}`, 1) }, OK: { p: TA(`zzcam.${i}`) } },
       body() {
-        const out = [], key = viewKey(i);
+        const out = [];
         let y = 6;
-        out.push(camPic(P, y, W - 2 * P, 252, i, key, null, TA(`zzcam.${i}`))); y += 252 + 8;
+        // kc2 (Dec 23): the live picture for a remote that has it (live.js), else stills; the same 448 x 252
+        const S = R(), live = liveUrl(who(), cm.id, { r: 14, c0: pageAt(y), c1: pageAt(y + 251) }, { awake: Date.now() - (S.lastKey ?? 0) < liveIdleMs });
+        const key = live ? null : viewKey(i);
+        out.push(camPic(P, y, W - 2 * P, 252, i, key, null, TA(`zzcam.${i}`), live)); y += 252 + 8;
         const at = Math.max(Math.floor(Date.now() / VIEW_MS) * VIEW_MS, camBump.get(i) ?? 0);
-        out.push(text(P, y, W - 2 * P, 24, `Updated ${clock(at)}`, { color: c.ink2 })); y += 34;
+        out.push(text(P, y, W - 2 * P, 24, live ? 'Live' : `Updated ${clock(at)}`, { color: live ? c.amber : c.ink2 })); y += 34;
         out.push(row(y, 56, [{ label: '< Prev', click: GO(`zsecurity_cam${prev}`, -1) }, { label: 'Refresh', click: TA(`zzcam.${i}`) }, { label: 'Next >', click: GO(`zsecurity_cam${next}`, 1) }])); y += 56 + 16;
         out.push(label(y, 'Cameras')); y += 26;
         const [g] = grid(y, 50, CAMS.map((o, j) => ({ label: o.name, click: GO(`zsecurity_cam${j}`, j < i ? -1 : 1), on: j === i, font: 'small' })), 2, 8);
@@ -904,6 +962,15 @@ function climateBody(r) {
   return out.join('');
 }
 export const screenNames = () => Object.keys(SCREENS);
+/** A screen as Home Assistant shows it (hasensors.js): its title, with its room's name for a room's own screens. */
+function screenTitle(id) {
+  if (id === 'sys') return 'Settings';
+  if (id === 'zdock') return 'Docked';
+  const d = SCREENS[id];
+  if (!d) return id;
+  const room = d.room && roomById[d.room]?.name;
+  return room && d.title && d.title !== room ? `${room}: ${d.title}` : (d.title || room || id);
+}
 
 // ── gui_xml ───────────────────────────────────────────────────────────
 const keyXml = (id, k) => `<key id="${id}"${[['onPress', k.p], ['onRelease', k.r], ['onLongPress', k.lp], ['onLongPressRepeat', k.lr]].filter(([, v]) => v != null).map(([n, v]) => ` ${n}="${esc(v)}"`).join('')} />`;
@@ -996,7 +1063,8 @@ function reloadIfBehind(S) {
   return `<pushAction actionID="${Date.now()}" callback="ReloadGUI()" />`;
 }
 export function uiReset() {
-  const S = R(); S.cur = 'zhome'; S.sent.clear(); S.push = null; S.vars?.clear();
+  const S = R(); S.cur = 'zhome'; S.sent.clear(); S.push = null; S.vars?.clear(); S.gaps = [];
+  if (hasDock(who())) S.dockGot = dockKey(dockAttrs(true)); // what this gui_xml told it (brain.js builds it the same way)
   const w = who();
   if (!/^default$/.test(w) && layouts[w] !== GUI_LAYOUT) { layouts[w] = GUI_LAYOUT; saveLayouts(); }
 }
@@ -1056,6 +1124,9 @@ export function uiGuidata({ peek } = {}) {
   const reload = reloadIfBehind(S);
   if (reload) return reload;
   let push = '';
+  const ip = who(), now0 = Date.now();
+  if (hasDock(ip)) { const rl = dockStep(S, now0); if (rl) return rl; }
+  if (hasLive(ip)) { const cm = /^zsecurity_cam(\d+)$/.exec(S.cur); liveKeep(ip, cm ? CAMS[Number(cm[1])]?.id ?? null : null, S.lastKey ?? 0, now0); }
   if (S.push) { push = `<pushAction actionID="${Date.now()}" callback="${esc(S.push)}" />`; S.push = null; }
   // an action's result is still to come: a new poke id, so the remote asks again at once (upstream's `waiting`)
   else if (uiActing()) { S.pokeId = Math.max((S.pokeId ?? 0) + 1, Date.now()); push = `<pushAction actionID="${S.pokeId}" callback="TriggerAction('zzpoke')" />`; }
@@ -1185,13 +1256,16 @@ export function uiAction(id) {
   const S = R();
   const p = id.replace(/^zz/, '').split('.');
   const r = roomById[p[1]];
+  if (!['on', 'poke', 'leave'].includes(p[0])) S.lastKey = Date.now(); // a key or a touch (screen reports are not)
   try {
     switch (p[0]) {
       case 'on': {
         if (SCREENS[p[1]]) { S.cur = p[1]; S.sent.delete(p[1]); const room = SCREENS[p[1]].room; if (room) S.lastRoom = room; }
         else if (p[1] === 'sys') S.cur = 'sys';
+        feedFor(who())?.screen(screenTitle(S.cur));
         return;
       }
+      case 'undock': if (S.cur === 'zdock') S.push = GO(S.dockFrom && S.dockFrom !== 'zdock' ? S.dockFrom : 'zhome', -1); return;
       case 'poke': return;
       case 'last': if (S.lastRoom && S.cur !== `z${S.lastRoom}`) S.push = GO(`z${S.lastRoom}`, 1); return;
       case 's': { const a = r?.activities?.[Number(p[2])]; if (a) call(a.id.split('.')[0], 'turn_on', {}, ent(a.id)); break; }

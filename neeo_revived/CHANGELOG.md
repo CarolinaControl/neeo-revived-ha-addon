@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.48 (2026-12-23)
+
+- Firmware build **kc2**, for one remote (the black test remote, `fw_remote` names its build): kc1 plus upstream's
+  see-through widget code (v4), whole-image updates (v14), the live camera picture (v15 / v16) and the docked screen
+  (v18), each pinned to the stock bytes; the version stays 0.53.8, installed by hand like kc1. The other remotes keep kc1.
+- **Docked screen** (kc2 remotes): on the dock the screen stays on with the time, date, weather and what is playing;
+  brightness follows the room (`dock_brightness`, default 15-60), dark at night (`dock_night`, default 23:00-06:30).
+  Any key or a lift goes back to where you were.
+- **Live camera** (kc2 remotes): the open camera view plays live from Home Assistant's camera stream (no extra login).
+- **Remotes in Home Assistant** over MQTT (the Mosquitto add-on): `ha_remotes` names them; each gets Awake, Last seen,
+  Last key press, Last action, Screen, Picked up, Docked and Firmware build, and an "action" device trigger for automations.
+
 ## 0.8.47 (2026-12-23)
 
 - Kitchen TV (and any Wi-Fi TV marked `slowWake`): if it misses a wake-up, the add-on sends it again every 12 s until Home Assistant reports it on, 3 tries in all, then picks the input. HDMI 1, the TV input and Power all do this. The screen shows "(try 2)" while it retries, and more presses while it wakes do nothing.
