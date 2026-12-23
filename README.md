@@ -1,9 +1,9 @@
 <p align="center"><img src="neeo_revived/logo.png" alt="NEEO Revived" width="250"></p>
 
 <p align="center"><b>Give the NEEO remote a second life as a Home Assistant remote.</b><br>
-A Home Assistant add-on that serves the NEEO remote its own screens: rooms, TVs, lights, shades, climate, cameras, laundry and 3D printers, driven live by Home Assistant. No cloud, no NEEO app, stock remote firmware.</p>
+A Home Assistant add-on that serves the NEEO remote its own screens: rooms, TVs and receivers, an HDMI matrix, lights and WLED, shades, climate and fans, a garage door, cameras, air purifiers, laundry and 3D printers, driven live by Home Assistant. No cloud, no NEEO app, and it runs on the stock remote firmware.</p>
 
-<p align="center"><img src="docs/screenshots/hero.png" alt="Rooms, a room, a TV and the lights on the NEEO remote" width="100%"></p>
+<p align="center"><img src="docs/screenshots/hero.png" alt="The Rooms list, the Living Room, its TV and receiver, and a WLED strip on the NEEO remote" width="100%"></p>
 
 ---
 
@@ -21,19 +21,33 @@ entities. The Brain stays on the network for what only it can do (its radio pair
 - **Keys that follow the matrix.** On a TV fed by the HDMI matrix, the arrows and OK go to whatever the matrix shows
   there: the right Google TV, a button on a Magic Mirror or a dashboard, or nothing for a camera feed. Volume stays on
   the TV.
-- **Sound and picture modes.** A TV's own lists (Samsung sound mode, picture mode) as big buttons, minus the ones you
-  never use.
+- **A TV and its receiver on one screen.** The `av` layout puts the TV's power and input on top, the receiver's
+  inputs under it, then the matrix sources, then a *Zone 1* and a *Zone 2* button that each mute their zone and show
+  its volume. VOL drives zone 1, CH + / − drives zone 2 on the TV's screens, and MUTE can mute every zone at once.
+- **Sound and picture modes.** A TV's own lists (Samsung sound mode, picture mode) or a receiver's sound modes (Denon)
+  as big buttons, minus the ones you never use. Under a list there can be a slider (the backlight), an On / Off (a
+  receiver's zone 2, with its volume), or a screen of sliders with preset buttons (backlight 0 / 25 / 50 / 75 / 100
+  and colour temperature).
+- **Activities that know what is showing.** An activity button lights up when it is what is on now, for example
+  *Security Cams* while the matrix sends the cameras to the Kitchen TV.
 - **Lights.** Scenes, an On / Off per light and the remote's own sliders for brightness.
 - **Light colour.** Tap a light's name for its own screen: brightness, white from warm to cool (with Warm, Neutral
   and Daylight), and eight colours. Each light shows only what it can do.
+- **WLED.** A screen per strip: brightness, the effect and palette stepped with < and >, speed and intensity sliders,
+  and links to its colour, its presets and an audio-reactive switch.
 - **Shades.** A slider per shade (left open, right closed), Open / Close / Stop, and all at once.
 - **Climate.** Current temperature, the setting with − / +, and modes, for any number of thermostats or heaters.
+  The room's ceiling fans sit underneath (On / Off and speed), and the remote's UP / DOWN change the first thermostat.
+- **Garage door.** A tile that shows open / closed and opens or closes the door (a RATGDO button) on a **long
+  press** only, so a stray tap does nothing.
+- **Air purifiers.** On / Off, speed or modes, and the air quality, PM2.5 and filter life.
 - **Security.** Up to 8 cameras as stills, two a row, from the Rooms list. Tap one for a larger picture that
   refreshes every 5 seconds; OK refreshes it now, the arrows go to the next camera.
 - **Appliances and printers.** Read-only screens for a washer and dryer and for 3D printers (Bambu Lab): what each
   is doing, a progress bar, time left, the print's name, temperatures and layer, low detergent and errors. Their
   tiles light up while something runs.
-- **Panels.** Any tile can open a screen of switches, sliders, lights, fans (on / off and speed) and status rows.
+- **Panels.** Any tile can open a screen of switches, sliders, lights, fans (on / off and speed), option steppers,
+  links to more screens, read-only values and status rows.
 - **Live state.** Everything follows Home Assistant: change a light in the app and the remote's slider moves.
 - **Several remotes.** Each remote keeps its own place in the screens, and a remote in trouble falls back on its own
   without taking the others with it.
@@ -44,22 +58,45 @@ the hard part: the remote's protocol, picture format and firmware limits.
 
 ## Screenshots
 
-| Rooms | A room | A TV | Lights |
+| Rooms | A room | TV and receiver | Sound mode and zone 2 |
 |:---:|:---:|:---:|:---:|
-| <img src="docs/screenshots/rooms.png" width="200"> | <img src="docs/screenshots/room-home.png" width="200"> | <img src="docs/screenshots/tv-frame65.png" width="200"> | <img src="docs/screenshots/lights.png" width="200"> |
-| **Shades in a room** | **All shades** | **Living room TV** | **Climate** |
-| <img src="docs/screenshots/blinds.png" width="200"> | <img src="docs/screenshots/all-blinds.png" width="200"> | <img src="docs/screenshots/tv-living-room.png" width="200"> | <img src="docs/screenshots/climate.png" width="200"> |
+| <img src="docs/screenshots/rooms.png" width="200"> | <img src="docs/screenshots/room-home.png" width="200"> | <img src="docs/screenshots/tv-living-room.png" width="200"> | <img src="docs/screenshots/tv-modes.png" width="200"> |
+| **Kitchen activities** | **Kitchen TV** | **Front Door TV** | **Backlight and colour** |
+| <img src="docs/screenshots/kitchen.png" width="200"> | <img src="docs/screenshots/tv-kitchen.png" width="200"> | <img src="docs/screenshots/tv-front-door.png" width="200"> | <img src="docs/screenshots/tv-backlight.png" width="200"> |
+| **Rooftop** | **WLED** | **Garage** | **Climate and fan** |
+| <img src="docs/screenshots/rooftop.png" width="200"> | <img src="docs/screenshots/wled.png" width="200"> | <img src="docs/screenshots/garage.png" width="200"> | <img src="docs/screenshots/climate.png" width="200"> |
+| **Lights** | **Shades** | **Frame 65** | **Picture mode** |
+| <img src="docs/screenshots/lights.png" width="200"> | <img src="docs/screenshots/blinds.png" width="200"> | <img src="docs/screenshots/tv-frame65.png" width="200"> | <img src="docs/screenshots/tv-picture.png" width="200"> |
 | **Upstairs** | **Laundry** | **3D printers** | **Air purifier** |
 | <img src="docs/screenshots/upstairs.png" width="200"> | <img src="docs/screenshots/laundry.png" width="200"> | <img src="docs/screenshots/printers.png" width="200"> | <img src="docs/screenshots/purifier.png" width="200"> |
 
-### The HDMI matrix and a TV's modes
+### A TV, a receiver and the matrix
 
-| A TV on the matrix | Sound mode |
+| Living Room TV | Sound mode |
 |:---:|:---:|
-| <img src="docs/screenshots/tv-front-door.png" width="240"> | <img src="docs/screenshots/tv-modes.png" width="240"> |
+| <img src="docs/screenshots/tv-living-room.png" width="240"> | <img src="docs/screenshots/tv-modes.png" width="240"> |
 
-The Front Door TV shows the matrix output that feeds it; tap a source to route it. Its arrows and OK follow that
-source (here Google TV 2). On the Frame 65, *Sound mode >* and *Picture mode >* open the TV's own lists.
+The Living Room's 85" TV is fed by a Denon receiver, and the receiver by a Google TV and by matrix output 1. One
+screen covers all three: the TV's On / Off / HDMI 1, the Denon's inputs (Google TV, Matrix, XLR Input), the matrix
+sources (tap one to route it; the Denon switches to the matrix by itself), and the two zones. *Sound mode >* lists the
+Denon's sound modes with Zone 2 On / Off and its volume underneath; the remote's CH + / − set zone 2's volume while
+you are on these screens. BACK and the arrows go to the Google TV or to whatever the matrix shows.
+
+| Front Door TV | Backlight and colour |
+|:---:|:---:|
+| <img src="docs/screenshots/tv-front-door.png" width="240"> | <img src="docs/screenshots/tv-backlight.png" width="240"> |
+
+The Front Door's Samsung 50 gets a Power button, HDMI 1 / HDMI 2, a *Backlight and colour* screen (five backlight
+presets plus sliders) and big matrix buttons. Its arrows and OK follow the matrix source (here Google TV 2).
+
+### Rooftop and Garage
+
+| Rooftop | WLED | Garage |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/rooftop.png" width="200"> | <img src="docs/screenshots/wled.png" width="200"> | <img src="docs/screenshots/garage.png" width="200"> |
+
+The Rooftop has a tile per WLED strip (inside and outside) and Climate last, since the air handler is up there.
+The Garage door tile works on a long press; the Lights tile holds the yard, stair and opener lights.
 
 ### Light colour
 
@@ -84,7 +121,7 @@ a time, so the remote's Wi-Fi is never flooded; nothing is fetched while no remo
 Pictures are Home Assistant camera snapshots (`camera_proxy`), sent to the remote as small JPEGs: 216 × 150 in the
 grid, 448 × 252 for one camera. They are stills, not video: the remote's Wi-Fi is too slow for a live stream.
 
-<sub>Rendered from the add-on's own output with a snapshot of a real house (`dev/check.mjs`, 22 Dec 2026). On the
+<sub>Rendered from the add-on's own output with a snapshot of a real house (`dev/check.mjs`, 0.8.44, 22 Dec 2026). On the
 remote, text uses its built-in font and the icons come from its own icon set; the room buttons on the Rooms list and
 the blinds, purifier, laundry and printer tiles are pictures the add-on draws, exactly as shown. The camera pictures
 are drawn stand-ins, and the washer and one printer are shown busy with example values.</sub>
@@ -144,12 +181,13 @@ in place of `public_host` and pair the remote again.
 |---|---|
 | **HOME** | Back one screen (the same as the ‹ arrow at the top) |
 | **HOME** held | The Rooms list, from anywhere |
-| **CH+ / CH−** | Next / previous room |
+| **CH+ / CH−** | Next / previous room (on a TV with `chVolume`: its second zone's volume) |
 | **MENU** held (Rooms, a room) | The remote's own Settings (Reload is there) |
-| **VOL / MUTE** | The room's main TV (or its receiver) |
+| **VOL / MUTE** | The room's main TV (or its receiver); with `muteKey: 'all'`, MUTE mutes every zone |
 | **POWER** | The room's main TV on / off; held: the remote's own power-off |
 | On a TV screen | Arrows, OK, BACK and MENU go to that TV; POWER turns it off |
 | On Climate | Up / down change the first thermostat |
+| On the Garage door tile | Hold it to open or close the door (a tap does nothing) |
 | On a camera | OK refreshes the picture; LEFT / RIGHT previous / next camera |
 
 ## Your house
@@ -179,13 +217,16 @@ export const ROOMS = [
 
 | Room field | |
 |---|---|
-| `key`, `name`, `icon` | Short id, the name shown, and the room's icon (`bed`, `sofa`, `kitchen`, `home`, `stairs`) |
-| `activities` | Big buttons on the room's home: scripts or scenes |
+| `key`, `name`, `icon` | Short id, the name shown, and the room's icon (`bed`, `sofa`, `kitchen`, `home`, `stairs`, `sun`, `garage`) |
+| `activities` | Big buttons on the room's home: scripts or scenes; `on: [entity, state]` lights one while that is true |
 | `tvs` | One screen each; the first is the room's main TV (POWER, VOL) |
 | `lights`, `scenes`, `allOff` | Up to 6 lights with sliders (a `fan.*` gets On / Off and speed), up to 8 scenes, the lights *All lights off* turns off |
 | `blinds` | Up to 8 shades; more than 4 get the compact one-row-each layout |
-| `toggles` | Extra tiles that toggle one entity |
-| `panels` | Extra tiles that open a screen of up to 6 rows: `switch` (On / Off), `number` (a slider over its range), `light` (On / Off and brightness, or a fan's speed) or `status` (read only, below). `state` lights the tile while that entity is on; `active: [[entity, [states]]]` and `activeText` light it while any entity is in one of those states |
+| `toggles` | Extra tiles that toggle one entity, or `{ name, icon, press, state }`: a tile that presses a button on a long press and shows `state` (a garage door) |
+| `fans` | Up to 2 ceiling fans on the room's Climate screen |
+| `climate: false`, `climateLast`, `lightsTile: false` | No Climate tile; Climate as the last tile; no Lights tile (e.g. lights that live in panels) |
+| `chVolume` | `{ media, step }`: CH + / − set this media player's volume on the room's TV screens (a receiver's zone 2) |
+| `panels` | Extra tiles that open a screen of up to 6 rows: `switch` (On / Off), `number` (a slider over its range; `compact: true` for a short one), `light` (On / Off and brightness, or a fan's speed), `fan` with `presets: true`, `cycle` (< and > through a select's or a light effect's options), `links` (buttons to a light's colour screen, a select's options or a toggle), `stats` (read-only values) or `status` (read only, below). `state` lights the tile while that entity is on; `active: [[entity, [states]]]` and `activeText` light it while any entity is in one of those states |
 | `status` row | `state`, `detail` (what it is doing now), `active` (the states that count as busy), `pct`, `left` (minutes or hours), `task`, `facts: [{ label, id, of }]`, `alerts: [{ id, label, not }]` |
 | `keysTv` | Optional: index of a TV that gets the remote's TV keys (arrows, OK, BACK, MENU, VOL) on every screen of the room |
 
@@ -200,9 +241,11 @@ export const ROOMS = [
 | `muteAll` | Media players for a big Mute All button on the TV screen (e.g. both zones of a receiver) |
 | `inputs`, `inputsOn` | `[[source, label], ...]` and the `media_player` that switches them (default `media`) |
 | `art`, `artLabel` | A Samsung Frame's art mode switch, and the name on its big button (default `Art`) |
-| `matrix` | `{ output, sensor, input }`: the HDMI matrix output feeding it, its sensor, the TV input it is wired to |
-| `layout: 'big'` | Inputs and Art as four big buttons, no power button (POWER turns the TV off) |
-| `modes` | `[{ name, id, hide }]`: buttons that open a `select` entity's options (sound mode, picture mode), minus `hide` |
+| `matrix` | `{ output, sensor, input }`: the HDMI matrix output feeding it, its sensor, the TV input it is wired to; `hide` leaves sources off, `self` reaches a source by switching an input instead of routing (no loops) |
+| `layout: 'big'` | Inputs and Art as four big buttons (`powerButton: true` adds a Power button above them) |
+| `layout: 'av'` | A TV and its receiver: TV power and input, the receiver's `inputs`, the matrix, Zone 1 / Zone 2 |
+| `muteKey: 'all'` | The remote's MUTE mutes or unmutes every player in `muteAll` |
+| `modes`, `modesLabel` | `[{ name, id, hide }]`: buttons that open a `select` entity's options (sound mode, picture mode), minus `hide`. Or `sound` (a receiver's sound modes, `show` to pick), with `number` (a slider under the list), `toggle` (an On / Off, e.g. zone 2), or `numbers: [{ id, name, presets }]` (a screen of sliders with preset buttons) |
 | `slowWake`, `topRow` | A TV on Wi-Fi (an input waits until it is on); `'inputs'` puts inputs, Art and Off on one line |
 | `buttons`, `powerOnSteps` | Extra service buttons; what follows a power on (`wait`, `source`, `route`) |
 
@@ -226,10 +269,10 @@ reachable), dry-runs every button and key, and writes `dev/preview.html`.
 | A new remote says *Cannot talk to your NEEO Brain* | See *Adding a remote straight out of the box*. |
 | Button does nothing | The add-on log names every action and every Home Assistant call that failed. With `ui_options: dryrun` it logs calls without running them. |
 
-## Firmware test (optional, one remote)
+## Patched firmware (optional)
 
-Everything above runs on the remote's stock firmware. For testing, the add-on can also offer **one** remote a
-patched copy of that firmware, built in the add-on from the Brain's own file:
+Everything above runs on the remote's stock firmware. The add-on can also offer remotes you list a patched copy of
+that firmware, built in the add-on from the Brain's own file:
 
 - the same version (0.53.8), so no remote ever tries to update itself;
 - a custom start-up logo (`neeo_revived/app/assets/carolina-control.png`);
@@ -253,11 +296,13 @@ again. Never press MENU in that menu (it reinstalls from the server), and never 
 
 ## Status
 
-In use in one house since 18 December 2026, with four remotes (one of them on the test firmware since
-22 December). Verified on the remote: the Rooms list, rooms, TVs and their keys (also following the matrix), activities,
-light sliders and colour, shades, camera stills, sound and picture modes, and several remotes at once. New
-on 22 December: the Upstairs room with the laundry and 3D printer screens. The room setup is a file in a fork, not yet
-a form in Home Assistant.
+In use in one house since 18 December 2026 with four remotes, all on the patched firmware since 22 December.
+Eight rows on the Rooms list: Living Room, Kitchen, Front Door, Upstairs, Kevin's Room, Rooftop, Garage and Security.
+Verified on the remote: the Rooms list, rooms, TVs and their keys (also following the matrix), the Living Room's TV,
+receiver and two zones, activities, light sliders and colour, shades, climate and fans, air purifiers, camera stills,
+sound and picture modes, the laundry and 3D printer screens, and several remotes at once. The Rooftop (WLED) and the
+Garage are new on 22 December; the Rooftop's TV and music are placeholders until they are set up. The room setup is a
+file in a fork, not yet a form in Home Assistant.
 
 ## Repository
 
