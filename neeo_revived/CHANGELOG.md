@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.42 (2026-12-22)
+- New room: Rooftop. Tiles: Rooftop TV (a placeholder until the TV and its Google TV are set up: Power, HDMI 1,
+  Google TV, and the matrix's output 7, which already works), Music (not set up yet: the Harman Kardon or the zone
+  amp), WLED inside, WLED outside, Climate (the thermostat, to turn the AC off: its air handler is on the roof).
+- Each WLED, fully controllable: on / off and brightness, effect and palette (< >), speed and intensity sliders,
+  Colour > (its colour screen), Presets > (a list of its presets), Audio on / off.
+- New panel rows: `cycle` (< > through a light's effects or a select's options), `links` (buttons to a colour screen,
+  an option list or a switch), compact `number` sliders; rooms can hide the Lights tile (`lightsTile: false`) and put
+  Climate last (`climateLast`).
+
 ## 0.8.41 (2026-12-22)
 - "Find my remote", step 1: at start the add-on searches its copy of the official firmware for the dock beep
   (sound strings, the code that loads them, the screen actions it knows) and logs what it finds (`fwscan`), with

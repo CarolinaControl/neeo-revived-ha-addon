@@ -1005,5 +1005,156 @@
  "script.kitchen_magic_mirror": {
   "state": "off",
   "attributes": {}
+ },
+ "light.rooftop_wled_rooftop": {
+  "state": "off",
+  "attributes": {
+   "effect": null,
+   "effect_list": [
+    "Solid",
+    "Blink",
+    "Breathe",
+    "Wipe",
+    "Fire 2012",
+    "Rainbow",
+    "Colorloop",
+    "Aurora",
+    "Plasma"
+   ],
+   "brightness": null,
+   "supported_color_modes": [
+    "rgbw"
+   ],
+   "color_mode": null,
+   "hs_color": null,
+   "friendly_name": "rooftop_wled_rooftop"
+  }
+ },
+ "number.rooftop_wled_rooftop_speed": {
+  "state": "50",
+  "attributes": {
+   "min": 0,
+   "max": 255,
+   "step": 1
+  }
+ },
+ "number.rooftop_wled_rooftop_intensity": {
+  "state": "96",
+  "attributes": {
+   "min": 0,
+   "max": 255,
+   "step": 1
+  }
+ },
+ "select.rooftop_wled_rooftop_color_palette": {
+  "state": "Default",
+  "attributes": {
+   "options": [
+    "Default",
+    "Fire",
+    "Aurora",
+    "Ocean",
+    "Rainbow"
+   ]
+  }
+ },
+ "select.rooftop_wled_rooftop_preset": {
+  "state": "unknown",
+  "attributes": {
+   "options": [
+    "Aurora",
+    "Bills",
+    "Clutch lights",
+    "Color fade",
+    "Color fade 2",
+    "Normal",
+    "Plasma"
+   ]
+  }
+ },
+ "light.rooftop_wled_rooftop_outside": {
+  "state": "on",
+  "attributes": {
+   "effect": "Aurora",
+   "effect_list": [
+    "Solid",
+    "Blink",
+    "Breathe",
+    "Wipe",
+    "Fire 2012",
+    "Rainbow",
+    "Colorloop",
+    "Aurora",
+    "Plasma"
+   ],
+   "brightness": 180,
+   "supported_color_modes": [
+    "rgb"
+   ],
+   "color_mode": "rgb",
+   "hs_color": [
+    30,
+    80
+   ],
+   "friendly_name": "rooftop_wled_rooftop_outside"
+  }
+ },
+ "number.rooftop_wled_rooftop_outside_speed": {
+  "state": "50",
+  "attributes": {
+   "min": 0,
+   "max": 255,
+   "step": 1
+  }
+ },
+ "number.rooftop_wled_rooftop_outside_intensity": {
+  "state": "96",
+  "attributes": {
+   "min": 0,
+   "max": 255,
+   "step": 1
+  }
+ },
+ "select.rooftop_wled_rooftop_outside_color_palette": {
+  "state": "Default",
+  "attributes": {
+   "options": [
+    "Default",
+    "Fire",
+    "Aurora",
+    "Ocean",
+    "Rainbow"
+   ]
+  }
+ },
+ "select.rooftop_wled_rooftop_outside_preset": {
+  "state": "Merry Christmas",
+  "attributes": {
+   "options": [
+    "Garnet for the Gamecocks",
+    "Gold for NASA Voyagers Light Day",
+    "Merry Christmas",
+    "National Butter Day (Yellow)",
+    "Normal Lights",
+    "Pearl Harbor Remembrance Day",
+    "Solid",
+    "merica",
+    "merica 2",
+    "merica 3",
+    "patriotic 3"
+   ]
+  }
+ },
+ "switch.rooftop_wled_rooftop_inside_audio_reactive": {
+  "state": "on",
+  "attributes": {}
+ },
+ "switch.rooftop_wled_rooftop_outside_audio_reactive": {
+  "state": "on",
+  "attributes": {}
+ },
+ "sensor.orei_output_7": {
+  "state": "input_5",
+  "attributes": {}
  }
 }

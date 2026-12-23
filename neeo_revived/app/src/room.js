@@ -23,7 +23,7 @@ import { CAMERAS } from './config.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS, SECURITY } from './room-config.js';
 
-export const GUI_LAYOUT = 257; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 258; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -78,7 +78,7 @@ const iconRow = (y, h, icon, name, click) => iconBtn(P, y, h, icon, click) + btn
 // Pictures (cards.js draws them, brain.js serves them at neeo/c/<hash>): icon and text in one button, which the
 // firmware's own button cannot do (its icon always sits above its text). Lucide icons the upstream set lacks:
 const PIC_ICONS = { bed: 'bed-double', sofa: 'sofa', kitchen: 'cooking-pot', door: 'door-open', thermometer: 'thermometer', cctv: 'cctv', blinds: 'blinds',
-  stairs: 'stairs-arrow-up-right', purifier: 'air-vent', laundry: 'washing-machine', printer: 'printer-3d' };
+  stairs: 'stairs-arrow-up-right', purifier: 'air-vent', laundry: 'washing-machine', printer: 'printer-3d', music: 'music', wled: 'sparkles', sun: 'sun' };
 {
   const dir = path.join(path.dirname(createRequire(import.meta.url).resolve('lucide-static/package.json')), 'icons');
   for (const [ours, lucide] of Object.entries(PIC_ICONS)) {
@@ -97,7 +97,7 @@ function picRow(x, y, w, h, icon, name, click) {
   return `<button image="${url}" placeholderText="${esc(asc(name) || '.')}" placeholderTextColor="${A(c.ink2)}" onClick="${esc(click)}" x="${x}" y="${y}" width="${w}" height="${h}"`
     + ` backgroundColor="${A(c.surface)}" activeBackgroundColor="${A(c.lit)}" edgeRadius="18"/>`;
 }
-const ROOM_PIC = { bed: 'bed', sofa: 'sofa', kitchen: 'kitchen', home: 'door', stairs: 'stairs' };
+const ROOM_PIC = { bed: 'bed', sofa: 'sofa', kitchen: 'kitchen', home: 'door', stairs: 'stairs', sun: 'sun' };
 /** A tile drawn as a picture (an icon the remote's own font lacks): the icon above its label, centred, like tile(). */
 function picTile(x, y, w, h, icon, name, click, { on = false } = {}) {
   const z = Math.min(38, Math.round(h * 0.3)), fg = on ? c.amberInk : c.ink0;
@@ -109,7 +109,7 @@ function picTile(x, y, w, h, icon, name, click, { on = false } = {}) {
   return `<button image="${url}" placeholderText="${esc(asc(name) || '.')}" placeholderTextColor="${A(on ? c.amberInk : c.ink2)}" onClick="${esc(click)}" x="${x}" y="${y}" width="${w}" height="${h}"`
     + ` backgroundColor="${A(on ? c.amber : c.surface)}" activeBackgroundColor="${A(on ? mix(c.amber, '#000000', 0.15) : c.lit)}" edgeRadius="18"/>`;
 }
-const PIC_TILES = new Set(['blinds', 'purifier', 'laundry', 'printer']);
+const PIC_TILES = new Set(['blinds', 'purifier', 'laundry', 'printer', 'music', 'wled']);
 /** A native button with a 58 px glyph and a label under it. */
 function tile(x, y, w, h, icon, label, click, { on = false } = {}) {
   if (PIC_TILES.has(icon)) return picTile(x, y, w, h, icon, label, click, { on });
@@ -387,11 +387,12 @@ for (const r of ROOMS) {
       const lit = (r.lights ?? []).some((l) => isOn(l.id));
       const tiles = [
         ...(r.tvs ?? []).map((t, i) => [ 'tv', t.name, GO(`z${r.key}_tv${i}`, 1), st(t.media) === 'on' ]),
-        ...(r.lights?.length ? [['light', 'Lights', GO(`z${r.key}_lights`, 1), lit]] : []),
+        ...(r.lights?.length && r.lightsTile !== false ? [['light', 'Lights', GO(`z${r.key}_lights`, 1), lit]] : []),
         ...(r.blinds?.length ? [['blinds', r.blinds.length > 4 ? 'All blinds' : 'Blinds', GO(`z${r.key}_blinds`, 1), false]] : []),
-        ['thermostat', 'Climate', GO(`z${r.key}_climate`, 1), false],
+        ...(r.climateLast ? [] : [['thermostat', 'Climate', GO(`z${r.key}_climate`, 1), false]]),
         ...(r.toggles ?? []).map((t, i) => [t.icon ?? 'room', `${t.name} ${isOn(t.id) ? 'on' : 'off'}`, TA(`zzg.${r.key}.${i}`), isOn(t.id)]),
-        ...(r.panels ?? []).map((pn, j) => [pn.icon ?? 'room', panelLabel(pn), GO(`z${r.key}_p${j}`, 1), panelLit(pn)])
+        ...(r.panels ?? []).map((pn, j) => [pn.icon ?? 'room', panelLabel(pn), GO(`z${r.key}_p${j}`, 1), panelLit(pn)]),
+        ...(r.climateLast ? [['thermostat', 'Climate', GO(`z${r.key}_climate`, 1), false]] : []) // climateLast: Climate after the panels
       ];
       out.push(label(y, 'Room')); y += 26;
       const allOffH = r.allOff?.length ? 68 : 0;
@@ -416,6 +417,10 @@ for (const r of ROOMS) {
   // every light (of the first four) gets its own screen; the Lights list links to it when the light has white tones or colour
   (r.lights ?? []).slice(0, MAX_LIGHTS).forEach((l, i) => def(`z${r.key}_light${i}`, { title: l.name, parent: `z${r.key}_lights`, room: r.key, keys: { ...roomKeys, ...tvAll }, body: () => lightBody(r, i) }));
   (r.panels ?? []).forEach((pn, j) => def(`z${r.key}_p${j}`, { title: pn.name, parent: `z${r.key}`, room: r.key, keys: { ...roomKeys, ...tvAll }, body: () => panelBody(r, j) }));
+  // a links row's option lists (e.g. a WLED's presets): one screen each, the select's options as buttons
+  (r.panels ?? []).forEach((pn, j) => (pn.rows ?? []).forEach((row, k) => (row.links ?? []).forEach((ln, q) => {
+    if (ln.options) def(`z${r.key}_p${j}_o${k}${q}`, { title: `${pn.name} ${ln.label.toLowerCase()}`, parent: `z${r.key}_p${j}`, room: r.key, keys: { ...roomKeys, ...tvAll }, body: () => optionsBody(r, j * 10 + k, q) });
+  })));
   if (r.blinds?.length) def(`z${r.key}_blinds`, { title: r.blinds.length > 4 ? 'All blinds' : `${r.name} blinds`, parent: `z${r.key}`, room: r.key, keys: { ...roomKeys, ...tvAll }, body: () => blindsBody(r) });
   def(`z${r.key}_climate`, { title: 'Climate', parent: `z${r.key}`, room: r.key, keys: { ...roomKeys, ...tvAll, ...climateKeys() }, body: () => climateBody(r) }); // UP / DOWN: the thermostat, as the screen says, even with keysTv
 }
@@ -726,11 +731,27 @@ function presetsRow(y, row, act) {
   out.push(g);
   return out.join('');
 }
+// a cycle row's list: a light's effects, or a select's options; and where it is now
+const cycleList = (id) => (Array.isArray(at(id, id.startsWith('light.') ? 'effect_list' : 'options')) ? at(id, id.startsWith('light.') ? 'effect_list' : 'options') : []);
+const cycleCur = (id) => (id.startsWith('light.') ? at(id, 'effect') : st(id));
+const row2 = (y, h, items) => row(y, h, items, 10);
+// an option list screen (a links row's `options`): the select's options as buttons, two a row
+function optionsBody(r, n, q) {
+  const row = panelRow(r, n), ln = row?.links?.[q], id = ln?.options, out = [];
+  if (!id) return '';
+  const opts = (at(id, 'options') ?? []).slice(0, 16), cur = st(id);
+  let y = 6;
+  out.push(text(P, y, W - 2 * P, 26, cur === 'unavailable' ? 'Offline' : `Now: ${asc(cur, 30)}`, { font: 'normal', color: c.ink0 })); y += 40;
+  const gap = 10, rows = Math.max(1, Math.ceil(opts.length / 2)), bh = Math.max(50, Math.min(90, Math.floor((H - y - 8 + gap) / rows) - gap));
+  const [g] = grid(y, bh, opts.map((o, i) => ({ label: asc(o, 26), click: TA(`zzpo.${r.key}.${n}.${q}.${i}`), on: o === cur, font: 'small' })), 2, gap);
+  out.push(g);
+  return out.join('');
+}
 function panelBody(r, j) {
   const pn = r.panels[j], out = [];
   let y = 6;
   (pn.rows ?? []).slice(0, 6).forEach((row, k) => {
-    const n = j * 10 + k, id = row.switch ?? row.light ?? row.number ?? row.fan, off = st(id) === 'unavailable';
+    const n = j * 10 + k, id = row.switch ?? row.light ?? row.number ?? row.fan ?? row.cycle, off = st(id) === 'unavailable';
     if (row.stats) { out.push(statsRow(y, row)); y += statsHeight(row) + 10; return; }
     if (row.fan && row.presets) { out.push(presetsRow(y, row, `${r.key}.${n}`)); y += presetsHeight(row) + 10; return; }
     if (row.switch || row.light) {
@@ -743,11 +764,26 @@ function panelBody(r, j) {
       const v = Number(st(id)), unit = at(id, 'unit_of_measurement') ?? '';
       out.push(text(P, y + 4, 300, 30, row.name, { font: 'normal', color: c.ink0 }));
       out.push(text(W - P - 120, y + 4, 120, 30, off || !isFinite(v) ? 'offline' : `${Math.round(v)}${unit}`, { font: 'normal', color: c.ink2, align: 'Right' }));
-      out.push(slider(40, y + 64, W - 80, `k.sn.${r.key}.${n}`, TA(`zzsn.${r.key}.${n}`)));
-      y += 104;
+      // compact: the slider right under the name (80 px a row in place of 104)
+      out.push(slider(40, y + (row.compact ? 48 : 64), W - 80, `k.sn.${r.key}.${n}`, TA(`zzsn.${r.key}.${n}`)));
+      y += row.compact ? 80 : 104;
     } else if (row.status) {
       out.push(statusRow(y, row));
       y += STATUS_H + 10;
+    } else if (row.cycle) { // one of many (a WLED's effect, a select's options): < name >
+      const all = cycleList(row.cycle), cur = cycleCur(row.cycle);
+      out.push(text(P, y + 10, 120, 30, row.name, { font: 'normal', color: c.ink0 }));
+      out.push(btn(P + 124, y, 64, 52, '<', TA(`zzpc.${r.key}.${n}.prev`), { font: 'large', dim: !all.length }));
+      out.push(text(P + 196, y + 10, W - 2 * P - 268, 30, off ? 'offline' : asc(String(cur ?? '--'), 22), { font: 'normal', color: c.amber, align: 'Center' }));
+      out.push(btn(W - P - 64, y, 64, 52, '>', TA(`zzpc.${r.key}.${n}.next`), { font: 'large', dim: !all.length }));
+      y += 62;
+    } else if (row.links) { // buttons: a colour screen, an option list, a switch (lit while on)
+      out.push(row2(y, 56, row.links.map((ln, q) => ({
+        label: ln.toggle ? `${ln.label} ${isOn(ln.toggle) ? 'on' : 'off'}` : `${ln.label}  >`, font: 'small',
+        click: ln.light != null ? GO(`z${r.key}_light${ln.light}`, 1) : ln.options ? GO(`z${r.key}_p${j}_o${k}${q}`, 1) : TA(`zzpl.${r.key}.${n}.${q}`),
+        on: ln.toggle ? isOn(ln.toggle) : false
+      }))));
+      y += 66;
     }
   });
   if (pn.note) out.push(text(P, y + 4, W - 2 * P, 24, pn.note, { color: c.ink2 }));
@@ -1170,6 +1206,24 @@ export function uiAction(id) {
         if (isOn(id)) call('homeassistant', 'turn_off', {}, ent(id));
         else if (row.light && !isFan(id)) call('light', 'turn_on', { ...(row.onData ?? {}) }, ent(id)); // onData: e.g. which colour 'on' means
         else call('homeassistant', 'turn_on', {}, ent(id));
+        break;
+      }
+      case 'pc': { // a cycle row: the previous / next effect or option (wraps)
+        const row = panelRow(r, Number(p[2])), id = row?.cycle, all = id ? cycleList(id) : [];
+        if (!all.length || !throttle(`pc.${id}`, 250)) break;
+        const i = all.indexOf(cycleCur(id)), next = all[((i < 0 ? 0 : i) + (p[3] === 'prev' ? -1 : 1) + all.length) % all.length];
+        if (id.startsWith('light.')) call('light', 'turn_on', { effect: next }, ent(id));
+        else call('select', 'select_option', { option: next }, ent(id));
+        break;
+      }
+      case 'pl': { // a links row's switch
+        const ln = panelRow(r, Number(p[2]))?.links?.[Number(p[3])];
+        if (ln?.toggle && throttle(`pl.${ln.toggle}`, 400)) call('homeassistant', isOn(ln.toggle) ? 'turn_off' : 'turn_on', {}, ent(ln.toggle));
+        break;
+      }
+      case 'po': { // an option list's button
+        const ln = panelRow(r, Number(p[2]))?.links?.[Number(p[3])], o = ln?.options && (at(ln.options, 'options') ?? [])[Number(p[4])];
+        if (o && throttle(`po.${ln.options}`, 400)) call('select', 'select_option', { option: o }, ent(ln.options));
         break;
       }
       case 'pp': { // a preset row's mode button: turns the fan on in that mode

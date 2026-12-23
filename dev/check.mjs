@@ -267,6 +267,20 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
     if ((want && !got.includes(want)) || (not && got.includes(not))) fail(`living room on ${den}, matrix ${mi}, ${act}: ${got || 'nothing'}`);
   }
   console.log('living room: matrix via the Denon, keys follow it, Google TV 1 never routed; sound / picture modes, zone 2, CH volume, On, HDMI 1');
+  // the Rooftop WLEDs: effect / palette < >, presets, audio reactive, speed
+  for (const [act, want] of [
+    ['zzpc.rooftop.21.next', '"effect":"Plasma","entity_id":"light.rooftop_wled_rooftop_outside"'],
+    ['zzpc.rooftop.11.prev', '"effect":"Plasma","entity_id":"light.rooftop_wled_rooftop"'], // no effect yet: from the first, back wraps to the last
+    ['zzpc.rooftop.22.next', '"option":"Fire","entity_id":"select.rooftop_wled_rooftop_outside_color_palette"'],
+    ['zzpo.rooftop.25.1.7', '"option":"merica","entity_id":"select.rooftop_wled_rooftop_outside_preset"'],
+    ['zzpl.rooftop.25.2', 'turn_off {"entity_id":"switch.rooftop_wled_rooftop_outside_audio_reactive"}'],
+    ['zzsn.rooftop.23/50', '"entity_id":"number.rooftop_wled_rooftop_outside_speed"']
+  ]) {
+    await pause(300); logs.length = 0; room.uiAction(act); await pause(600);
+    const got = logs.join(' | ');
+    if (!got.includes(want)) fail(`rooftop ${act}: ${got || 'nothing'}`);
+  }
+  console.log('rooftop: WLED effect, palette, presets, audio reactive, speed');
 }
 
 // ── Frame 65 sound / picture mode: a tap selects that option ──

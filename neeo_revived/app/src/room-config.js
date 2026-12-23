@@ -140,6 +140,20 @@ const printer = (name, s) => ({
   }
 });
 
+// a WLED, fully controllable (Dec 22, Rooftop): on / off and brightness, effect and palette (< >), speed and intensity,
+// colour (the room's light screen `light`), presets (a list screen) and audio reactive
+const wled = (name, k, light, audio) => ({
+  name, icon: 'wled', state: `light.${k}`,
+  rows: [
+    { name, light: `light.${k}` },
+    { name: 'Effect', cycle: `light.${k}` },
+    { name: 'Palette', cycle: `select.${k}_color_palette` },
+    { name: 'Speed', number: `number.${k}_speed`, compact: true },
+    { name: 'Intensity', number: `number.${k}_intensity`, compact: true },
+    { links: [{ label: 'Colour', light }, { label: 'Presets', options: `select.${k}_preset` }, { label: 'Audio', toggle: audio }] }
+  ]
+});
+
 export const ROOMS = [
   {
     key: 'living', name: 'Living Room', icon: 'sofa',
@@ -378,6 +392,33 @@ export const ROOMS = [
         name: 'Air purifier', icon: 'purifier', state: 'fan.kevin_bedroom',
         rows: [{ name: 'Kevin purifier', light: 'fan.kevin_bedroom' }, vesyncStats('kevin_bedroom_purifier')] // On / Off, speed, the air
       }
+    ]
+  },
+  {
+    // Dec 22: the roof. The TV and its Google TV are not set up yet (placeholder screen; matrix output 7 works);
+    // Music will be the Harman Kardon or the Monoprice zone amp (to be decided)
+    key: 'rooftop', name: 'Rooftop', icon: 'sun',
+    activities: [],
+    tvs: [
+      {
+        name: 'Rooftop TV', media: 'media_player.rooftop_tv', layout: 'big', powerButton: true, // not set up yet
+        inputs: [['HDMI 1', 'HDMI 1'], ['HDMI 2', 'Google TV']],
+        matrix: { output: 7, sensor: 'sensor.orei_output_7', input: 'HDMI 1' }
+      }
+    ],
+    // the WLEDs as lights: their colour screens (Colour >); no Lights tile, the WLED tiles are the way in
+    lights: [
+      { id: 'light.rooftop_wled_rooftop', name: 'WLED inside' },
+      { id: 'light.rooftop_wled_rooftop_outside', name: 'WLED outside' }
+    ],
+    lightsTile: false,
+    climateLast: true, // tiles: TV, Music, WLED inside, WLED outside, Climate (the AC: its air handler is on the roof)
+    allOff: ['light.rooftop_wled_rooftop', 'light.rooftop_wled_rooftop_outside'],
+    scenes: [],
+    panels: [
+      { name: 'Music', icon: 'music', rows: [], note: 'Not set up yet: the Harman Kardon or the zone amp' },
+      wled('WLED inside', 'rooftop_wled_rooftop', 0, 'switch.rooftop_wled_rooftop_inside_audio_reactive'),
+      wled('WLED outside', 'rooftop_wled_rooftop_outside', 1, 'switch.rooftop_wled_rooftop_outside_audio_reactive')
     ]
   }
 ];
