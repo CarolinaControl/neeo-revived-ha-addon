@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.49 (2026-12-23)
+
+- Live camera straight from UniFi Protect (Home Assistant's camera stream did not deliver frames through the add-on):
+  set `protect_host`, `protect_user` and `protect_password` (a local View Only user). The add-on finds each camera in
+  Protect by name and reads its Low stream (else Medium, else High) with ffmpeg, through a TLS tunnel to the console's
+  pinned certificate (`protect_fingerprint`, or the one first seen). Stream addresses and the password are never logged.
+
 ## 0.8.48 (2026-12-23)
 
 - Firmware build **kc2**, for one remote (the black test remote, `fw_remote` names its build): kc1 plus upstream's

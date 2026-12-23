@@ -1,5 +1,5 @@
 name: NEEO Revived
-version: "0.8.48"
+version: "0.8.49"
 slug: neeo_revived
 description: Your NEEO remote as a Home Assistant remote - rooms, TVs, lights, shades and climate
 url: https://github.com/CarolinaControl/neeo-revived-ha-addon
@@ -24,6 +24,8 @@ options:
   ha_remotes: "10.0.1.103 Black remote"
   dock_brightness: "15-60"
   dock_night: "23:00-06:30"
+  protect_host: "10.0.1.113"
+  protect_user: "remote"
 schema:
   brain_ip: str
   public_host: str
@@ -36,3 +38,7 @@ schema:
   dock_brightness: str?
   dock_night: str?
   weather: str?
+  protect_host: str?
+  protect_user: str?
+  protect_password: password?
+  protect_fingerprint: str?

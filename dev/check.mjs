@@ -244,6 +244,57 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
     console.log(`kc2 live: ${r1.body.length} B and ${r2.body.length} B frames (livez 448 x 252), 204 for another remote and after leaving`);
   }
   live.liveReset();
+  // live from UniFi Protect: a stand-in console (self-signed TLS: login, cameras, an RTSPS port) and a stand-in ffmpeg
+  {
+    const { execFileSync } = await import('node:child_process');
+    const https = await import('node:https'), tlsM = await import('node:tls'), { EventEmitter } = await import('node:events'), { PassThrough } = await import('node:stream');
+    execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-subj', '/CN=protect', '-days', '1', '-keyout', join(tmp, 'p.key'), '-out', join(tmp, 'p.crt')], { stdio: 'ignore' });
+    const key = readFileSync(join(tmp, 'p.key')), cert = readFileSync(join(tmp, 'p.crt'));
+    let logins = 0, rtsps = 0;
+    const web = https.createServer({ key, cert }, (req, res) => {
+      let b = ''; req.on('data', (d) => (b += d)); req.on('end', () => {
+        if (req.url === '/api/auth/login') { logins++; const ok = JSON.parse(b).password === 'test-only'; res.writeHead(ok ? 200 : 401, ok ? { 'Set-Cookie': 'TOKEN=t; Path=/', 'X-CSRF-Token': 'c' } : {}).end(); return; }
+        if (req.url === '/proxy/protect/api/cameras' && req.headers.cookie === 'TOKEN=t') {
+          res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify([
+            { name: 'Doorbell Lite', channels: [{ name: 'High', isRtspEnabled: true, rtspAlias: 'HIGHALIAS' }, { name: 'Low', isRtspEnabled: true, rtspAlias: 'LOWALIAS' }] },
+            { name: 'Garage', channels: [{ name: 'High', isRtspEnabled: false }] }]));
+          return;
+        }
+        res.writeHead(404).end();
+      });
+    });
+    const rtsp = tlsM.createServer({ key, cert }, (c) => { rtsps++; c.on('data', () => {}); });
+    await new Promise((r) => web.listen(0, '127.0.0.1', r)); await new Promise((r) => rtsp.listen(0, '127.0.0.1', r));
+    Object.assign(process.env, { NEEO_PROTECT_HOST: `127.0.0.1:${web.address().port}`, NEEO_PROTECT_USER: 'remote', NEEO_PROTECT_PASSWORD: 'test-only', NEEO_PROTECT_RTSPS_PORT: String(rtsp.address().port), NEEO_PROTECT_FINGERPRINT: '' });
+    let args = null;
+    live.setLiveSpawn((cmd, a) => {
+      args = a; const p = new EventEmitter(); p.stdout = new PassThrough(); p.stderr = new PassThrough(); p.kill = () => p.emit('close', null);
+      let n = 0; const t = setInterval(() => { p.stdout.write(Buffer.alloc(448 * 252 * 3, 40 + n++)); }, 120);
+      p.on('close', () => clearInterval(t));
+      return p;
+    });
+    const camIdx = room.CAMS ? null : null; // the doorbell: find its camera screen
+    const cams = room.asRemote(B, () => room.screenNames().filter((n) => /^zsecurity_cam\d+$/.test(n)));
+    const ent = 'camera.doorbell_lite_high_resolution_channel';
+    const u1 = live.liveUrl(B, ent, { r: 14, c0: '#101010', c1: '#000000', name: 'Front door' });
+    const f1 = await live.liveFrame('/' + u1, { from: B }), f2 = await live.liveFrame('/' + u1, { from: B });
+    const pinned = existsSync(join(tmp, 'data/brain/protect-pin'));
+    if (f1?.status !== 200 || f2?.status !== 200) fail(`kc2 protect: frames ${f1?.status} ${f1?.why ?? ''} / ${f2?.status} ${f2?.why ?? ''}`);
+    if (!args || !args.some((x) => /^rtsp:\/\/127\.0\.0\.1:\d+\/LOWALIAS\?enableSrtp$/.test(x))) fail(`kc2 protect: ffmpeg not on the Low stream through the tunnel: ${args}`);
+    if (!pinned || rtsps !== 1) fail(`kc2 protect: pin saved ${pinned}, RTSPS connections ${rtsps}`);
+    if (logs.some((l) => /LOWALIAS|HIGHALIAS|test-only/.test(l))) fail('kc2 protect: a stream alias or the password in the log');
+    live.liveReset();
+    // a console with another certificate: nothing sent (no login)
+    writeFileSync(join(tmp, 'data/brain/protect-pin'), 'AB'.repeat(32) + '\n');
+    const before = logins;
+    const u2 = live.liveUrl(B, ent, { r: 14, c0: '#101010', c1: '#000000' });
+    const f3 = await live.liveFrame('/' + u2, { from: B });
+    if (f3?.status !== 204 || logins !== before) fail(`kc2 protect: another certificate got a login (${logins - before}) or a frame (${f3?.status})`);
+    live.liveReset(); live.setLiveSpawn(null);
+    for (const k of ['NEEO_PROTECT_HOST', 'NEEO_PROTECT_USER', 'NEEO_PROTECT_PASSWORD', 'NEEO_PROTECT_RTSPS_PORT']) delete process.env[k];
+    web.close(); rtsp.close();
+    console.log(`kc2 protect: login, cameras, Low stream through a pinned tunnel (first-use pin saved), ${f1.body.length} B frames; another certificate: no login`);
+  }
   // MQTT: discovery, states, the action trigger; only the named remote
   const hs = await import(pathToFileURL(join(tmp, 'src/hasensors.js')));
   const pubs = [];

@@ -412,7 +412,7 @@ if (CAMS.length) {
         const out = [];
         let y = 6;
         // kc2 (Dec 23): the live picture for a remote that has it (live.js), else stills; the same 448 x 252
-        const S = R(), live = liveUrl(who(), cm.id, { r: 14, c0: pageAt(y), c1: pageAt(y + 251) }, { awake: Date.now() - (S.lastKey ?? 0) < liveIdleMs });
+        const S = R(), live = liveUrl(who(), cm.id, { r: 14, c0: pageAt(y), c1: pageAt(y + 251), name: cm.name }, { awake: Date.now() - (S.lastKey ?? 0) < liveIdleMs });
         const key = live ? null : viewKey(i);
         out.push(camPic(P, y, W - 2 * P, 252, i, key, null, TA(`zzcam.${i}`), live)); y += 252 + 8;
         const at = Math.max(Math.floor(Date.now() / VIEW_MS) * VIEW_MS, camBump.get(i) ?? 0);

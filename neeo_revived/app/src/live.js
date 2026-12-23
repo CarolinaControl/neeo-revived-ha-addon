@@ -5,8 +5,14 @@
 // and copies each new frame over the stored picture (same byte size), redrawing only that button, until we answer 204.
 //   - each time a camera screen is opened, room.js asks for a session (liveUrl): one address, neeo/live/<n>/<id>.live,
 //     for as long as the remote stays on that camera;
-//   - the frames: Home Assistant's own camera stream (/api/camera_proxy_stream/<entity>, multipart JPEG, at the rate
-//     HA gives it), not upstream's UniFi Protect login and ffmpeg: no new credentials, nothing but HA's token;
+//   - the frames (Dec 23, second try): straight from UniFi Protect, as upstream does. With the add-on's protect_host,
+//     protect_user and protect_password set (a local View Only user), the add-on signs in, finds the Protect camera of
+//     the Home Assistant camera entity by name, and ffmpeg reads that camera's RTSPS stream (Low, else Medium, else
+//     High) through a TLS tunnel to the console whose certificate is pinned: protect_fingerprint if set, else the one
+//     the console showed the first time (saved in data/brain/protect-pin, logged once; trust on first use). The
+//     stream's address works without a login (its alias is the key), so it is never logged.
+//     Without Protect (or for a camera Protect does not have), Home Assistant's camera stream through the Supervisor,
+//     which did not deliver frames on Dec 23 (the stills stay then);
 //   - each request on the session's address gets the newest frame not yet sent (held up to HOLD_MS for one), cut and
 //     scaled to the picture's size, the corners in the page's colours, as "livez": half the detail (each 2 x 2 block
 //     one colour), 2 bytes a pixel, a 4ZL of RGB565 (format 2). Every frame of a session in that form, the first too:
@@ -16,6 +22,11 @@
 // Only the remote whose fw_remote entry names kc2 (remotes.js hasLive) gets a live address or frames; session ids are
 // random 128-bit. Any other picture request, or any other remote, is unaffected.
 import { randomBytes } from 'node:crypto';
+import https from 'node:https';
+import tls from 'node:tls';
+import net from 'node:net';
+import { spawn as nodeSpawn } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
 import sharp from 'sharp';
 import { lz4Block } from './fourzl.js';
 import { ha } from './ha.js';
@@ -24,7 +35,7 @@ import { hasLive } from './remotes.js';
 export const LIVE_W = 448, LIVE_H = 252;
 export const LIVE_RE = /^\/neeo\/live\/(\d+)\/([0-9a-f]{32})\.live$/;
 const HOLD_MS = 1500;    // a request waits this long for a frame newer than the last one sent
-const FIRST_MS = 8000;   // the session's first request waits this long for the stream's first frame
+const FIRST_MS = 12_000;   // the session's first request waits this long for the stream's first frame
 const STALL_MS = 6000;   // no new frame for this long while the remote waits: the stream is broken, the session ends
 const KEEP_MS = 10_000;  // no poll for this long (asleep, out of range): the session ends
 const IDLE_MS = 120_000; // no key for this long: the session ends (the remote shows the last frame)
@@ -36,14 +47,139 @@ let log = (l) => console.log('[live]', l);
 export const setLiveLog = (f) => { log = f; };
 const norm = (ip) => String(ip ?? '').replace(/^::ffff:/, '');
 
-// ── the frame source: HA's multipart JPEG stream ─────────────────────────────────────────────────────────────────────
-function startSource(entity) {
+// ── UniFi Protect (from upstream's live.js, Dec 22 security review: credentials only to a pinned console) ─────────────
+const OUT_FPS = 8, CAMS_TTL = 600_000, PIN_FILE = new URL('../data/brain/protect-pin', import.meta.url);
+const penv = () => ({ host: (process.env.NEEO_PROTECT_HOST ?? '').trim(), user: process.env.NEEO_PROTECT_USER ?? '', pass: process.env.NEEO_PROTECT_PASSWORD ?? '' });
+export const protectConfigured = () => { const e = penv(); return !!(e.host && e.user && e.pass); };
+const hex64 = (s) => String(s ?? '').replace(/[^0-9a-f]/gi, '').toUpperCase();
+/** The certificate pin: protect_fingerprint, else the saved first-seen one, else '' (the next connection sets it). */
+function pinWant() {
+  const opt = hex64(process.env.NEEO_PROTECT_FINGERPRINT);
+  if (opt) return opt;
+  try { return hex64(readFileSync(PIN_FILE, 'utf8')); } catch { return ''; }
+}
+/** Check a TLS socket's certificate against the pin; with no pin yet, save this one (trust on first use). */
+function pinCheck(sock) {
+  const got = hex64(sock.getPeerCertificate()?.fingerprint256);
+  const want = pinWant();
+  if (!got) return 'no certificate';
+  if (!want) { try { writeFileSync(PIN_FILE, got + '\n'); } catch { /* data dir */ } log(`live: Protect console certificate pinned on first use: SHA-256 ${got.match(/../g).join(':')}`); return null; }
+  if (want.length !== 64) return 'protect_fingerprint is not a SHA-256';
+  return got === want ? null : 'not the pinned certificate (nothing sent)';
+}
+function request(method, url, { body, headers = {} } = {}) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(url);
+    const r = https.request({ method, hostname: u.hostname, port: u.port || 443, path: u.pathname + u.search, headers, rejectUnauthorized: false, agent: false, timeout: 8000 }, (res) => {
+      const parts = [];
+      res.on('data', (d) => parts.push(d));
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(parts) }));
+    });
+    r.on('timeout', () => r.destroy(new Error('timeout')));
+    r.on('error', reject);
+    // headers and body go out only after the handshake, and only to the pinned certificate
+    r.on('socket', (sock) => sock.once('secureConnect', () => {
+      const bad = pinCheck(sock);
+      if (bad) return r.destroy(new Error(`Protect: ${bad}`));
+      if (body) r.end(body); else r.end();
+    }));
+  });
+}
+let cams = { at: 0, list: null };
+/** Protect's cameras: [{ name, alias (Low, else Medium, else High, RTSP on), quality }] (cached CAMS_TTL). */
+async function protectCameras() {
+  if (cams.list && Date.now() - cams.at < CAMS_TTL) return cams.list;
+  const e = penv(), base = `https://${e.host}`;
+  const body = JSON.stringify({ username: e.user, password: e.pass, rememberMe: false });
+  const li = await request('POST', `${base}/api/auth/login`, { body, headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) } });
+  if (li.status !== 200) throw new Error(`Protect login ${li.status}${li.status === 401 || li.status === 403 ? ' (user name or password)' : ''}`);
+  const cookie = (li.headers['set-cookie'] ?? []).map((c) => c.split(';')[0]).join('; ');
+  const csrf = li.headers['x-csrf-token'];
+  const r = await request('GET', `${base}/proxy/protect/api/cameras`, { headers: { Cookie: cookie, ...(csrf ? { 'X-CSRF-Token': csrf } : {}) } });
+  if (r.status !== 200) throw new Error(`Protect cameras ${r.status}`);
+  const list = JSON.parse(r.body.toString('utf8')).map((c) => {
+    const ch = (q) => (c.channels ?? []).find((x) => new RegExp(`^${q}$`, 'i').test(x.name ?? '') && x.isRtspEnabled && x.rtspAlias);
+    const pick = ch('low') ?? ch('medium') ?? ch('high') ?? null;
+    return { name: String(c.name ?? ''), alias: pick ? String(pick.rtspAlias) : null, quality: pick?.name ?? null };
+  });
+  cams = { at: Date.now(), list };
+  log(`live: Protect has ${list.length} cameras (${list.map((c) => `${c.name}${c.alias ? ` ${c.quality}` : ' no RTSP'}`).join(', ')})`);
+  return list;
+}
+const slugc = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+/** The Protect camera of a Home Assistant camera entity: by the entity's name (camera.doorbell_lite_high_resolution_channel
+ *  -> doorbell_lite), else by the add-on's own label for it. */
+export function matchCamera(entity, name, list) {
+  const base = slugc(String(entity).replace(/^camera\./, '')).replace(/_(high|medium|low)(_resolution)?(_channel)?$/, '').replace(/_(insecure|package_camera)$/, '');
+  return list.find((c) => slugc(c.name) === base) ?? list.find((c) => name && slugc(c.name) === slugc(name))
+    ?? list.find((c) => base.startsWith(slugc(c.name)) || slugc(c.name).startsWith(base)) ?? null;
+}
+/** A TLS connection to the console's RTSPS port with the pinned certificate, offered to ffmpeg as plain TCP on
+ *  127.0.0.1:<random port> for one connection. Nothing is read or written before the certificate has been checked. */
+function pinnedTunnel(host, port, { acceptMs = 10_000 } = {}) {
+  return new Promise((resolve, reject) => {
+    const up = tls.connect({ host, port, rejectUnauthorized: false, ...(net.isIP(host) ? {} : { servername: host }) });
+    up.pause();
+    let srv = null, down = null, tm = null;
+    const close = () => { clearTimeout(tm); try { srv?.close(); } catch { /* closed */ } up.destroy(); down?.destroy(); };
+    up.once('error', (e) => { close(); reject(new Error(`stream TLS: ${e.message}`)); });
+    up.once('secureConnect', () => {
+      const bad = pinCheck(up);
+      if (bad) { close(); return reject(new Error(`stream: ${bad}`)); }
+      srv = net.createServer({ pauseOnConnect: true }, (c) => {
+        srv.close(); clearTimeout(tm);
+        if (down || !['127.0.0.1', '::ffff:127.0.0.1'].includes(c.remoteAddress)) { c.destroy(); return; }
+        down = c;
+        c.pipe(up); up.pipe(c);
+        c.on('error', close); up.on('error', close); c.on('close', close); up.on('close', close);
+        c.resume(); up.resume();
+      });
+      srv.maxConnections = 1;
+      srv.on('error', (e) => { close(); reject(e); });
+      srv.listen(0, '127.0.0.1', () => { tm = setTimeout(close, acceptMs); tm.unref?.(); resolve({ port: srv.address().port, close }); });
+    });
+  });
+}
+// the top 5 % holds the camera's own date and time: cut, then cover the picture, at OUT_FPS
+const FILTER = `crop=iw:ih*0.95:0:ih*0.05,scale=${LIVE_W}:${LIVE_H}:force_original_aspect_ratio=increase,crop=${LIVE_W}:${LIVE_H},fps=${OUT_FPS}`;
+const ffmpegArgs = (url) => ['-hide_banner', '-nostats', '-loglevel', 'error', '-rtsp_transport', 'tcp', '-i', url, '-an', '-vf', FILTER, '-pix_fmt', 'rgb24', '-f', 'rawvideo', 'pipe:1'];
+const FRAME = LIVE_W * LIVE_H * 3;
+let spawn = nodeSpawn;
+export const setLiveSpawn = (f) => { spawn = f ?? nodeSpawn; };
+
+/** A Protect camera as a frame source (raw RGB frames in src.frame), or null when Protect does not have this camera. */
+async function protectSource(src, name) {
+  const c = matchCamera(src.entity, name, await protectCameras());
+  if (!c) return false;
+  if (!c.alias) throw new Error(`Protect camera "${c.name}" has no RTSP stream on (Protect: the camera, Settings, Advanced, RTSP)`);
+  const t = await pinnedTunnel(new URL(`https://${penv().host}`).hostname, Number(process.env.NEEO_PROTECT_RTSPS_PORT || 7441));
+  src.close = t.close;
+  if (src.dead) { t.close(); return true; }
+  const url = `rtsp://127.0.0.1:${t.port}/${c.alias}?enableSrtp`;
+  const p = spawn('ffmpeg', ffmpegArgs(url), { stdio: ['ignore', 'pipe', 'pipe'] });
+  src.proc = p;
+  let buf = Buffer.alloc(0), err = '';
+  p.stdout.on('data', (d) => {
+    buf = buf.length ? Buffer.concat([buf, d]) : d;
+    while (buf.length >= FRAME) { src.frame = Buffer.from(buf.subarray(0, FRAME)); src.seq++; src.at = Date.now(); buf = buf.subarray(FRAME); src.wake(); }
+  });
+  // ffmpeg's errors may quote the stream's address: cut out before anything is logged
+  p.stderr.on('data', (d) => { err = (err + d.toString('utf8')).slice(-600); });
+  p.on('error', (e) => src.die(`ffmpeg: ${e.message}`));
+  p.on('close', (code) => src.die(`ffmpeg ended (${code})${err ? `: ${err.replaceAll(url, '<stream>').replace(/rtsps?:\/\/\S+/g, '<stream>').trim().split('\n').pop()}` : ''}`));
+  log(`live ${src.entity}: ffmpeg on Protect "${c.name}" ${c.quality} (pinned TLS)`);
+  return true;
+}
+
+// ── the frame source: Protect (above), else HA's multipart JPEG stream ────────────────────────────────────────────────
+function startSource(entity, name = null) {
   const ac = new AbortController();
-  const src = { entity, jpeg: null, seq: 0, at: 0, dead: false, why: '', waiters: new Set(), killT: null, started: Date.now() };
+  const src = { entity, jpeg: null, frame: null, seq: 0, at: 0, dead: false, why: '', waiters: new Set(), killT: null, started: Date.now(), proc: null, close: null };
   const wake = () => { for (const w of src.waiters) w(); src.waiters.clear(); };
-  const die = (why) => { if (src.dead) return; src.dead = true; src.why = why; wake(); try { ac.abort(); } catch { /* gone */ } };
+  const die = (why) => { if (src.dead) return; src.dead = true; src.why = why; wake(); try { ac.abort(); } catch { /* gone */ } try { src.close?.(); } catch { /* closed */ } try { src.proc?.kill('SIGKILL'); } catch { /* gone */ } };
   src.wake = wake; src.die = die; src.stop = () => { clearTimeout(src.killT); die('stopped'); };
   (async () => {
+    if (protectConfigured() && (await protectSource(src, name))) return;
     const r = await ha.openStream(`/api/camera_proxy_stream/${entity}`, ac.signal);
     log(`live ${entity}: stream open (${r.headers.get('content-type')})`);
     let buf = Buffer.alloc(0);
@@ -68,7 +204,7 @@ function startSource(entity) {
 // ── sessions (one: one live remote) ───────────────────────────────────────────────────────────────────────────────
 const L = { sess: null, n: 0, src: null, keepAt: 0, failAt: 0, why: '' };
 export const liveState = () => ({ sess: L.sess && { ...L.sess, overlay: undefined }, src: L.src && { entity: L.src.entity, seq: L.src.seq, dead: L.src.dead, why: L.src.why }, failAt: L.failAt, why: L.why });
-export function liveReset() { L.src?.stop(); L.sess = null; L.src = null; L.failAt = 0; L.why = ''; L.keepAt = 0; }
+export function liveReset() { L.src?.stop(); L.sess = null; L.src = null; L.failAt = 0; L.why = ''; L.keepAt = 0; cams = { at: 0, list: null }; }
 
 function endSession(why) {
   const s = L.sess;
@@ -94,7 +230,7 @@ export function liveUrl(ip, entity, overlay, { awake = true, t = Date.now() } = 
   if (failed) return null;
   if (s && !s.over && s.entity === entity && s.ip === norm(ip)) return s.url;
   if (s && !s.over) endSession('another camera');
-  if (!L.src || L.src.dead || L.src.entity !== entity) { L.src?.stop(); L.src = startSource(entity); }
+  if (!L.src || L.src.dead || L.src.entity !== entity) { L.src?.stop(); L.src = startSource(entity, overlay?.name ?? null); }
   else clearTimeout(L.src.killT);
   const n = ++L.n, id = randomBytes(16).toString('hex');
   L.sess = { id, n, ip: norm(ip), entity, url: `neeo/live/${n % 1000}/${id}.live`, overlay, at: t, frames: 0, lastSeq: 0, firstAt: 0, lastAt: 0, sentAt: 0, bytes: 0, gaps: [], over: null, stats: t };
@@ -183,13 +319,13 @@ export async function liveFrame(pathname, { from = null } = {}) {
   if (!src.dead && src.seq <= s.lastSeq && s.frames) await waitFrame(src, s.lastSeq, STALL_MS - HOLD_MS);
   s = L.sess;
   if (!s || s.id !== id || s.over) return { status: 204, why: s?.id === id ? s.over : 'session replaced' };
-  if (src.dead || !src.jpeg || src.seq <= s.lastSeq) {
-    const why = src.dead ? src.why : !src.jpeg ? 'no first frame' : 'stream stalled';
+  if (src.dead || !(src.jpeg || src.frame) || src.seq <= s.lastSeq) {
+    const why = src.dead ? src.why : !(src.jpeg || src.frame) ? 'no first frame' : 'stream stalled';
     L.failAt = Date.now(); L.why = why;
     endSession(why);
     return { status: 204, why };
   }
-  const seq = src.seq, body = await frameOf(src.jpeg, s.overlay);
+  const seq = src.seq, body = src.frame ? pack565(corners(halfDetail(src.frame), s.overlay)) : await frameOf(src.jpeg, s.overlay);
   const t = Date.now();
   if (!s.frames) { s.firstAt = t; log(`live ${s.entity} #${s.n}: first frame ${body.length} B after ${t - s.at} ms`); }
   s.frames++; s.lastSeq = seq; s.lastAt = t; s.bytes += body.length; s.sentAt = t;
