@@ -23,7 +23,7 @@ import { CAMERAS } from './config.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS, SECURITY } from './room-config.js';
 
-export const GUI_LAYOUT = 260; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 261; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -576,6 +576,16 @@ const MODE_SN = 900, MODE_NUMS_SN = 2000;
 const modeSn = (i, k) => MODE_SN + i * 10 + k;
 // a mode screen's numbers (m.numbers, e.g. backlight and colour temperature): row 2000 + tv * 100 + mode * 10 + j
 const modeNumSn = (i, k, j) => MODE_NUMS_SN + i * 100 + k * 10 + j;
+// a number's value as its own units show it: a signed half step for a level such as a sub's (-1.5 dB, +2 dB)
+const numText = (id) => {
+  const v = Number(st(id)), unit = at(id, 'unit_of_measurement') ?? '';
+  if (st(id) === 'unavailable' || !isFinite(v)) return 'offline';
+  const signed = Number(at(id, 'min')) < 0, half = Number(at(id, 'step')) < 1;
+  const t = half ? String(Math.round(v * 2) / 2) : String(Math.round(v));
+  return `${signed && v > 0 ? '+' : ''}${t}${unit ? (unit.length > 1 ? ' ' : '') + unit : ''}`;
+};
+// a mode screen's category row (m.category: a select such as the Denon's Movie / Music / Game / Pure)
+const catOptions = (m) => (m?.category && Array.isArray(at(m.category, 'options')) ? at(m.category, 'options').slice(0, 5) : []);
 const modeNums = (m) => [...(m?.number ? [m.number] : []), ...(m?.numbers ?? [])];
 function modeBody(r, i, k) {
   const tv = r.tvs[i], m = tv.modes[k], ref = tvRef(r, i), cur = modeCur(m), opts = modeOptions(m);
@@ -585,18 +595,24 @@ function modeBody(r, i, k) {
   const off = listless ? st(tv.media) !== 'on' : !opts.length || ['unavailable', 'unknown'].includes(cur) || (!m.sound && st(tv.media) !== 'on');
   out.push(text(P, y, W - 2 * P, 26, off ? `${m.sound ? fname(m.sound) : tv.name} is off` : listless ? tv.name : `Now: ${modeName(cur)}`, { font: 'normal', color: off ? c.ink2 : c.ink0 })); y += 40;
   const numH = (m.number ? 120 : 0) + (m.toggle ? 96 : 0) + (m.sound && roomById[r.key]?.chVolume ? 30 : 0); // the slider's and the toggle's room at the bottom
+  const cats = catOptions(m);
+  if (cats.length) { // the category first (Movie / Music / Game / Pure): picking one changes the modes under it
+    const cur = st(m.category);
+    out.push(row(y, 56, cats.map((o, j) => ({ label: modeName(o), click: TA(`zzt.${ref}.mcat.${k}.${j}`), on: o === cur, font: 'small' })), 8));
+    y += 70;
+  }
   if (opts.length) {
     // two a row, as tall as the screen allows (up to 150 px); large type when every name is short
-    const gap = 14, rows = Math.ceil(opts.length / 2), bh = Math.max(72, Math.min(150, Math.floor((H - y - 8 - numH + gap) / rows) - gap));
-    const font = opts.every((o) => modeName(o).length <= 12) ? 'large' : 'normal';
+    const gap = cats.length ? 10 : 14, rows = Math.ceil(opts.length / 2), bh = Math.max(cats.length ? 50 : 72, Math.min(150, Math.floor((H - y - 8 - numH + gap) / rows) - gap));
+    const font = bh < 72 ? 'small' : opts.every((o) => modeName(o).length <= 12) ? 'large' : 'normal';
     const [g, ny] = grid(y, bh, opts.map((o, j) => ({ label: modeName(o), click: TA(`zzt.${ref}.mode.${k}.${j}`), on: o === cur, font })), 2, gap);
     out.push(g); y = ny;
   }
   if (m.number) {
-    const id = m.number.id, v = Number(st(id)), unit = at(id, 'unit_of_measurement') ?? '', n = modeSn(i, k);
+    const id = m.number.id, n = modeSn(i, k);
     y += 30;
     out.push(text(P, y, 300, 30, m.number.name, { font: 'normal', color: c.ink0 }));
-    out.push(text(W - P - 120, y, 120, 30, st(id) === 'unavailable' || !isFinite(v) ? 'offline' : `${Math.round(v)}${unit}`, { font: 'normal', color: c.ink2, align: 'Right' }));
+    out.push(text(W - P - 120, y, 120, 30, numText(id), { font: 'normal', color: c.ink2, align: 'Right' }));
     out.push(slider(40, y + 60, W - 80, `k.sn.${r.key}.${n}`, TA(`zzsn.${r.key}.${n}`)));
     y += 100;
   }
@@ -1305,6 +1321,11 @@ function tvAction(ref, p) {
     else call('select', 'select_option', { option: o }, ent(m.id));
     return;
   }
+  if (p[0] === 'mcat') { // a mode screen's category (the Denon's Movie / Music / Game / Pure)
+    const m = tv.modes?.[Number(p[1])], o = catOptions(m)[Number(p[2])];
+    if (o && throttle(`mcat.${m.category}`, 500)) call('select', 'select_option', { option: o }, ent(m.category));
+    return;
+  }
   if (p[0] === 'mnum') { // a mode screen's number preset
     const nm = tv.modes?.[Number(p[1])]?.numbers?.[Number(p[2])], pv = nm?.presets?.[Number(p[3])];
     if (nm && pv != null && throttle(`mnum.${nm.id}`, 400)) call('number', 'set_value', { value: presetValue(nm.id, pv) }, ent(nm.id));
@@ -1409,7 +1430,7 @@ export const WATCH = [...new Set([
     ...(r.activities ?? []).map((a) => a.id), ...(r.lights ?? []).flatMap((l) => [].concat(l.id)), ...(r.allOff ?? []), ...(r.scenes ?? []).map((s) => s.id),
     ...(r.blinds ?? []).map((b) => b.id), ...(r.toggles ?? []).flatMap((t) => [t.id ?? t.press, t.state].filter(Boolean)),
     ...(r.panels ?? []).flatMap((pn) => [pn.state, ...(pn.rows ?? []).map((x) => x.switch ?? x.number ?? x.light)].filter(Boolean)),
-    ...(r.tvs ?? []).flatMap((t) => [t.media, ...(t.power ?? []), ...(t.keys === 'matrix' ? Object.values(MATRIX.keys ?? {}).map((k) => k.remote) : [t.keys?.remote]), t.volume?.media, t.inputsOn, t.art, t.matrix?.sensor, ...(t.modes ?? []).map((m) => m.id)].filter(Boolean))
+    ...(r.tvs ?? []).flatMap((t) => [t.media, ...(t.power ?? []), ...(t.keys === 'matrix' ? Object.values(MATRIX.keys ?? {}).map((k) => k.remote) : [t.keys?.remote]), t.volume?.media, t.inputsOn, t.art, t.matrix?.sensor, ...(t.modes ?? []).flatMap((m) => [m.id, m.sound, m.category, m.toggle?.id, ...modeNums(m).map((x) => x.id)])].filter(Boolean))
   ]),
   ...CLIMATES.flatMap((x) => [x.id, x.humidity].filter(Boolean))
 ])];

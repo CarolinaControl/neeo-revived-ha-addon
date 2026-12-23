@@ -24,8 +24,9 @@ entities. The Brain stays on the network for what only it can do (its radio pair
 - **A TV and its receiver on one screen.** The `av` layout puts the TV's power and input on top, the receiver's
   inputs under it, then the matrix sources, then a *Zone 1* and a *Zone 2* button that each mute their zone and show
   its volume. VOL drives zone 1, CH + / − drives zone 2 on the TV's screens, and MUTE can mute every zone at once.
-- **Sound and picture modes.** A TV's own lists (Samsung sound mode, picture mode) or a receiver's sound modes (Denon)
-  as big buttons, minus the ones you never use. Under a list there can be a slider (the backlight), an On / Off (a
+- **Sound and picture modes.** A TV's own lists (Samsung sound mode, picture mode) or a receiver's sound modes (Denon,
+  with its Movie / Music / Game / Pure category on top and a Sub level slider) as big buttons, minus the ones you
+  never use. Under a list there can be a slider (the backlight), an On / Off (a
   receiver's zone 2, with its volume), or a screen of sliders with preset buttons (backlight 0 / 25 / 50 / 75 / 100
   and colour temperature).
 - **Activities that know what is showing.** An activity button lights up when it is what is on now, for example
@@ -78,8 +79,8 @@ the hard part: the remote's protocol, picture format and firmware limits.
 
 The Living Room's 85" TV is fed by a Denon receiver, and the receiver by a Google TV and by matrix output 1. One
 screen covers all three: the TV's On / Off / HDMI 1, the Denon's inputs (Google TV, Matrix, XLR Input), the matrix
-sources (tap one to route it; the Denon switches to the matrix by itself), and the two zones. *Sound mode >* lists the
-Denon's sound modes with Zone 2 On / Off and its volume underneath; the remote's CH + / − set zone 2's volume while
+sources (tap one to route it; the Denon switches to the matrix by itself), and the two zones. *Sound mode >* has the
+Denon's category (Movie / Music / Game / Pure), its sound modes, a Sub slider, and Zone 2 On / Off with its volume; the remote's CH + / − set zone 2's volume while
 you are on these screens. BACK and the arrows go to the Google TV or to whatever the matrix shows.
 
 | Front Door TV | Backlight and colour |

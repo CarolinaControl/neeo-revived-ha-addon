@@ -188,7 +188,7 @@
    "source": "External device with AVR-S970H"
   }
  },
- "media_player.living_room_denon_avr_s970h_denon_reciever": {
+ "media_player.pantry_denon_avr_s970h": {
   "state": "on",
   "attributes": {
    "source": "Videocore",
@@ -209,33 +209,16 @@
    ],
    "volume_level": 0.465,
    "is_volume_muted": false,
-   "friendly_name": "Denon AVR-S970H Zone 1",
+   "friendly_name": "Denon AVR-S970H",
    "sound_mode_list": [
-    "MUSIC",
-    "MOVIE",
-    "GAME",
-    "AUTO",
-    "STANDARD",
-    "VIRTUAL",
-    "MATRIX",
-    "ROCK ARENA",
-    "JAZZ CLUB",
-    "VIDEO GAME",
-    "MONO MOVIE",
-    "SUPER STADIUM",
-    "CLASSIC CONCERT",
-    "WIDE SCREEN",
-    "DIRECT",
-    "PURE DIRECT",
-    "DOLBY DIGITAL",
-    "DTS SURROUND",
-    "AURO3D",
-    "AURO2DSURR",
-    "MCH STEREO",
-    "STEREO",
-    "ALL ZONE STEREO"
+    "Auto",
+    "Dolby Surround",
+    "DTS Neural:X",
+    "Multi Ch Stereo",
+    "Stereo",
+    "Direct"
    ],
-   "sound_mode": "STEREO"
+   "sound_mode": "Dolby Surround"
   }
  },
  "media_player.living_room_google_stream": {
@@ -246,11 +229,11 @@
   "state": "off",
   "attributes": {}
  },
- "media_player.living_room_denon_avr_s970h": {
+ "media_player.pantry_denon_avr_s970h_2": {
   "state": "on",
   "attributes": {
    "volume_level": 0.3,
-   "friendly_name": "Denon AVR-S970H Zone 2"
+   "friendly_name": "Denon AVR-S970H"
   }
  },
  "media_player.32_frame_tv": {
@@ -768,13 +751,13 @@
  "sensor.p1s_01p09c4b3001080_nozzle_temperature": {
   "state": "428.0",
   "attributes": {
-   "unit_of_measurement": "°F"
+   "unit_of_measurement": "\u00b0F"
   }
  },
  "sensor.p1s_01p09c4b3001080_bed_temperature": {
   "state": "140.0",
   "attributes": {
-   "unit_of_measurement": "°F"
+   "unit_of_measurement": "\u00b0F"
   }
  },
  "sensor.p1s_01p09c4b3001080_current_layer": {
@@ -820,13 +803,13 @@
  "sensor.p1s_01p00c531900353_nozzle_temperature": {
   "state": "82.4",
   "attributes": {
-   "unit_of_measurement": "°F"
+   "unit_of_measurement": "\u00b0F"
   }
  },
  "sensor.p1s_01p00c531900353_bed_temperature": {
   "state": "77.0",
   "attributes": {
-   "unit_of_measurement": "°F"
+   "unit_of_measurement": "\u00b0F"
   }
  },
  "sensor.p1s_01p00c531900353_current_layer": {
@@ -861,7 +844,7 @@
  "sensor.kevin_bedroom_purifier_pm2_5": {
   "state": "1",
   "attributes": {
-   "unit_of_measurement": "μg/m³"
+   "unit_of_measurement": "\u03bcg/m\u00b3"
   }
  },
  "sensor.kevin_bedroom_purifier_filter_lifetime": {
@@ -877,7 +860,7 @@
  "sensor.upstairs_air_purifier_pm2_5": {
   "state": "3",
   "attributes": {
-   "unit_of_measurement": "μg/m³"
+   "unit_of_measurement": "\u03bcg/m\u00b3"
   }
  },
  "sensor.upstairs_air_purifier_filter_lifetime": {
@@ -903,19 +886,19 @@
  "sensor.kevin_bedroom_samsung_air_purifier_a_vtww_tp2_21_common_dust": {
   "state": "10",
   "attributes": {
-   "unit_of_measurement": "μg/m³"
+   "unit_of_measurement": "\u03bcg/m\u00b3"
   }
  },
  "sensor.kevin_bedroom_samsung_air_purifier_a_vtww_tp2_21_common_fine_dust": {
   "state": "10",
   "attributes": {
-   "unit_of_measurement": "μg/m³"
+   "unit_of_measurement": "\u03bcg/m\u00b3"
   }
  },
  "sensor.kevin_bedroom_samsung_air_purifier_a_vtww_tp2_21_common_super_fine_dust": {
   "state": "5",
   "attributes": {
-   "unit_of_measurement": "μg/m³"
+   "unit_of_measurement": "\u03bcg/m\u00b3"
   }
  },
  "sensor.kevin_bedroom_samsung_air_purifier_a_vtww_tp2_21_common_odor": {
@@ -1183,6 +1166,29 @@
    "supported_color_modes": [
     "onoff"
    ]
+  }
+ },
+ "select.pantry_denon_avr_s970h_sound_category": {
+  "state": "Movie",
+  "attributes": {
+   "options": [
+    "Movie",
+    "Music",
+    "Game",
+    "Pure"
+   ],
+   "friendly_name": "Denon AVR-S970H Sound category"
+  }
+ },
+ "number.pantry_denon_avr_s970h_subwoofer_volume": {
+  "state": "-1.5",
+  "attributes": {
+   "min": -12.0,
+   "max": 12.0,
+   "step": 0.5,
+   "mode": "auto",
+   "unit_of_measurement": "dB",
+   "friendly_name": "Denon AVR-S970H Subwoofer Volume"
   }
  }
 }
