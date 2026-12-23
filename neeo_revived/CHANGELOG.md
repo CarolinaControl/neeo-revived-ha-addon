@@ -1,8 +1,9 @@
 # Changelog
 
-## 0.8.43 (2026-12-22)
-- New room: Garage, below Rooftop. A Garage door tile (presses the RATGDO's toggle button, shows open / closed and
-  is lit while open; one press per 3 s) and a Lights tile (Front door, Backyard, Under stairs, Garage door light:
+## 0.8.44 (2026-12-22)
+(0.8.43 was never installed: the same, with the door on a tap.)
+- New room: Garage, below Rooftop. A Garage door tile (a long press presses the RATGDO's toggle button, a tap does
+  nothing; shows open / closed and is lit while open; one press per 3 s) and a Lights tile (Front door, Backyard, Under stairs, Garage door light:
   on / off), with All lights off. No Climate tile there (`climate: false`).
 - The Rooms list fits eight rows (the gaps shrink).
 - All lights off turns off switches too (homeassistant.turn_off).

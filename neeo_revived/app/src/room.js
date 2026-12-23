@@ -23,7 +23,7 @@ import { CAMERAS } from './config.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS, SECURITY } from './room-config.js';
 
-export const GUI_LAYOUT = 259; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 260; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -100,22 +100,23 @@ function picRow(x, y, w, h, icon, name, click) {
 }
 const ROOM_PIC = { bed: 'bed', sofa: 'sofa', kitchen: 'kitchen', home: 'door', stairs: 'stairs', sun: 'sun', garage: 'warehouse' };
 /** A tile drawn as a picture (an icon the remote's own font lacks): the icon above its label, centred, like tile(). */
-function picTile(x, y, w, h, icon, name, click, { on = false } = {}) {
+function picTile(x, y, w, h, icon, name, click, { on = false, hold = false } = {}) {
   const z = Math.min(38, Math.round(h * 0.3)), fg = on ? c.amberInk : c.ink0;
   const url = card({ w, h, ops: [
     { o: 'i', n: icon, x: Math.round((w - z) / 2), y: Math.round(h * 0.26), z, c: fg },
     { o: 't', x: Math.round(w / 2), y: Math.round(h * 0.73), w: w - 16, s: name, z: 17, wt: 400, c: fg, a: 'middle' }
   ] });
   // lit (Dec 22): the same picture in the dark ink on the amber the native lit tiles use
-  return `<button image="${url}" placeholderText="${esc(asc(name) || '.')}" placeholderTextColor="${A(on ? c.amberInk : c.ink2)}" onClick="${esc(click)}" x="${x}" y="${y}" width="${w}" height="${h}"`
+  return `<button image="${url}" placeholderText="${esc(asc(name) || '.')}" placeholderTextColor="${A(on ? c.amberInk : c.ink2)}" ${hold ? 'onLongPress' : 'onClick'}="${esc(click)}" x="${x}" y="${y}" width="${w}" height="${h}"`
     + ` backgroundColor="${A(on ? c.amber : c.surface)}" activeBackgroundColor="${A(on ? mix(c.amber, '#000000', 0.15) : c.lit)}" edgeRadius="18"/>`;
 }
 const PIC_TILES = new Set(['blinds', 'purifier', 'laundry', 'printer', 'music', 'wled', 'warehouse', 'bulb']);
 /** A native button with a 58 px glyph and a label under it. */
-function tile(x, y, w, h, icon, label, click, { on = false } = {}) {
-  if (PIC_TILES.has(icon)) return picTile(x, y, w, h, icon, label, click, { on });
+// hold: the tile acts on a long press only (a tap does nothing): the garage door
+function tile(x, y, w, h, icon, label, click, { on = false, hold = false } = {}) {
+  if (PIC_TILES.has(icon)) return picTile(x, y, w, h, icon, label, click, { on, hold });
   const bg = on ? c.amber : c.surface, fg = on ? c.amberInk : c.ink0;
-  return `<button x="${x}" y="${y}" height="${h}" width="${w}" onClick="${esc(click)}" backgroundColor="${A(bg)}" activeBackgroundColor="${A(on ? mix(c.amber, '#000000', 0.15) : c.lit)}" edgeRadius="18"`
+  return `<button x="${x}" y="${y}" height="${h}" width="${w}" ${hold ? 'onLongPress' : 'onClick'}="${esc(click)}" backgroundColor="${A(bg)}" activeBackgroundColor="${A(on ? mix(c.amber, '#000000', 0.15) : c.lit)}" edgeRadius="18"`
     + ` icoFont="symbol" icoChar="#${SYMBOL[icon] ?? SYMBOL.room}" icoColor="${A(fg)}" activeIcoColor="${A(fg)}"`
     + ` alignment="Center" font="small" text="${esc(asc(label, 24))}" textColor="${A(fg)}" activeTextColor="${A(fg)}"/>`;
 }
@@ -394,7 +395,7 @@ for (const r of ROOMS) {
         ...(r.blinds?.length ? [['blinds', r.blinds.length > 4 ? 'All blinds' : 'Blinds', GO(`z${r.key}_blinds`, 1), false]] : []),
         ...(r.climateLast || r.climate === false ? [] : [['thermostat', 'Climate', GO(`z${r.key}_climate`, 1), false]]),
         ...(r.toggles ?? []).map((t, i) => t.press
-          ? [t.icon ?? 'room', `${t.name} ${t.state ? doorWord(st(t.state)) : ''}`.trim(), TA(`zzg.${r.key}.${i}`), t.state ? ['open', 'opening', 'closing'].includes(st(t.state)) : false] // a button (a garage door opener), lit while its state entity is open
+          ? [t.icon ?? 'room', `${t.name} ${t.state ? doorWord(st(t.state)) : ''}`.trim(), TA(`zzg.${r.key}.${i}`), t.state ? ['open', 'opening', 'closing'].includes(st(t.state)) : false, true] // a button (a garage door opener): a long press only; lit while its state entity is open
           : [t.icon ?? 'room', `${t.name} ${isOn(t.id) ? 'on' : 'off'}`, TA(`zzg.${r.key}.${i}`), isOn(t.id)]),
         ...(r.panels ?? []).map((pn, j) => [pn.icon ?? 'room', panelLabel(pn), GO(`z${r.key}_p${j}`, 1), panelLit(pn)]),
         ...(r.climateLast ? [['thermostat', 'Climate', GO(`z${r.key}_climate`, 1), false]] : []) // climateLast: Climate after the panels
@@ -402,8 +403,10 @@ for (const r of ROOMS) {
       out.push(label(y, 'Room')); y += 26;
       const allOffH = r.allOff?.length ? 68 : 0;
       const rows = Math.ceil(tiles.length / 2), th = Math.max(80, Math.min(124, Math.floor((H - y - allOffH) / rows) - 8));
-      tiles.forEach(([icon, name, click, on], i) => out.push(tile(P + (i % 2) * (COL2 + G), y + Math.floor(i / 2) * (th + 8), COL2, th, icon, name, click, { on })));
+      tiles.forEach(([icon, name, click, on, hold], i) => out.push(tile(P + (i % 2) * (COL2 + G), y + Math.floor(i / 2) * (th + 8), COL2, th, icon, name, click, { on, hold })));
       y += rows * (th + 8);
+      const held = (r.toggles ?? []).filter((t) => t.press).map((t) => t.name);
+      if (held.length) { out.push(text(P, y + (r.allOff?.length ? 68 : 4), W - 2 * P, 24, `Hold ${held.join(' or ')} to open or close it`, { color: c.ink2 })); }
       if (r.allOff?.length) out.push(btn(P, Math.min(y + 4, H - 64), W - 2 * P, 60, 'All lights off', TA(`zzlt.${r.key}.alloff`), { font: 'small' }));
       return out.join('');
     }
