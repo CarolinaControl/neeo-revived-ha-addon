@@ -1,9 +1,13 @@
 # Changelog
 
+## 0.8.46 (2026-12-23)
+
+- The Denon moved to the Living Room area, so its entities are `living_room_denon_avr_s970h…` now
+  (`media_player.living_room_denon_avr_s970h` is zone 1, `..._2` zone 2); the remote follows.
+
 ## 0.8.45 (2026-12-23)
 
-- The Living Room's Denon now goes through the Denon & Marantz AVR integration (`media_player.pantry_denon_avr_s970h`
-  for zone 1, `..._2` for zone 2) instead of the core Denon AVR one, so the old integration can be removed. Zone 1,
+- The Living Room's Denon now goes through the Denon & Marantz AVR integration (zone 1 and zone 2) instead of the core Denon AVR one, so the old integration can be removed. Zone 1,
   zone 2, MUTE, CH (zone 2's volume), the inputs and the Kitchen TV's zone 2 volume all moved over.
 - Sound mode: the Denon's category first (Movie / Music / Game / Pure), then the modes the receiver offers for it
   and the current input, then a **Sub** slider (the subwoofer's level, -12 to +12 dB in half steps), then Zone 2.

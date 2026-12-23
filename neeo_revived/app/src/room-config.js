@@ -160,7 +160,7 @@ export const ROOMS = [
   {
     key: 'living', name: 'Living Room', icon: 'sofa',
     keysTv: 0, // every Living Room screen: arrows, OK, BACK, MENU go to Google TV 1, or on the matrix input to the matrix source (HOME: back a screen)
-    chVolume: { media: 'media_player.pantry_denon_avr_s970h_2', step: 0.02 }, // CH + / - on the Living Room TV, Sound mode and Picture mode screens: zone 2's volume (elsewhere CH changes room)
+    chVolume: { media: 'media_player.living_room_denon_avr_s970h_2', step: 0.02 }, // CH + / - on the Living Room TV, Sound mode and Picture mode screens: zone 2's volume (elsewhere CH changes room)
     activities: [
       { id: 'script.neeo_living_room_watch_tv', name: 'Watch TV' },
       { id: 'script.neeo_living_room_movie_night', name: 'Movie Night' },
@@ -175,24 +175,24 @@ export const ROOMS = [
         name: 'Living Room TV', media: 'media_player.85_qled_tv', layout: 'av',
         tvLabel: '85 Samsung QLED', tvInput: ['External device with AVR-S970H', 'HDMI 1'], // the Denon's eARC port
         avrLabel: 'Denon AVR',
-        power: ['media_player.pantry_denon_avr_s970h', 'media_player.living_room_google_stream'],
+        power: ['media_player.living_room_denon_avr_s970h', 'media_player.living_room_google_stream'],
         keys: { style: 'androidtv', remote: 'remote.living_room_google_stream' }, keysMatrix: true, // on Media Player: the matrix source's keys
-        volume: { media: 'media_player.pantry_denon_avr_s970h' },
-        muteAll: ['media_player.pantry_denon_avr_s970h', 'media_player.pantry_denon_avr_s970h_2'], // zones 1 and 2
+        volume: { media: 'media_player.living_room_denon_avr_s970h' },
+        muteAll: ['media_player.living_room_denon_avr_s970h', 'media_player.living_room_denon_avr_s970h_2'], // zones 1 and 2
         muteKey: 'all', // the remote's MUTE, on every Living Room screen: mute / unmute both zones (the Zone 1 button mutes zone 1 alone)
-        inputsOn: 'media_player.pantry_denon_avr_s970h',
+        inputsOn: 'media_player.living_room_denon_avr_s970h',
         inputs: [['Living Room TV', 'Google TV'], ['Videocore', 'Matrix'], ['TV Audio', 'XLR Input']], // the Denon's Media Player input, renamed Videocore (Dec 22); TV Audio = the XLR input
         // the Denon's second HDMI out feeds matrix input 1 (Google TV 1): routing 1 to output 1 would loop, so the
         // Google TV 1 button picks the Denon's own Google TV input instead (`self`)
         matrix: { output: 1, sensor: 'sensor.orei_output_1', input: 'Videocore', self: { 1: 'Living Room TV' }, hide: [1, 8] }, // no Google TV 1 (the Google TV button), no Wall Plate 3
-        buttons: [{ label: 'Zone 2', service: 'media_player.toggle', id: 'media_player.pantry_denon_avr_s970h_2' }], // beside Mute All, lit while on
+        buttons: [{ label: 'Zone 2', service: 'media_player.toggle', id: 'media_player.living_room_denon_avr_s970h_2' }], // beside Mute All, lit while on
         modes: [
           {
             // Dec 23: the Denon & Marantz AVR integration. The category (Movie / Music / Game / Pure) first, then the
             // modes the receiver offers for it and this input, the sub's level, and zone 2
-            name: 'Sound mode', sound: 'media_player.pantry_denon_avr_s970h', category: 'select.pantry_denon_avr_s970h_sound_category',
-            number: { id: 'number.pantry_denon_avr_s970h_subwoofer_volume', name: 'Sub' },
-            toggle: { name: 'Zone 2', id: 'media_player.pantry_denon_avr_s970h_2' } // On / Off under the list
+            name: 'Sound mode', sound: 'media_player.living_room_denon_avr_s970h', category: 'select.living_room_denon_avr_s970h_sound_category',
+            number: { id: 'number.living_room_denon_avr_s970h_subwoofer_volume', name: 'Sub' },
+            toggle: { name: 'Zone 2', id: 'media_player.living_room_denon_avr_s970h_2' } // On / Off under the list
           },
           {
             name: 'Picture mode', id: 'select.living_room_85_samsung_qled_picture_mode',
@@ -249,8 +249,8 @@ export const ROOMS = [
         // the matrix source (Google TV 2, Dashboard reload, Magic Mirror); VOL / MUTE always the Denon's Zone 2
         name: 'Kitchen TV', media: 'media_player.32_frame_tv', keys: { style: 'samsung', remote: 'remote.kitchen_frame_tv' }, keysMatrix: true,
         layout: 'big', art: 'switch.frame_tvs_32_frame_tv_art_mode', artLabel: 'Art Mode', slowWake: true, // on Wi-Fi
-        volume: { media: 'media_player.pantry_denon_avr_s970h_2', step: 0.02 },
-        buttons: [{ label: 'Zone 2', service: 'media_player.toggle', id: 'media_player.pantry_denon_avr_s970h_2' }], // lit while on
+        volume: { media: 'media_player.living_room_denon_avr_s970h_2', step: 0.02 },
+        buttons: [{ label: 'Zone 2', service: 'media_player.toggle', id: 'media_player.living_room_denon_avr_s970h_2' }], // lit while on
         inputs: [['HDMI 1', 'Matrix'], ['HDMI 2', 'HDMI 2']],
         matrix: { output: 2, sensor: 'sensor.orei_output_2', input: 'HDMI 1' },
         powerOnSteps: [{ wait: 4000 }, { source: 'HDMI 1' }, { route: 1 }],

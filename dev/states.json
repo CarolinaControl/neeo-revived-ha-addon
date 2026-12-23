@@ -188,7 +188,7 @@
    "source": "External device with AVR-S970H"
   }
  },
- "media_player.pantry_denon_avr_s970h": {
+ "media_player.living_room_denon_avr_s970h": {
   "state": "on",
   "attributes": {
    "source": "Videocore",
@@ -229,7 +229,7 @@
   "state": "off",
   "attributes": {}
  },
- "media_player.pantry_denon_avr_s970h_2": {
+ "media_player.living_room_denon_avr_s970h_2": {
   "state": "on",
   "attributes": {
    "volume_level": 0.3,
@@ -1168,7 +1168,7 @@
    ]
   }
  },
- "select.pantry_denon_avr_s970h_sound_category": {
+ "select.living_room_denon_avr_s970h_sound_category": {
   "state": "Movie",
   "attributes": {
    "options": [
@@ -1180,7 +1180,7 @@
    "friendly_name": "Denon AVR-S970H Sound category"
   }
  },
- "number.pantry_denon_avr_s970h_subwoofer_volume": {
+ "number.living_room_denon_avr_s970h_subwoofer_volume": {
   "state": "-1.5",
   "attributes": {
    "min": -12.0,
