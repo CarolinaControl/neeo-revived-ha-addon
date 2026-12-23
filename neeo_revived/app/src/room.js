@@ -412,7 +412,7 @@ if (CAMS.length) {
         const out = [];
         let y = 6;
         // kc2 (Dec 23): the live picture for a remote that has it (live.js), else stills; the same 448 x 252
-        const S = R(), live = liveUrl(who(), cm.id, { r: 14, c0: pageAt(y), c1: pageAt(y + 251), name: cm.name }, { awake: Date.now() - (S.lastKey ?? 0) < liveIdleMs });
+        const S = R(), live = liveUrl(who(), cm.id, { r: 14, c0: pageAt(y), c1: pageAt(y + 251), name: cm.name }, { awake: Date.now() - Math.max(S.lastKey ?? 0, S.onAt ?? 0) < liveIdleMs });
         const key = live ? null : viewKey(i);
         out.push(camPic(P, y, W - 2 * P, 252, i, key, null, TA(`zzcam.${i}`), live)); y += 252 + 8;
         const at = Math.max(Math.floor(Date.now() / VIEW_MS) * VIEW_MS, camBump.get(i) ?? 0);
@@ -1126,7 +1126,7 @@ export function uiGuidata({ peek } = {}) {
   let push = '';
   const ip = who(), now0 = Date.now();
   if (hasDock(ip)) { const rl = dockStep(S, now0); if (rl) return rl; }
-  if (hasLive(ip)) { const cm = /^zsecurity_cam(\d+)$/.exec(S.cur); liveKeep(ip, cm ? CAMS[Number(cm[1])]?.id ?? null : null, S.lastKey ?? 0, now0); }
+  if (hasLive(ip)) { const cm = /^zsecurity_cam(\d+)$/.exec(S.cur); liveKeep(ip, cm ? CAMS[Number(cm[1])]?.id ?? null : null, Math.max(S.lastKey ?? 0, S.onAt ?? 0), now0); }
   if (S.push) { push = `<pushAction actionID="${Date.now()}" callback="${esc(S.push)}" />`; S.push = null; }
   // an action's result is still to come: a new poke id, so the remote asks again at once (upstream's `waiting`)
   else if (uiActing()) { S.pokeId = Math.max((S.pokeId ?? 0) + 1, Date.now()); push = `<pushAction actionID="${S.pokeId}" callback="TriggerAction('zzpoke')" />`; }
@@ -1262,6 +1262,7 @@ export function uiAction(id) {
       case 'on': {
         if (SCREENS[p[1]]) { S.cur = p[1]; S.sent.delete(p[1]); const room = SCREENS[p[1]].room; if (room) S.lastRoom = room; }
         else if (p[1] === 'sys') S.cur = 'sys';
+        if (p[1] !== 'zdock') S.onAt = Date.now(); // opening a screen is use (the live camera's idle clock), not a key
         feedFor(who())?.screen(screenTitle(S.cur));
         return;
       }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.50 (2026-12-23)
+
+- Live camera: opening a camera screen counts as using the remote, so the live picture starts right after the add-on
+  restarts (it waited for a key press).
+
 ## 0.8.49 (2026-12-23)
 
 - Live camera straight from UniFi Protect (Home Assistant's camera stream did not deliver frames through the add-on):

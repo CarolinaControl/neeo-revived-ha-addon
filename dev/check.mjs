@@ -228,8 +228,14 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
   ha.openStream = async () => ({ headers: new Map([['content-type', 'multipart/x-mixed-replace;boundary=frame']]), body: (async function* () {
     for (let n = 0; n < 50; n++) { yield Buffer.concat([Buffer.from(`--frame\r\nContent-Type: image/jpeg\r\n\r\n`), jpg, Buffer.from('\r\n')]); await new Promise((r) => setTimeout(r, 100)); }
   })() });
-  room.asRemote(B, () => { room.uiReset(); room.uiAction('zzon.zsecurity_cam0'); });
-  const cB = room.asRemote(B, () => room.screenContent('zsecurity_cam0')), cO = room.asRemote(O, () => room.screenContent('zsecurity_cam0'));
+  // a fresh add-on (no key seen yet): opening the camera alone starts the live picture
+  const realNow2 = Date.now, T2 = realNow2() + 400_000; // the last key long ago
+  Date.now = () => T2;
+  let cB, cO;
+  try {
+    room.asRemote(B, () => { room.uiReset(); room.uiAction('zzon.zsecurity_cam0'); });
+    cB = room.asRemote(B, () => room.screenContent('zsecurity_cam0')); cO = room.asRemote(O, () => room.screenContent('zsecurity_cam0'));
+  } finally { Date.now = realNow2; }
   const url = /image="(neeo\/live\/\d+\/[0-9a-f]{32}\.live)"/.exec(cB)?.[1];
   if (!url) fail('kc2 live: no live address on the open camera for the kc2 remote');
   if (/\.live"/.test(cO)) fail('kc2 live: a live address for a kc1 remote');
