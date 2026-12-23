@@ -1156,5 +1156,33 @@
  "sensor.orei_output_7": {
   "state": "input_5",
   "attributes": {}
+ },
+ "cover.ratgdo1_door": {
+  "state": "open",
+  "attributes": {}
+ },
+ "button.ratgdo1_toggle_door": {
+  "state": "unknown",
+  "attributes": {}
+ },
+ "switch.scene_controller_front_door": {
+  "state": "on",
+  "attributes": {}
+ },
+ "switch.scene_controller_backyard": {
+  "state": "on",
+  "attributes": {}
+ },
+ "switch.outlet_under_stairs_light": {
+  "state": "on",
+  "attributes": {}
+ },
+ "light.ratgdo1_light": {
+  "state": "off",
+  "attributes": {
+   "supported_color_modes": [
+    "onoff"
+   ]
+  }
  }
 }

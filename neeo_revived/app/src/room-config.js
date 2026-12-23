@@ -11,7 +11,9 @@
 //   scenesAllOff: false drops the All off button beside the scenes on the Lights screen
 //   fans: { id, name } (at most 2): ceiling fans on the room's Climate screen, On / Off and a speed slider
 //   keysTv: index of a TV that gets the remote's TV keys on every screen of the room (optional)
-//   blinds: { id, name } (at most 8), toggles: extra tiles that toggle one entity { id, name, icon }
+//   blinds: { id, name } (at most 8), toggles: extra tiles that toggle one entity { id, name, icon }, or press a button
+//     { name, icon, press, state } (a garage door opener: the tile shows `state` and is lit while it is open)
+//   climate: false - no Climate tile
 //   panels: extra tiles that open a screen of rows { name, icon, state (lights the tile), rows, note }; a row is
 //     { name, switch } (On / Off), { name, number } (a slider over the number's range) or { name, light, onData } (On / Off
 //     and a brightness slider, or a fan's speed; onData goes with turn_on), { name, fan, presets: true } (On / Off and
@@ -420,5 +422,26 @@ export const ROOMS = [
       wled('WLED inside', 'rooftop_wled_rooftop', 0, 'switch.rooftop_wled_rooftop_inside_audio_reactive'),
       wled('WLED outside', 'rooftop_wled_rooftop_outside', 1, 'switch.rooftop_wled_rooftop_outside_audio_reactive')
     ]
+  },
+  {
+    // Dec 22: the garage door (RATGDO: a button that opens / closes it, the door's state on the tile) and the outside
+    // and stair lights (on / off switches)
+    key: 'garage', name: 'Garage', icon: 'garage',
+    activities: [],
+    toggles: [{ name: 'Garage door', icon: 'warehouse', press: 'button.ratgdo1_toggle_door', state: 'cover.ratgdo1_door' }],
+    climate: false,
+    panels: [
+      {
+        name: 'Lights', icon: 'bulb',
+        active: [['switch.scene_controller_front_door', ['on']], ['switch.scene_controller_backyard', ['on']], ['switch.outlet_under_stairs_light', ['on']], ['light.ratgdo1_light', ['on']]],
+        rows: [
+          { name: 'Front door', switch: 'switch.scene_controller_front_door' },
+          { name: 'Backyard', switch: 'switch.scene_controller_backyard' },
+          { name: 'Under stairs', switch: 'switch.outlet_under_stairs_light' },
+          { name: 'Garage door light', switch: 'light.ratgdo1_light' }
+        ]
+      }
+    ],
+    allOff: ['switch.scene_controller_front_door', 'switch.scene_controller_backyard', 'switch.outlet_under_stairs_light', 'light.ratgdo1_light']
   }
 ];

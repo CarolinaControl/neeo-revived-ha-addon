@@ -281,6 +281,17 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
     if (!got.includes(want)) fail(`rooftop ${act}: ${got || 'nothing'}`);
   }
   console.log('rooftop: WLED effect, palette, presets, audio reactive, speed');
+  // the Garage: the door opener presses its button; All lights off turns off lights and switches alike
+  for (const [act, want] of [
+    ['zzg.garage.0', 'button.press {"entity_id":"button.ratgdo1_toggle_door"}'],
+    ['zzlt.garage.alloff', 'homeassistant.turn_off {"entity_id":["switch.scene_controller_front_door","switch.scene_controller_backyard","switch.outlet_under_stairs_light"]}'],
+    ['zzpt.garage.3', 'homeassistant.turn_on {"entity_id":"light.ratgdo1_light"}']
+  ]) {
+    await pause(300); logs.length = 0; room.uiAction(act); await pause(600);
+    const got = logs.join(' | ');
+    if (!got.includes(want)) fail(`garage ${act}: ${got || 'nothing'}`);
+  }
+  console.log('garage: door button, all off, garage door light');
 }
 
 // ── Frame 65 sound / picture mode: a tap selects that option ──

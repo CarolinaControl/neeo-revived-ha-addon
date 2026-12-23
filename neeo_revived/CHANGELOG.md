@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.43 (2026-12-22)
+- New room: Garage, below Rooftop. A Garage door tile (presses the RATGDO's toggle button, shows open / closed and
+  is lit while open; one press per 3 s) and a Lights tile (Front door, Backyard, Under stairs, Garage door light:
+  on / off), with All lights off. No Climate tile there (`climate: false`).
+- The Rooms list fits eight rows (the gaps shrink).
+- All lights off turns off switches too (homeassistant.turn_off).
+
 ## 0.8.42 (2026-12-22)
 - New room: Rooftop. Tiles: Rooftop TV (a placeholder until the TV and its Google TV are set up: Power, HDMI 1,
   Google TV, and the matrix's output 7, which already works), Music (not set up yet: the Harman Kardon or the zone

@@ -23,7 +23,7 @@ import { CAMERAS } from './config.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS, SECURITY } from './room-config.js';
 
-export const GUI_LAYOUT = 258; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 259; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -78,7 +78,8 @@ const iconRow = (y, h, icon, name, click) => iconBtn(P, y, h, icon, click) + btn
 // Pictures (cards.js draws them, brain.js serves them at neeo/c/<hash>): icon and text in one button, which the
 // firmware's own button cannot do (its icon always sits above its text). Lucide icons the upstream set lacks:
 const PIC_ICONS = { bed: 'bed-double', sofa: 'sofa', kitchen: 'cooking-pot', door: 'door-open', thermometer: 'thermometer', cctv: 'cctv', blinds: 'blinds',
-  stairs: 'stairs-arrow-up-right', purifier: 'air-vent', laundry: 'washing-machine', printer: 'printer-3d', music: 'music', wled: 'sparkles', sun: 'sun' };
+  stairs: 'stairs-arrow-up-right', purifier: 'air-vent', laundry: 'washing-machine', printer: 'printer-3d', music: 'music', wled: 'sparkles', sun: 'sun',
+  warehouse: 'warehouse', bulb: 'lightbulb' };
 {
   const dir = path.join(path.dirname(createRequire(import.meta.url).resolve('lucide-static/package.json')), 'icons');
   for (const [ours, lucide] of Object.entries(PIC_ICONS)) {
@@ -97,7 +98,7 @@ function picRow(x, y, w, h, icon, name, click) {
   return `<button image="${url}" placeholderText="${esc(asc(name) || '.')}" placeholderTextColor="${A(c.ink2)}" onClick="${esc(click)}" x="${x}" y="${y}" width="${w}" height="${h}"`
     + ` backgroundColor="${A(c.surface)}" activeBackgroundColor="${A(c.lit)}" edgeRadius="18"/>`;
 }
-const ROOM_PIC = { bed: 'bed', sofa: 'sofa', kitchen: 'kitchen', home: 'door', stairs: 'stairs', sun: 'sun' };
+const ROOM_PIC = { bed: 'bed', sofa: 'sofa', kitchen: 'kitchen', home: 'door', stairs: 'stairs', sun: 'sun', garage: 'warehouse' };
 /** A tile drawn as a picture (an icon the remote's own font lacks): the icon above its label, centred, like tile(). */
 function picTile(x, y, w, h, icon, name, click, { on = false } = {}) {
   const z = Math.min(38, Math.round(h * 0.3)), fg = on ? c.amberInk : c.ink0;
@@ -109,7 +110,7 @@ function picTile(x, y, w, h, icon, name, click, { on = false } = {}) {
   return `<button image="${url}" placeholderText="${esc(asc(name) || '.')}" placeholderTextColor="${A(on ? c.amberInk : c.ink2)}" onClick="${esc(click)}" x="${x}" y="${y}" width="${w}" height="${h}"`
     + ` backgroundColor="${A(on ? c.amber : c.surface)}" activeBackgroundColor="${A(on ? mix(c.amber, '#000000', 0.15) : c.lit)}" edgeRadius="18"/>`;
 }
-const PIC_TILES = new Set(['blinds', 'purifier', 'laundry', 'printer', 'music', 'wled']);
+const PIC_TILES = new Set(['blinds', 'purifier', 'laundry', 'printer', 'music', 'wled', 'warehouse', 'bulb']);
 /** A native button with a 58 px glyph and a label under it. */
 function tile(x, y, w, h, icon, label, click, { on = false } = {}) {
   if (PIC_TILES.has(icon)) return picTile(x, y, w, h, icon, label, click, { on });
@@ -278,9 +279,11 @@ def('zhome', {
     const out = [];
     // 448 x 76 = 136 192 B decoded: the 139 000 B image slots (forty of them). Taller rows fall in the sixteen 300 000 B
     // slots, and five of those at once made the remote drop and re-fetch them in a loop (flicker; KNOWLEDGE round 9).
-    const h = 76, gap = 14;
-    ROOMS.forEach((r, i) => out.push(picRow(P, 10 + i * (h + gap), W - 2 * P, h, ROOM_PIC[r.icon] ?? 'home', r.name, GO(`z${r.key}`, 1))));
-    if (CAMS.length) out.push(picRow(P, 10 + ROOMS.length * (h + gap) + 10, W - 2 * P, h, 'cctv', SECURITY.name, GO('zsecurity', 1)));
+    // the gaps shrink as rooms are added (Dec 22: seven rooms and Security), the rows stay 76 px for the reason above
+    const n = ROOMS.length + (CAMS.length ? 1 : 0), h = 76, extra = n > 7 ? 0 : 10;
+    const gap = Math.max(4, Math.min(14, Math.floor((H - 16 - extra - n * h) / Math.max(1, n - 1))));
+    ROOMS.forEach((r, i) => out.push(picRow(P, 8 + i * (h + gap), W - 2 * P, h, ROOM_PIC[r.icon] ?? 'home', r.name, GO(`z${r.key}`, 1))));
+    if (CAMS.length) out.push(picRow(P, 8 + ROOMS.length * (h + gap) + extra, W - 2 * P, h, 'cctv', SECURITY.name, GO('zsecurity', 1)));
     return out.join('');
   }
 });
@@ -389,8 +392,10 @@ for (const r of ROOMS) {
         ...(r.tvs ?? []).map((t, i) => [ 'tv', t.name, GO(`z${r.key}_tv${i}`, 1), st(t.media) === 'on' ]),
         ...(r.lights?.length && r.lightsTile !== false ? [['light', 'Lights', GO(`z${r.key}_lights`, 1), lit]] : []),
         ...(r.blinds?.length ? [['blinds', r.blinds.length > 4 ? 'All blinds' : 'Blinds', GO(`z${r.key}_blinds`, 1), false]] : []),
-        ...(r.climateLast ? [] : [['thermostat', 'Climate', GO(`z${r.key}_climate`, 1), false]]),
-        ...(r.toggles ?? []).map((t, i) => [t.icon ?? 'room', `${t.name} ${isOn(t.id) ? 'on' : 'off'}`, TA(`zzg.${r.key}.${i}`), isOn(t.id)]),
+        ...(r.climateLast || r.climate === false ? [] : [['thermostat', 'Climate', GO(`z${r.key}_climate`, 1), false]]),
+        ...(r.toggles ?? []).map((t, i) => t.press
+          ? [t.icon ?? 'room', `${t.name} ${t.state ? doorWord(st(t.state)) : ''}`.trim(), TA(`zzg.${r.key}.${i}`), t.state ? ['open', 'opening', 'closing'].includes(st(t.state)) : false] // a button (a garage door opener), lit while its state entity is open
+          : [t.icon ?? 'room', `${t.name} ${isOn(t.id) ? 'on' : 'off'}`, TA(`zzg.${r.key}.${i}`), isOn(t.id)]),
         ...(r.panels ?? []).map((pn, j) => [pn.icon ?? 'room', panelLabel(pn), GO(`z${r.key}_p${j}`, 1), panelLit(pn)]),
         ...(r.climateLast ? [['thermostat', 'Climate', GO(`z${r.key}_climate`, 1), false]] : []) // climateLast: Climate after the panels
       ];
@@ -655,6 +660,7 @@ const numKnob = (id) => {
 };
 const rowKnob = (row) => (row.number ? numKnob(row.number) : row.light ? levelOf(row.light) : null);
 // a panel's tile: lit while its state entity is on, or while any `active` entity is in one of its states
+const doorWord = (s) => ({ open: 'open', closed: 'closed', opening: 'opening', closing: 'closing', unavailable: 'offline' }[s] ?? '');
 const panelLit = (pn) => (pn.active ? pn.active.some(([id, sts]) => sts.includes(st(id))) : pn.state ? isOn(pn.state) : false);
 const panelLabel = (pn) => (pn.active ? (panelLit(pn) ? `${pn.name} ${pn.activeText ?? 'on'}` : pn.name) : pn.state ? `${pn.name} ${isOn(pn.state) ? 'on' : 'off'}` : pn.name);
 // ── status rows: a machine's state, progress and time left, read only (laundry, 3D printers) ─────────
@@ -1156,10 +1162,15 @@ export function uiAction(id) {
       case 'last': if (S.lastRoom && S.cur !== `z${S.lastRoom}`) S.push = GO(`z${S.lastRoom}`, 1); return;
       case 's': { const a = r?.activities?.[Number(p[2])]; if (a) call(a.id.split('.')[0], 'turn_on', {}, ent(a.id)); break; }
       case 'sc': { const s = r?.scenes?.[Number(p[2])]; if (s) call('scene', 'turn_on', {}, ent(s.id)); break; }
-      case 'g': { const t = r?.toggles?.[Number(p[2])]; if (t) call('homeassistant', 'toggle', {}, ent(t.id)); break; }
+      case 'g': {
+        const t = r?.toggles?.[Number(p[2])];
+        if (t?.press) { if (throttle(`g.${t.press}`, 3000)) call('button', 'press', {}, ent(t.press)); break; } // a door opener: one press per 3 s
+        if (t) call('homeassistant', 'toggle', {}, ent(t.id));
+        break;
+      }
       case 'lt': {
         if (!r) break;
-        if (p[2] === 'alloff') { const on = (r.allOff ?? []).filter(isOn); if (on.length) call('light', 'turn_off', {}, ent(on)); break; }
+        if (p[2] === 'alloff') { const on = (r.allOff ?? []).filter(isOn); if (on.length) call('homeassistant', 'turn_off', {}, ent(on)); break; } // lights and switches alike
         const l = r.lights?.[Number(p[2])];
         if (l && p[3] === 'toggle') { call(isFan(l.id) ? 'fan' : 'light', isOn(l.id) ? 'turn_off' : 'turn_on', {}, ent(l.id)); break; }
         const lv = Number(p[3]);
@@ -1393,7 +1404,7 @@ function climate(p) {
 export const WATCH = [...new Set([
   ...ROOMS.flatMap((r) => [
     ...(r.activities ?? []).map((a) => a.id), ...(r.lights ?? []).flatMap((l) => [].concat(l.id)), ...(r.allOff ?? []), ...(r.scenes ?? []).map((s) => s.id),
-    ...(r.blinds ?? []).map((b) => b.id), ...(r.toggles ?? []).map((t) => t.id),
+    ...(r.blinds ?? []).map((b) => b.id), ...(r.toggles ?? []).flatMap((t) => [t.id ?? t.press, t.state].filter(Boolean)),
     ...(r.panels ?? []).flatMap((pn) => [pn.state, ...(pn.rows ?? []).map((x) => x.switch ?? x.number ?? x.light)].filter(Boolean)),
     ...(r.tvs ?? []).flatMap((t) => [t.media, ...(t.power ?? []), ...(t.keys === 'matrix' ? Object.values(MATRIX.keys ?? {}).map((k) => k.remote) : [t.keys?.remote]), t.volume?.media, t.inputsOn, t.art, t.matrix?.sensor, ...(t.modes ?? []).map((m) => m.id)].filter(Boolean))
   ]),
