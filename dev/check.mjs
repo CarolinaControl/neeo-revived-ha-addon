@@ -520,5 +520,21 @@ console.log(`dry-run calls:\n  ${logs.filter((l) => l.startsWith('dryrun')).map(
     ha.states.set(l0, was);
   }
 }
+// after a restart of the add-on a remote is still on the screen it had open: its matrix buttons light up there
+{
+  const w = '10.9.9.9', file = join(tmp, 'data/brain/room-current.json');
+  room.asRemote(w, () => room.uiAction('zzon.zkevin_tv0'));
+  if (JSON.parse(readFileSync(file, 'utf8'))[w] !== 'zkevin_tv0') fail('restart: the open screen is not kept');
+  const again = await import(`${pathToFileURL(join(tmp, 'src/room.js'))}?restart`);
+  const lit = (n) => {
+    ha.states.set('select.orei_hdmi_matrix_output_5', { entity_id: 'select.orei_hdmi_matrix_output_5', state: `TV ${9 - n}`, attributes: { input_id: n } });
+    return again.asRemote(w, () => again.uiGuidata());
+  };
+  const a = lit(4), b = lit(5);
+  if (!a.includes('id="zkevin_tv0_live"') || !b.includes('id="zkevin_tv0_live"') || a === b) fail('restart: the matrix buttons do not follow the source on the open screen');
+  again.asRemote(w, () => again.uiReset());
+  if (JSON.parse(readFileSync(file, 'utf8'))[w] !== 'zhome') fail('restart: a remote that reloads is not back on Rooms');
+  console.log('restart: a remote stays on its open screen and its matrix buttons light up');
+}
 console.log(problems.length ? `PROBLEMS:\n  ${problems.join('\n  ')}` : 'all checks passed');
 process.exit(problems.length ? 1 : 0);

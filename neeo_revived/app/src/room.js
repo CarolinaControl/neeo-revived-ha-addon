@@ -1032,12 +1032,24 @@ dgram.Socket.prototype.emit = function (ev, msg, rinfo, ...rest) {
   });
 };
 const REMOTES = new Map(); // address -> { cur, sent, lastRoom, push, seen }
+// Dec 24: the screen each remote is on, kept in a file. A remote reports a screen only when it opens one, so after a
+// restart of the add-on a remote left on a TV's screen counted as being on Rooms, and its buttons stopped lighting up.
+const CURRENT = new URL('../data/brain/room-current.json', import.meta.url);
+let current = {};
+try { current = JSON.parse(readFileSync(CURRENT, 'utf8')) ?? {}; } catch { /* none yet */ }
+function setCur(S, id) {
+  S.cur = id;
+  const w = who();
+  if (!SCREENS[id] || /^default$|^127\.|^::1$/.test(w) || current[w] === id) return;
+  current[w] = id;
+  try { writeFileSync(CURRENT, JSON.stringify(current)); } catch { /* only a hint */ }
+}
 const who = () => ctx.getStore()?.who ?? 'default';
 /** This request's remote (created on first sight). */
 function R() {
   const w = who();
   let s = REMOTES.get(w);
-  if (!s) { s = { cur: 'zhome', sent: new Map(), lastRoom: null, push: null, seen: 0 }; REMOTES.set(w, s); if (!/^127\.|^::1$/.test(w)) log(`remote ${w}: first seen`); }
+  if (!s) { const cur = SCREENS[current[w]] ? current[w] : 'zhome'; s = { cur, sent: new Map(), lastRoom: SCREENS[cur].room ?? null, push: null, seen: 0 }; REMOTES.set(w, s); if (!/^127\.|^::1$/.test(w)) log(`remote ${w}: first seen`); }
   s.seen = Date.now();
   return s;
 }
@@ -1065,7 +1077,7 @@ function reloadIfBehind(S) {
   return `<pushAction actionID="${Date.now()}" callback="ReloadGUI()" />`;
 }
 export function uiReset() {
-  const S = R(); S.cur = 'zhome'; S.sent.clear(); S.push = null; S.vars?.clear(); S.gaps = [];
+  const S = R(); setCur(S, 'zhome'); S.sent.clear(); S.push = null; S.vars?.clear(); S.gaps = [];
   if (hasDock(who())) S.dockGot = dockKey(dockAttrs(true)); // what this gui_xml told it (brain.js builds it the same way)
   const w = who();
   if (!/^default$/.test(w) && layouts[w] !== GUI_LAYOUT) { layouts[w] = GUI_LAYOUT; saveLayouts(); }
@@ -1262,7 +1274,7 @@ export function uiAction(id) {
   try {
     switch (p[0]) {
       case 'on': {
-        if (SCREENS[p[1]]) { S.cur = p[1]; S.sent.delete(p[1]); const room = SCREENS[p[1]].room; if (room) S.lastRoom = room; }
+        if (SCREENS[p[1]]) { setCur(S, p[1]); S.sent.delete(p[1]); const room = SCREENS[p[1]].room; if (room) S.lastRoom = room; }
         else if (p[1] === 'sys') S.cur = 'sys';
         if (p[1] !== 'zdock') S.onAt = Date.now(); // opening a screen is use (the live camera's idle clock), not a key
         feedFor(who())?.screen(screenTitle(S.cur));

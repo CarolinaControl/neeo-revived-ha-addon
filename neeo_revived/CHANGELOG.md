@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.52 (2026-12-24)
+
+- After an update or restart of the add-on, a remote left on a screen keeps getting that screen's changes. Its buttons
+  (such as the matrix sources) did not light up until the screen was opened again.
+
 ## 0.8.51 (2026-12-24)
 
 - HDMI matrix: uses the OREI HDMI Matrix integration (`orei_hdmi_matrix.set_route` and its source pickers) instead of
