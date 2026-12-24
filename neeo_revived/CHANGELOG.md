@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.51 (2026-12-24)
+
+- HDMI matrix: uses the OREI HDMI Matrix integration (`orei_hdmi_matrix.set_route` and its source pickers) instead of
+  the Pyscript file, so Pyscript is no longer needed. Install the integration before this update.
+
 ## 0.8.50 (2026-12-23)
 
 - Live camera: opening a camera screen counts as using the remote, so the live picture starts right after the add-on

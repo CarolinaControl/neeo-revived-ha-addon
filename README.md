@@ -134,7 +134,8 @@ are drawn stand-ins, and the washer and one printer are shown busy with example 
 - **A NEEO remote** paired to that Brain (it updates itself to the Brain's remote firmware, 0.53.8).
 - Your devices already in Home Assistant: lights, covers, `media_player` and `remote` entities for the TVs, climate,
   cameras, scripts or scenes for activities. For an OREI HDMI matrix, a service that routes an input to an output
-  (by default `pyscript.orei_set_route` with `input_id` and `output_id`).
+  (by default `orei_hdmi_matrix.set_route` with `input_id` and `output_id`, from the
+  [OREI HDMI Matrix integration](https://github.com/CarolinaControl/py-orei-matrix)).
 
 Tip: try it with a **spare** Brain and remote first, so a working NEEO setup is never touched.
 

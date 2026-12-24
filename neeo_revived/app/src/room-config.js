@@ -42,7 +42,7 @@
 //   art: Frame art mode switch; artLabel: its big button's name (default 'Art')
 //   topRow: 'inputs' puts the inputs, Art Mode and Off on one line at the top (no Turn on / Turn off button)
 //   slowWake: true for a TV on Wi-Fi: an input button waits for the TV to be reported on before switching
-//   matrix: { output, sensor, input } - OREI output feeding the TV, its sensor, the TV input it is wired to
+//   matrix: { output, sensor, input } - OREI output feeding the TV, its source picker (its input_id attribute is read), the TV input it is wired to
 //          self: { source: input } - a source reached by picking that input (on inputsOn or the TV) instead of routing
 //          the matrix (e.g. the source the receiver itself feeds into the matrix: routing it would loop);
 //          hide: [source numbers] left off this TV's list
@@ -52,7 +52,7 @@
 //   powerOnSteps: what follows a power on, in order: { wait: ms } | { source: name } | { route: matrix input }
 
 export const MATRIX = {
-  service: ['pyscript', 'orei_set_route'], // called with { input_id, output_id }
+  service: ['orei_hdmi_matrix', 'set_route'], // the OREI HDMI Matrix integration; called with { input_id, output_id }
   sources: { 1: 'Google TV 1', 2: 'Google TV 2', 3: 'Magic Mirror', 4: 'Dashboard', 5: 'Security Cams', 6: 'Wall Plate 1', 7: 'Wall Plate 2', 8: 'Wall Plate 3' },
   // for a TV with keys: 'matrix' or keysMatrix: where the remote's keys go while the TV shows each source
   // (none listed: volume only)
@@ -184,7 +184,7 @@ export const ROOMS = [
         inputs: [['Living Room TV', 'Google TV'], ['Videocore', 'Matrix'], ['TV Audio', 'XLR Input']], // the Denon's Media Player input, renamed Videocore (Dec 22); TV Audio = the XLR input
         // the Denon's second HDMI out feeds matrix input 1 (Google TV 1): routing 1 to output 1 would loop, so the
         // Google TV 1 button picks the Denon's own Google TV input instead (`self`)
-        matrix: { output: 1, sensor: 'sensor.orei_output_1', input: 'Videocore', self: { 1: 'Living Room TV' }, hide: [1, 8] }, // no Google TV 1 (the Google TV button), no Wall Plate 3
+        matrix: { output: 1, sensor: 'select.orei_hdmi_matrix_output_1', input: 'Videocore', self: { 1: 'Living Room TV' }, hide: [1, 8] }, // no Google TV 1 (the Google TV button), no Wall Plate 3
         buttons: [{ label: 'Zone 2', service: 'media_player.toggle', id: 'media_player.living_room_denon_avr_s970h_2' }], // beside Mute All, lit while on
         modes: [
           {
@@ -238,9 +238,9 @@ export const ROOMS = [
     key: 'kitchen', name: 'Kitchen', icon: 'kitchen',
     activities: [
       // the scripts route a matrix input to outputs 2 and 8; each is lit while output 2 shows it (`on`)
-      { id: 'script.kitchen_hdmi_matrix_2', name: 'Google TV 2', on: ['sensor.orei_output_2', 'input_2'] },
-      { id: 'script.kitchen_security_cameras', name: 'Security Cams', on: ['sensor.orei_output_2', 'input_5'] }, // input 5 (it was 4, the Dashboard, until Dec 22)
-      { id: 'script.kitchen_magic_mirror', name: 'Magic Mirror', on: ['sensor.orei_output_2', 'input_3'] },
+      { id: 'script.kitchen_hdmi_matrix_2', name: 'Google TV 2', on: ['select.orei_hdmi_matrix_output_2', 2] },
+      { id: 'script.kitchen_security_cameras', name: 'Security Cams', on: ['select.orei_hdmi_matrix_output_2', 5] }, // input 5 (it was 4, the Dashboard, until Dec 22)
+      { id: 'script.kitchen_magic_mirror', name: 'Magic Mirror', on: ['select.orei_hdmi_matrix_output_2', 3] },
       { id: 'switch.frame_tvs_32_frame_tv_art_mode', name: 'Art Mode' } // turns Art Mode on
     ],
     tvs: [
@@ -252,7 +252,7 @@ export const ROOMS = [
         volume: { media: 'media_player.living_room_denon_avr_s970h_2', step: 0.02 },
         buttons: [{ label: 'Zone 2', service: 'media_player.toggle', id: 'media_player.living_room_denon_avr_s970h_2' }], // lit while on
         inputs: [['HDMI 1', 'Matrix'], ['HDMI 2', 'HDMI 2']],
-        matrix: { output: 2, sensor: 'sensor.orei_output_2', input: 'HDMI 1' },
+        matrix: { output: 2, sensor: 'select.orei_hdmi_matrix_output_2', input: 'HDMI 1' },
         powerOnSteps: [{ wait: 4000 }, { source: 'HDMI 1' }, { route: 1 }],
         modes: [
           { name: 'Sound output', id: 'select.frame_tvs_32_frame_tv_speaker_select' }, // no soundbar: TV speakers or optical to the Denon
@@ -291,7 +291,7 @@ export const ROOMS = [
         keys: 'matrix', // the keys follow what output 3 shows (MATRIX.keys); volume is always the Samsung
         volume: { media: 'media_player.samsung50_display', step: 0.02 }, // VOL / MUTE: the Samsung itself, whatever the matrix plays
         inputs: [['HDMI 1', 'HDMI 1'], ['HDMI 2', 'HDMI 2']],
-        matrix: { output: 3, sensor: 'sensor.orei_output_3', input: 'HDMI 3' },
+        matrix: { output: 3, sensor: 'select.orei_hdmi_matrix_output_3', input: 'HDMI 3' },
         modesLabel: 'Picture',
         modes: [{
           name: 'Backlight and colour',
@@ -358,7 +358,7 @@ export const ROOMS = [
         name: 'Frame 65', media: 'media_player.65_frame_tv', keys: { style: 'samsung', remote: 'remote.65_frame_tv' }, keysMatrix: true,
         layout: 'big', art: 'switch.kevin_bedroom_65_frame_tv_art_mode', artLabel: 'Art Mode',
         inputs: [['HDMI 1', 'Matrix'], ['HDMI 2', 'Google TV'], ['HDMI 4', 'Game Console']],
-        matrix: { output: 5, sensor: 'sensor.orei_output_5', input: 'HDMI 1' },
+        matrix: { output: 5, sensor: 'select.orei_hdmi_matrix_output_5', input: 'HDMI 1' },
         modes: [ // buttons on its screen, each opening a list of the TV's own options
           { name: 'Sound mode', id: 'select.kevin_bedroom_65_frame_tv_sound_mode_ip_control', hide: ['standard', 'amplify'] },
           {
@@ -371,7 +371,7 @@ export const ROOMS = [
         name: 'Frame 43', media: 'media_player.43_frame_tv', keys: { style: 'samsung', remote: 'remote.43_frame_tv' }, keysMatrix: true,
         layout: 'big', art: 'switch.frame_tvs_43_frame_tv_art_mode', slowWake: true, // on Wi-Fi
         inputs: [['HDMI 1', 'HDMI 1'], ['HDMI 2', 'HDMI 2']],
-        matrix: { output: 6, sensor: 'sensor.orei_output_6', input: 'HDMI 1' }
+        matrix: { output: 6, sensor: 'select.orei_hdmi_matrix_output_6', input: 'HDMI 1' }
       }
     ],
     lights: [
@@ -407,7 +407,7 @@ export const ROOMS = [
       {
         name: 'Rooftop TV', media: 'media_player.rooftop_tv', layout: 'big', powerButton: true, // not set up yet
         inputs: [['HDMI 1', 'HDMI 1'], ['HDMI 2', 'Google TV']],
-        matrix: { output: 7, sensor: 'sensor.orei_output_7', input: 'HDMI 1' }
+        matrix: { output: 7, sensor: 'select.orei_hdmi_matrix_output_7', input: 'HDMI 1' }
       }
     ],
     // the WLEDs as lights: their colour screens (Colour >); no Lights tile, the WLED tiles are the way in

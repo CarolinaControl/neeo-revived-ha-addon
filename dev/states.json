@@ -30,13 +30,19 @@
   "state": "off",
   "attributes": {}
  },
- "sensor.orei_output_5": {
-  "state": "input_5",
-  "attributes": {}
+ "select.orei_hdmi_matrix_output_5": {
+  "state": "Security Cams",
+  "attributes": {
+   "input_id": 5,
+   "output_id": 5
+  }
  },
- "sensor.orei_output_6": {
-  "state": "input_5",
-  "attributes": {}
+ "select.orei_hdmi_matrix_output_6": {
+  "state": "Security Cams",
+  "attributes": {
+   "input_id": 5,
+   "output_id": 6
+  }
  },
  "script.neeo_kevin_room_watch_tv": {
   "state": "off",
@@ -255,13 +261,19 @@
   "state": "off",
   "attributes": {}
  },
- "sensor.orei_output_2": {
-  "state": "input_5",
-  "attributes": {}
+ "select.orei_hdmi_matrix_output_2": {
+  "state": "Security Cams",
+  "attributes": {
+   "input_id": 5,
+   "output_id": 2
+  }
  },
- "sensor.orei_output_8": {
-  "state": "input_5",
-  "attributes": {}
+ "select.orei_hdmi_matrix_output_8": {
+  "state": "Security Cams",
+  "attributes": {
+   "input_id": 5,
+   "output_id": 8
+  }
  },
  "media_player.samsung50_display": {
   "state": "on",
@@ -636,9 +648,12 @@
    "max_color_temp_kelvin": 6535
   }
  },
- "sensor.orei_output_3": {
-  "state": "input_2",
-  "attributes": {}
+ "select.orei_hdmi_matrix_output_3": {
+  "state": "Google TV 2",
+  "attributes": {
+   "input_id": 2,
+   "output_id": 3
+  }
  },
  "select.kevin_bedroom_65_frame_tv_sound_mode_ip_control": {
   "state": "externaldtsvirtualx",
@@ -751,13 +766,13 @@
  "sensor.p1s_01p09c4b3001080_nozzle_temperature": {
   "state": "428.0",
   "attributes": {
-   "unit_of_measurement": "\u00b0F"
+   "unit_of_measurement": "°F"
   }
  },
  "sensor.p1s_01p09c4b3001080_bed_temperature": {
   "state": "140.0",
   "attributes": {
-   "unit_of_measurement": "\u00b0F"
+   "unit_of_measurement": "°F"
   }
  },
  "sensor.p1s_01p09c4b3001080_current_layer": {
@@ -803,13 +818,13 @@
  "sensor.p1s_01p00c531900353_nozzle_temperature": {
   "state": "82.4",
   "attributes": {
-   "unit_of_measurement": "\u00b0F"
+   "unit_of_measurement": "°F"
   }
  },
  "sensor.p1s_01p00c531900353_bed_temperature": {
   "state": "77.0",
   "attributes": {
-   "unit_of_measurement": "\u00b0F"
+   "unit_of_measurement": "°F"
   }
  },
  "sensor.p1s_01p00c531900353_current_layer": {
@@ -844,7 +859,7 @@
  "sensor.kevin_bedroom_purifier_pm2_5": {
   "state": "1",
   "attributes": {
-   "unit_of_measurement": "\u03bcg/m\u00b3"
+   "unit_of_measurement": "μg/m³"
   }
  },
  "sensor.kevin_bedroom_purifier_filter_lifetime": {
@@ -860,7 +875,7 @@
  "sensor.upstairs_air_purifier_pm2_5": {
   "state": "3",
   "attributes": {
-   "unit_of_measurement": "\u03bcg/m\u00b3"
+   "unit_of_measurement": "μg/m³"
   }
  },
  "sensor.upstairs_air_purifier_filter_lifetime": {
@@ -886,19 +901,19 @@
  "sensor.kevin_bedroom_samsung_air_purifier_a_vtww_tp2_21_common_dust": {
   "state": "10",
   "attributes": {
-   "unit_of_measurement": "\u03bcg/m\u00b3"
+   "unit_of_measurement": "μg/m³"
   }
  },
  "sensor.kevin_bedroom_samsung_air_purifier_a_vtww_tp2_21_common_fine_dust": {
   "state": "10",
   "attributes": {
-   "unit_of_measurement": "\u03bcg/m\u00b3"
+   "unit_of_measurement": "μg/m³"
   }
  },
  "sensor.kevin_bedroom_samsung_air_purifier_a_vtww_tp2_21_common_super_fine_dust": {
   "state": "5",
   "attributes": {
-   "unit_of_measurement": "\u03bcg/m\u00b3"
+   "unit_of_measurement": "μg/m³"
   }
  },
  "sensor.kevin_bedroom_samsung_air_purifier_a_vtww_tp2_21_common_odor": {
@@ -945,9 +960,12 @@
    "step": 1
   }
  },
- "sensor.orei_output_1": {
-  "state": "input_2",
-  "attributes": {}
+ "select.orei_hdmi_matrix_output_1": {
+  "state": "Google TV 2",
+  "attributes": {
+   "input_id": 2,
+   "output_id": 1
+  }
  },
  "select.living_room_85_samsung_qled_picture_mode": {
   "state": "dynamic",
@@ -1136,9 +1154,12 @@
   "state": "on",
   "attributes": {}
  },
- "sensor.orei_output_7": {
-  "state": "input_5",
-  "attributes": {}
+ "select.orei_hdmi_matrix_output_7": {
+  "state": "Security Cams",
+  "attributes": {
+   "input_id": 5,
+   "output_id": 7
+  }
  },
  "cover.ratgdo1_door": {
   "state": "open",

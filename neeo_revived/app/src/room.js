@@ -201,7 +201,9 @@ const setLevel = (id, v) => (isFan(id)
   ? (v === 0 ? call('fan', 'turn_off', {}, ent(id)) : call('fan', 'set_percentage', { percentage: v }, ent(id)))
   : (v === 0 ? call('light', 'turn_off', {}, ent(id)) : call('light', 'turn_on', { brightness_pct: v }, ent(id))));
 const deg = (v) => (v == null || v === '' || isNaN(Number(v)) ? '--' : String(Math.round(Number(v))));
-const matrixIn = (tv) => (tv.matrix ? Number(/(\d+)/.exec(st(tv.matrix.sensor))?.[1]) || null : null);
+// the matrix input an output shows: the integration's input_id, or a sensor whose state is input_1 to input_8
+const routed = (id) => Number(at(id, 'input_id') ?? /^input_(\d+)$/.exec(st(id))?.[1]) || null;
+const matrixIn = (tv) => (tv.matrix ? routed(tv.matrix.sensor) : null);
 // where the remote's TV keys go now: the TV's own keys, or with keys: 'matrix' the keys of the matrix source it shows
 // ({ style, remote } or { press: { key: entity } }); null: none (volume still goes to the TV)
 // keysMatrix: the TV keeps its own keys, but while it shows its matrix input the arrows, OK, BACK and MENU follow
@@ -443,7 +445,7 @@ for (const r of ROOMS) {
       const acts = r.activities ?? [];
       if (acts.length) {
         out.push(label(y, 'Activities')); y += 26;
-        acts.forEach((a, i) => out.push(btn(P + (i % 2) * (COL2 + G), y + Math.floor(i / 2) * 84, COL2, 76, a.name, TA(`zzs.${r.key}.${i}`), { on: a.on ? st(a.on[0]) === a.on[1] : isOn(a.id) })));
+        acts.forEach((a, i) => out.push(btn(P + (i % 2) * (COL2 + G), y + Math.floor(i / 2) * 84, COL2, 76, a.name, TA(`zzs.${r.key}.${i}`), { on: a.on ? routed(a.on[0]) === a.on[1] : isOn(a.id) })));
         y += Math.ceil(acts.length / 2) * 84 + 8;
       }
       const lit = (r.lights ?? []).some((l) => isOn(l.id));

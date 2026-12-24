@@ -326,7 +326,7 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
 // ── Front Door keys follow the matrix source on output 3; volume always the Samsung ──
 {
   const pause = (ms) => new Promise((r) => setTimeout(r, ms));
-  const setSrc = (n) => ha.states.set('sensor.orei_output_3', { entity_id: 'sensor.orei_output_3', state: `input_${n}`, attributes: {} });
+  const setSrc = (n) => ha.states.set('select.orei_hdmi_matrix_output_3', { entity_id: 'select.orei_hdmi_matrix_output_3', state: `TV ${9 - n}`, attributes: { input_id: n } });
   const want = [
     [1, 'up', 'DPAD_UP","entity_id":"remote.living_room_google_stream'],
     [2, 'up', 'DPAD_UP","entity_id":"remote.google_tv_streamer'],
@@ -369,18 +369,18 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
   const press = async (ref, key) => { logs.length = 0; room.uiAction(`zzk.${ref}.${key}`); await pause(150); return logs.join(' | '); };
   const cases = [
     // [tv ref, media, sensor, TV source, matrix input, key, expected text in the call ('' = no call)]
-    ['kevin-0', 'media_player.65_frame_tv', 'sensor.orei_output_5', 'HDMI 1', 1, 'up', 'DPAD_UP","entity_id":"remote.living_room_google_stream'],
-    ['kevin-0', 'media_player.65_frame_tv', 'sensor.orei_output_5', 'HDMI 1', 2, 'up', 'DPAD_UP","entity_id":"remote.google_tv_streamer'],
-    ['kevin-0', 'media_player.65_frame_tv', 'sensor.orei_output_5', 'HDMI 1', 3, 'ok', 'button.magicmirror_restart'],
-    ['kevin-0', 'media_player.65_frame_tv', 'sensor.orei_output_5', 'HDMI 1', 5, 'up', ''],
-    ['kevin-0', 'media_player.65_frame_tv', 'sensor.orei_output_5', 'HDMI 1', 5, 'volup', 'KEY_VOLUP","entity_id":"remote.65_frame_tv'],
-    ['kevin-0', 'media_player.65_frame_tv', 'sensor.orei_output_5', 'HDMI 2', 1, 'up', 'KEY_UP","entity_id":"remote.65_frame_tv'],
-    ['kevin-1', 'media_player.43_frame_tv', 'sensor.orei_output_6', 'HDMI 1', 2, 'up', 'DPAD_UP","entity_id":"remote.google_tv_streamer'],
-    ['kevin-1', 'media_player.43_frame_tv', 'sensor.orei_output_6', 'HDMI 1', 1, 'volup', 'KEY_VOLUP","entity_id":"remote.43_frame_tv'],
-    ['kevin-1', 'media_player.43_frame_tv', 'sensor.orei_output_6', 'HDMI 2', 2, 'up', 'KEY_UP","entity_id":"remote.43_frame_tv']
+    ['kevin-0', 'media_player.65_frame_tv', 'select.orei_hdmi_matrix_output_5', 'HDMI 1', 1, 'up', 'DPAD_UP","entity_id":"remote.living_room_google_stream'],
+    ['kevin-0', 'media_player.65_frame_tv', 'select.orei_hdmi_matrix_output_5', 'HDMI 1', 2, 'up', 'DPAD_UP","entity_id":"remote.google_tv_streamer'],
+    ['kevin-0', 'media_player.65_frame_tv', 'select.orei_hdmi_matrix_output_5', 'HDMI 1', 3, 'ok', 'button.magicmirror_restart'],
+    ['kevin-0', 'media_player.65_frame_tv', 'select.orei_hdmi_matrix_output_5', 'HDMI 1', 5, 'up', ''],
+    ['kevin-0', 'media_player.65_frame_tv', 'select.orei_hdmi_matrix_output_5', 'HDMI 1', 5, 'volup', 'KEY_VOLUP","entity_id":"remote.65_frame_tv'],
+    ['kevin-0', 'media_player.65_frame_tv', 'select.orei_hdmi_matrix_output_5', 'HDMI 2', 1, 'up', 'KEY_UP","entity_id":"remote.65_frame_tv'],
+    ['kevin-1', 'media_player.43_frame_tv', 'select.orei_hdmi_matrix_output_6', 'HDMI 1', 2, 'up', 'DPAD_UP","entity_id":"remote.google_tv_streamer'],
+    ['kevin-1', 'media_player.43_frame_tv', 'select.orei_hdmi_matrix_output_6', 'HDMI 1', 1, 'volup', 'KEY_VOLUP","entity_id":"remote.43_frame_tv'],
+    ['kevin-1', 'media_player.43_frame_tv', 'select.orei_hdmi_matrix_output_6', 'HDMI 2', 2, 'up', 'KEY_UP","entity_id":"remote.43_frame_tv']
   ];
   for (const [ref, media, sensor, src, mi, key, want] of cases) {
-    put(media, 'on', { source: src }); put(sensor, `input_${mi}`);
+    put(media, 'on', { source: src }); put(sensor, `TV ${9 - mi}`, { input_id: mi });
     await pause(130);
     const got = await press(ref, key);
     if (want ? !got.includes(want) : got.includes('dryrun')) fail(`${ref} on ${src}, matrix ${mi}, ${key}: ${got || 'nothing'}`);
@@ -395,7 +395,7 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
     ['Videocore', 2, 'zzk.living-0.up', 'DPAD_UP","entity_id":"remote.google_tv_streamer', ''],
     ['Living Room TV', 4, 'zzk.living-0.up', 'DPAD_UP","entity_id":"remote.living_room_google_stream', ''],
     ['Videocore', 4, 'zzk.living-0.volup', DEN, 'remote.'],
-    ['Videocore', 4, 'zzm.living-0.1', '"source":"Living Room TV"', 'orei_set_route'],
+    ['Videocore', 4, 'zzm.living-0.1', '"source":"Living Room TV"', 'set_route'],
     ['Living Room TV', 2, 'zzm.living-0.4', '"output_id":1', ''],
     ['Living Room TV', 2, 'zzm.living-0.4', '"source":"Videocore"', ''],
     ['Videocore', 4, 'zzt.living-0.mode.0.1', '"sound_mode":"Dolby Surround","entity_id":"media_player.living_room_denon_avr_s970h', ''],
@@ -409,7 +409,7 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
     ['Videocore', 4, 'zzk.living-0.mute', '"entity_id":["media_player.living_room_denon_avr_s970h","media_player.living_room_denon_avr_s970h_2"]', ''],
     ['Videocore', 4, 'zzt.living-0.vmute', 'living_room_denon_avr_s970h"}', '"media_player.living_room_denon_avr_s970h_2"]']
   ]) {
-    put(DEN, 'on', { source: den }); put('sensor.orei_output_1', `input_${mi}`); put('media_player.living_room_denon_avr_s970h_2', 'on', { volume_level: 0.3 }); put('media_player.85_qled_tv', 'on', { source: 'HDMI 1' });
+    put(DEN, 'on', { source: den }); put('select.orei_hdmi_matrix_output_1', `TV ${9 - mi}`, { input_id: mi }); put('media_player.living_room_denon_avr_s970h_2', 'on', { volume_level: 0.3 }); put('media_player.85_qled_tv', 'on', { source: 'HDMI 1' });
     await pause(130); logs.length = 0; room.uiAction(act); await pause(3100);
     const got = logs.join(' | ');
     if ((want && !got.includes(want)) || (not && got.includes(not))) fail(`living room on ${den}, matrix ${mi}, ${act}: ${got || 'nothing'}`);
