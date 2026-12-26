@@ -16,13 +16,50 @@ import { render, setCardLog } from './cards.js';
 import { nativeFonts, uiPopups, uiGuiXml, uiGuidata, uiAction, uiReset, uiTheme, uiCurrent, uiOptions, setUiLog, uiFetchStart, uiFetched, uiWarm, uiStale, uiLost, GUI_LAYOUT, DOOR_SCREEN } from './ui.js';
 import { bus, door } from './controller.js';
 import { DOORBELL } from './config.js';
-import { fwPatchWhich, fwGate, fwBody, loadPatched, FW_PATH, FW_BUILDS, FwRefused, CODE_PATCHES, ROM_CODE, parseManifest, checkStockFile } from './fwpatch.js';
+import { fwPatchWhich, fwGate, fwBody, loadPatched, FW_PATH, FW_BUILDS, FwRefused, CODE_PATCHES, ROM_CODE, parseManifest, checkStockFile, manifestWithVersion, buildVersion } from './fwpatch.js';
 import { spawn } from 'node:child_process';
 import { fwFontStyles, fwTestScreen } from './fwfont.js';
 import { fwEntries, buildOf, hasDock } from './remotes.js';
 import { dockAttrs, withDockAttrs } from './dock.js';
 import { liveFrame, LIVE_RE } from './live.js';
 import { feedFor } from './hasensors.js';
+import { createPollStall } from './pollstall.js';
+import { createFwSelf, withTr2version } from './fwself.js';
+import { setFirmwareOf } from './hasensors.js';
+import { dockHold } from './dock.js';
+import { dockWokeAt } from './room.js';
+
+// Dec 26 (upstream's pollstall.js): keys without polls = the remote's poll loop has stopped. After a wake from the docked
+// screen (within 10 minutes) that holds the docked screen off for that remote (dock.js dockHold).
+export const DOCK_STALL_WINDOW_MS = 10 * 60_000;
+const stalls = new Map();
+function stallFor(ip) {
+  ip = String(ip ?? '').replace(/^::ffff:/, '');
+  if (!stalls.has(ip)) stalls.set(ip, createPollStall({
+    log: (l) => log(`${ip}: ${l}`),
+    onStall: (st) => {
+      feedFor(ip)?.stall(true);
+      const woke = dockWokeAt(ip);
+      if (!woke || st.lastPoll < woke || st.lastPoll - woke > DOCK_STALL_WINDOW_MS || !hasDock(ip)) return;
+      try { dockHold(ip, `poll stall ${Math.round((st.lastPoll - woke) / 1000)} s after a wake from the docked screen (build ${buildOf(ip)})`); } catch (e) { log(`dock screen ${ip}: hold not written (${e.message})`); return; }
+      log(`dock screen ${ip}: HELD OFF after that stall: its next gui_xml carries the stock dark dock and it is no longer sent to the docked screen. To have it back: delete data/brain/dock-screen-hold-${ip} and restart the remote`);
+    },
+    onBack: () => feedFor(ip)?.stall(false)
+  }));
+  return stalls.get(ip);
+}
+
+// Dec 26: firmware that installs itself on the dock (src/fwself.js), for a remote whose fw_remote entry names a build
+// with its own version (kc3); its target is that word. Off with the add-on option fw_self_install false.
+const fwSelf = createFwSelf({
+  file: new URL('../data/brain/fw-self.json', import.meta.url),
+  log: (l) => log(l),
+  enabled: () => process.env.NEEO_FW_SELF !== 'off',
+  servable: (b) => { try { const v = loadPatched(FW_BUILDS[b] ?? b).verify; return v?.passed ? null : `${b}'s build has not passed its checks`; } catch (e) { return `${b} is not built (${e.message})`; } }
+});
+const fwTarget = (ip) => (fwPinned(String(ip ?? '').replace(/^::ffff:/, '')) ? buildOf(ip) ?? fwPatchWhich() : null);
+setFirmwareOf((ip) => fwSelf.running(ip));
+export const fwSelfState = (ip) => fwSelf.state(ip);
 export { lz4Block, to4zl } from './fourzl.js';
 
 export const REAL_BRAIN = process.env.NEEO_BRAIN_IP ?? '172.24.20.103';
@@ -416,11 +453,14 @@ async function serveOurs(req, res, url) {
   if (url.pathname === '/projects/home/tr2/guidata_xml') {
     // sent plain (no gzip) with Content-Length, as the brain does; ours goes after its screenContent id="active"
     if (!local(req)) lastPoll = Date.now();
-    const brain = dropStalePush(await brainGuidata(url.pathname));
+    let brain = dropStalePush(await brainGuidata(url.pathname));
     // from this machine: a look at one screen's content (?zzpeek=<name>) that leaves the remote's state alone
     const ours = local(req) ? uiGuidata({ peek: url.searchParams.get('zzpeek') ?? (uiCurrent() === 'sys' ? 'home' : uiCurrent()) }) : isLoaded(who) ? uiGuidata() : '';
     // auto-recovery: once, a reload of the whole interface (the remote then fetches our gui_xml)
-    const reload = !local(req) && reloadFor.has(who) && !isLoaded(who) ? `<pushAction actionID="${Date.now()}" callback="ReloadGUI()" />` : '';
+    let reload = !local(req) && reloadFor.has(who) && !isLoaded(who) ? `<pushAction actionID="${Date.now()}" callback="ReloadGUI()" />` : '';
+    if (!local(req) && !reload && fwSelf.takeReload(who)) { reload = `<pushAction actionID="${Date.now()}" callback="ReloadGUI()" />`; log(`firmware ${who}: ReloadGUI() after a failed install`); }
+    // Dec 26 (fwself.js): tr2version = the version the remote runs, or once, on its dock, the target's (the trigger)
+    if (!local(req) && fwPinned(String(who).replace(/^::ffff:/, ''))) { const tv = fwSelf.tr2version(who, fwTarget(who)); if (tv) brain = withTr2version(brain, tv); }
     if (reload) { reloadFor.delete(who); log(`CRASH GUARD recovery: ReloadGUI() sent to remote ${who}`); }
     const body = Buffer.from(checkGuidata(brain.replace(PUSH_RE, reload ? '' : '$&').replace(/<\/update>\s*$/, reload + ours + '</update>')));
     // round 9: a screen's layout is sent once, so an answer that never left must not count as sent
@@ -597,7 +637,7 @@ function scanBeep() {
   p.on('error', (e) => log(`fwscan: could not run: ${e.message}`));
 }
 
-async function serveFw(req, res, url, build) {
+async function serveFw(req, res, url, build, v = null) {
   const kind = FW_PATH.exec(url.pathname)[1], who = req.socket.remoteAddress;
   let gate;
   try { gate = await fwState(url.pathname.slice(0, 41), build); }
@@ -605,7 +645,12 @@ async function serveFw(req, res, url, build) {
     log(`FW-PATCH REFUSED (${kind}, asked by ${who}): ${e instanceof FwRefused ? e.message : `check failed: ${e.message}`}. RELAYING THE BRAIN'S STOCK FIRMWARE UNTOUCHED. Set data/brain/fw-patch to off until this is understood.`);
     return false;
   }
-  log(`FW-PATCH ${kind} for ${who} [build ${build}]: checks passed (version ${gate.paths.v}, rcrc ${gate.paths.rcrc} and bcrc ${gate.paths.bcrc} stock, recovery and bootloader bytes stock) -> ${kind === 'neeo.xml' ? `manifest with crc ${gate.crc} (the brain's has ${gate.paths.crc})` : kind === 'neeo_release.bin' ? `PATCHED app image, crc ${gate.crc}` : 'the brain\'s stock file, compared byte for byte'}`);
+  // Dec 26: a build with its own version (kc3): the manifest's <v> says it (only <v> changes; fwpatch.js manifestWithVersion)
+  if (v && v !== gate.paths.v) {
+    try { gate = { ...gate, manifest: Buffer.from(manifestWithVersion(gate.manifest.toString('latin1'), v), 'latin1') }; }
+    catch (e) { log(`FW-PATCH REFUSED (${kind}, asked by ${who}): ${e.message}. RELAYING THE BRAIN'S STOCK FIRMWARE UNTOUCHED.`); return false; }
+  }
+  log(`FW-PATCH ${kind} for ${who} [build ${build}${v && v !== gate.paths.v ? `, version ${v}` : ''}]: checks passed (version ${gate.paths.v}, rcrc ${gate.paths.rcrc} and bcrc ${gate.paths.bcrc} stock, recovery and bootloader bytes stock) -> ${kind === 'neeo.xml' ? `manifest with crc ${gate.crc} (the brain's has ${gate.paths.crc})` : kind === 'neeo_release.bin' ? `PATCHED app image, crc ${gate.crc}` : 'the brain\'s stock file, compared byte for byte'}`);
   // 17 Dec, the Firmware screen (ui.js `fwinfo`): which build the remote last fetched the app image of, and when
   if (kind === 'neeo_release.bin') try { writeFileSync(new URL('../data/brain/fw-served.json', import.meta.url), JSON.stringify({ build, crc: gate.crc, who, at: Date.now() })); } catch {}
   relayHttp(req, res, (buf, r) => {
@@ -620,8 +665,14 @@ async function handle(req, res) {
   // and took the whole server down; it is answered 400
   let url;
   try { url = new URL(req.url, 'http://x'); } catch { res.writeHead(400, 'Bad Request', ['Content-Length', '0']).end(); return; }
-  if (!local(req) && url.pathname === '/projects/home/tr2/gui_xml' && url.searchParams.has('serial')) noteSerial(req.socket.remoteAddress, url.searchParams.get('serial'));
+  if (!local(req) && url.pathname === '/projects/home/tr2/gui_xml' && url.searchParams.has('serial')) {
+    noteSerial(req.socket.remoteAddress, url.searchParams.get('serial'));
+    if (fwPinned(req.socket.remoteAddress.replace(/^::ffff:/, ''))) fwSelf.start(req.socket.remoteAddress, url.searchParams.get('appversion'), url.searchParams.get('serial'), fwTarget(req.socket.remoteAddress));
+  }
+  if (!local(req) && (url.pathname === '/projects/home/tr2/gui_xml' || url.pathname.startsWith('/neeo/c/'))) fwSelf.heavy(req.socket.remoteAddress);
+  if (!local(req) && url.pathname.startsWith('/shorturl/zz') && url.pathname !== '/shorturl/zzpoke') fwSelf.action(req.socket.remoteAddress);
   // Dec 23: what Home Assistant hears of a remote (src/hasensors.js; only the remotes ha_remotes names), before anything else
+  if (!local(req) && url.pathname === '/projects/home/tr2/guidata_xml') { stallFor(req.socket.remoteAddress).poll(); fwSelf.poll(req.socket.remoteAddress); }
   if (!local(req)) {
     const f = feedFor(req.socket.remoteAddress);
     if (f) {
@@ -650,7 +701,16 @@ async function handle(req, res) {
     }
     // Dec 23: a remote whose fw_remote entry names a build gets that build (kc2 for one remote, kc1 for the others)
     if (build && !preview) { const own = buildOf(req.socket.remoteAddress); if (own && Object.hasOwn(FW_BUILDS, own)) build = FW_BUILDS[own]; }
-    if (build && await serveFw(req, res, url, build)) return;
+    // Dec 26 (fwself.js): the files of the build the remote RUNS, and its version, except in an install window (the
+    // target's); a 0.53.8 target on a 0.53.8 remote as before (the hand install); not known: the brain's own files
+    let v = null;
+    if (build && !preview) {
+      const plan = fwSelf.plan(req.socket.remoteAddress, buildOf(req.socket.remoteAddress) ?? build);
+      if (!plan.build) { log(`firmware ${req.socket.remoteAddress}: the build it runs is not known yet: the brain's own ${url.pathname.split('/').pop()}`); build = null; }
+      else { build = FW_BUILDS[plan.build] ?? build; v = plan.v; }
+      if (build && url.pathname.endsWith('/neeo_release.bin') && !req.headers.range) fwSelf.appFetched(req.socket.remoteAddress);
+    }
+    if (build && await serveFw(req, res, url, build, v)) return;
   }
   let m = mode();
   // a remote the crash guard sent to the brain's screens: relayed, while the others get ours
@@ -733,7 +793,7 @@ export function startBrain() {
     const id = text.trim().split('/').pop();
     const m = mode() === 'ours' && relayed.has(from.address) ? 'relay' : mode();
     // the poke (KNOWLEDGE 8f) arrives every ~2 s while the remote is awake: log the first and then every 20th
-    if (id !== 'zzpoke') { log(`udp ${from.address}:${from.port} ${JSON.stringify(text.slice(0, 300))}`); feedFor(from.address)?.action(id); }
+    if (id !== 'zzpoke') { log(`udp ${from.address}:${from.port} ${JSON.stringify(text.slice(0, 300))}`); feedFor(from.address)?.action(id); stallFor(from.address).action(id); fwSelf.action(from.address); }
     else if (pokes++ % 20 === 0) log(`udp ${from.address} zzpoke (#${pokes}, logged every 20th)`);
     // TriggerAction ids starting zz are ours and never reach the brain
     if (/^zz/.test(id) && (m === 'ours' || m === 'test')) { if (m === 'ours') oursAction(id, from.address); else npAction(id); return; }

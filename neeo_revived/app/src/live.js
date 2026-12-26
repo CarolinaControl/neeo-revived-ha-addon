@@ -14,7 +14,7 @@
 //     Without Protect (or for a camera Protect does not have), Home Assistant's camera stream through the Supervisor,
 //     which did not deliver frames on Dec 23 (the stills stay then);
 //   - each request on the session's address gets the newest frame not yet sent (held up to HOLD_MS for one), cut and
-//     scaled to the picture's size, the corners in the page's colours, as "livez": half the detail (each 2 x 2 block
+//     scaled to the picture's size (live.js LIVE_SIZES: by build), the corners in the page's colours, as "livez" (Dec 26: full detail; was half: each 2 x 2 block
 //     one colour), 2 bytes a pixel, a 4ZL of RGB565 (format 2). Every frame of a session in that form, the first too:
 //     the remote copies a frame over the stored one only when the byte sizes match;
 //   - 204 (the remote's loop ends, its last frame stays on the screen) once the session is over: the remote left the
@@ -30,10 +30,19 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import sharp from 'sharp';
 import { lz4Block } from './fourzl.js';
 import { ha } from './ha.js';
-import { hasLive } from './remotes.js';
+import { hasLive, liveMode } from './remotes.js';
 
 export const LIVE_W = 448, LIVE_H = 252;
-export const LIVE_RE = /^\/neeo\/live\/(\d+)\/([0-9a-f]{32})\.live$/;
+// Dec 26, after upstream's device tests (23-24 Dec): on a build that copies each frame over the stored picture (kc2:
+// v15/v16), a frame above 288 x 216 makes the whole screen wobble (texts doubled, tear bands); one that fits the
+// remote's 128 kB picture slot is steady. So kc2 gets 320 x 180 (16:9, 115 kB), kc3 (v20, the frame swapped in, the
+// address ends in .swap) the whole 448 x 252. Full detail both (half detail was for the bytes, not the wobble), at
+// most MAX_FPS frames a second (the remote's own pace is about that).
+export const LIVE_SIZES = { copy: [320, 180], swap: [448, 252] };
+export const LIVE_STEADY = 288 * 216;
+const MAX_FPS = 3;
+export const liveSize = (ip) => { const m = liveMode(ip); return m ? { mode: m, w: LIVE_SIZES[m][0], h: LIVE_SIZES[m][1] } : null; };
+export const LIVE_RE = /^\/neeo\/live\/(\d+)\/([0-9a-f]{32})\.(?:live|swap)$/;
 const HOLD_MS = 1500;    // a request waits this long for a frame newer than the last one sent
 const FIRST_MS = 12_000;   // the session's first request waits this long for the stream's first frame
 const STALL_MS = 6000;   // no new frame for this long while the remote waits: the stream is broken, the session ends
@@ -141,9 +150,8 @@ function pinnedTunnel(host, port, { acceptMs = 10_000 } = {}) {
   });
 }
 // the top 5 % holds the camera's own date and time: cut, then cover the picture, at OUT_FPS
-const FILTER = `crop=iw:ih*0.95:0:ih*0.05,scale=${LIVE_W}:${LIVE_H}:force_original_aspect_ratio=increase,crop=${LIVE_W}:${LIVE_H},fps=${OUT_FPS}`;
-const ffmpegArgs = (url) => ['-hide_banner', '-nostats', '-loglevel', 'error', '-rtsp_transport', 'tcp', '-i', url, '-an', '-vf', FILTER, '-pix_fmt', 'rgb24', '-f', 'rawvideo', 'pipe:1'];
-const FRAME = LIVE_W * LIVE_H * 3;
+const filter = (W, H) => `crop=iw:ih*0.95:0:ih*0.05,scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},fps=${OUT_FPS}`;
+const ffmpegArgs = (url, W, H) => ['-hide_banner', '-nostats', '-loglevel', 'error', '-rtsp_transport', 'tcp', '-i', url, '-an', '-vf', filter(W, H), '-pix_fmt', 'rgb24', '-f', 'rawvideo', 'pipe:1'];
 let spawn = nodeSpawn;
 export const setLiveSpawn = (f) => { spawn = f ?? nodeSpawn; };
 
@@ -156,7 +164,8 @@ async function protectSource(src, name) {
   src.close = t.close;
   if (src.dead) { t.close(); return true; }
   const url = `rtsp://127.0.0.1:${t.port}/${c.alias}?enableSrtp`;
-  const p = spawn('ffmpeg', ffmpegArgs(url), { stdio: ['ignore', 'pipe', 'pipe'] });
+  const p = spawn('ffmpeg', ffmpegArgs(url, src.w, src.h), { stdio: ['ignore', 'pipe', 'pipe'] });
+  const FRAME = src.w * src.h * 3;
   src.proc = p;
   let buf = Buffer.alloc(0), err = '';
   p.stdout.on('data', (d) => {
@@ -172,9 +181,9 @@ async function protectSource(src, name) {
 }
 
 // ── the frame source: Protect (above), else HA's multipart JPEG stream ────────────────────────────────────────────────
-function startSource(entity, name = null) {
+function startSource(entity, name = null, W = LIVE_W, H = LIVE_H) {
   const ac = new AbortController();
-  const src = { entity, jpeg: null, frame: null, seq: 0, at: 0, dead: false, why: '', waiters: new Set(), killT: null, started: Date.now(), proc: null, close: null };
+  const src = { entity, w: W, h: H, jpeg: null, frame: null, seq: 0, at: 0, dead: false, why: '', waiters: new Set(), killT: null, started: Date.now(), proc: null, close: null };
   const wake = () => { for (const w of src.waiters) w(); src.waiters.clear(); };
   const die = (why) => { if (src.dead) return; src.dead = true; src.why = why; wake(); try { ac.abort(); } catch { /* gone */ } try { src.close?.(); } catch { /* closed */ } try { src.proc?.kill('SIGKILL'); } catch { /* gone */ } };
   src.wake = wake; src.die = die; src.stop = () => { clearTimeout(src.killT); die('stopped'); };
@@ -225,17 +234,18 @@ export const liveReady = (ip, t = Date.now()) => hasLive(ip) && !(L.failAt && t 
  */
 export function liveUrl(ip, entity, overlay, { awake = true, t = Date.now() } = {}) {
   if (!entity || !hasLive(ip)) return null;
+  const sz = liveSize(ip);
   const s = L.sess, failed = L.failAt && t - L.failAt < FAIL_MS;
   if (!awake) return s && s.entity === entity && s.ip === norm(ip) && !failed ? s.url : null;
   if (failed) return null;
-  if (s && !s.over && s.entity === entity && s.ip === norm(ip)) return s.url;
+  if (s && !s.over && s.entity === entity && s.ip === norm(ip) && s.mode === sz.mode) return s.url;
   if (s && !s.over) endSession('another camera');
-  if (!L.src || L.src.dead || L.src.entity !== entity) { L.src?.stop(); L.src = startSource(entity, overlay?.name ?? null); }
+  if (!L.src || L.src.dead || L.src.entity !== entity || L.src.w !== sz.w) { L.src?.stop(); L.src = startSource(entity, overlay?.name ?? null, sz.w, sz.h); }
   else clearTimeout(L.src.killT);
   const n = ++L.n, id = randomBytes(16).toString('hex');
-  L.sess = { id, n, ip: norm(ip), entity, url: `neeo/live/${n % 1000}/${id}.live`, overlay, at: t, frames: 0, lastSeq: 0, firstAt: 0, lastAt: 0, sentAt: 0, bytes: 0, gaps: [], over: null, stats: t };
+  L.sess = { id, n, ip: norm(ip), entity, mode: sz.mode, w: sz.w, h: sz.h, url: `neeo/live/${n % 1000}/${id}.${sz.mode === 'swap' ? 'swap' : 'live'}`, overlay, at: t, frames: 0, lastSeq: 0, firstAt: 0, lastAt: 0, sentAt: 0, bytes: 0, gaps: [], over: null, stats: t };
   L.keepAt = t;
-  log(`live ${entity} #${n}: session started for ${norm(ip)} (livez ${LIVE_W} x ${LIVE_H}, 4ZL RGB565)`);
+  log(`live ${entity} #${n}: session started for ${norm(ip)} (${sz.w} x ${sz.h} full detail, 4ZL RGB565, ${sz.mode === 'swap' ? 'swapped in: v20' : 'copied over the stored picture'}, ${MAX_FPS} fps at most)`);
   return L.sess.url;
 }
 /** Every poll of remote `ip`: the camera on its screen (null: not a camera screen), and its last key. */
@@ -291,11 +301,11 @@ export function pack565(rgb, W = LIVE_W, H = LIVE_H) {
   return Buffer.concat([head, lz4Block(px, W * 2)]);
 }
 // the top 5 % holds the camera's own date and time: cut, then cover the picture
-const CUT = Math.round(LIVE_H / 0.95) - LIVE_H;
-export async function frameOf(jpeg, ov) {
-  const { data } = await sharp(jpeg).resize(LIVE_W, LIVE_H + CUT, { fit: 'cover' }).extract({ left: 0, top: CUT, width: LIVE_W, height: LIVE_H })
+export async function frameOf(jpeg, ov, W = LIVE_W, H = LIVE_H) {
+  const CUT = Math.round(H / 0.95) - H;
+  const { data } = await sharp(jpeg).resize(W, H + CUT, { fit: 'cover' }).extract({ left: 0, top: CUT, width: W, height: H })
     .toColourspace('srgb').removeAlpha().raw().toBuffer({ resolveWithObject: true });
-  return pack565(corners(halfDetail(data), ov));
+  return pack565(corners(data, ov, W, H), W, H);
 }
 const waitFrame = (src, after, ms) => new Promise((resolve) => {
   if (src.dead || src.seq > after) return resolve();
@@ -315,6 +325,9 @@ export async function liveFrame(pathname, { from = null } = {}) {
   const src = L.src;
   if (!src) return { status: 204, why: 'no source' };
   if (s.sentAt) { s.gaps.push(t0 - s.sentAt); if (s.gaps.length > 10) s.gaps.shift(); }
+  // at most MAX_FPS: an early request waits out the rest of its turn
+  const early = s.sentAt ? s.sentAt + 1000 / MAX_FPS - t0 : 0;
+  if (early > 0) await new Promise((r) => setTimeout(r, early));
   await waitFrame(src, s.lastSeq, s.frames ? HOLD_MS : FIRST_MS);
   if (!src.dead && src.seq <= s.lastSeq && s.frames) await waitFrame(src, s.lastSeq, STALL_MS - HOLD_MS);
   s = L.sess;
@@ -325,7 +338,7 @@ export async function liveFrame(pathname, { from = null } = {}) {
     endSession(why);
     return { status: 204, why };
   }
-  const seq = src.seq, body = src.frame ? pack565(corners(halfDetail(src.frame), s.overlay)) : await frameOf(src.jpeg, s.overlay);
+  const seq = src.seq, body = src.frame ? pack565(corners(Buffer.from(src.frame), s.overlay, s.w, s.h), s.w, s.h) : await frameOf(src.jpeg, s.overlay, s.w, s.h);
   const t = Date.now();
   if (!s.frames) { s.firstAt = t; log(`live ${s.entity} #${s.n}: first frame ${body.length} B after ${t - s.at} ms`); }
   s.frames++; s.lastSeq = seq; s.lastAt = t; s.bytes += body.length; s.sentAt = t;

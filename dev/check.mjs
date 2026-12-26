@@ -181,7 +181,8 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
 {
   const B = '10.0.1.103', O = '10.0.1.104';
   writeFileSync(join(tmp, 'data/brain/fw-remote'), `${B} 63360202173500113 kc2, ${O} 63360201173100113`);
-  (await import(pathToFileURL(join(tmp, 'src/remotes.js')))).remotesReload();
+  const remotesMod = await import(pathToFileURL(join(tmp, 'src/remotes.js')));
+  remotesMod.remotesReload();
   // gui_xml: dock settings for the kc2 remote, the stock dark dock for the other listed one, nothing for an unlisted one
   const gB = brain.buildOursGui(FAKE, B), gO = brain.buildOursGui(FAKE, O), gX = brain.buildOursGui(FAKE, '10.0.1.200');
   const ac = (g) => /<appConfig[^>]*>/.exec(g)?.[0] ?? '';
@@ -240,16 +241,37 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
   if (!url) fail('kc2 live: no live address on the open camera for the kc2 remote');
   if (/\.live"/.test(cO)) fail('kc2 live: a live address for a kc1 remote');
   if (url) {
-    const r1 = await live.liveFrame('/' + url, { from: B }), r2 = await live.liveFrame('/' + url, { from: B }), rX = await live.liveFrame('/' + url, { from: O });
-    const ok = (r) => r?.status === 200 && r.body.toString('latin1', 0, 4) === '4ZL\0' && r.body.readUInt16LE(4) === 448 && r.body.readUInt16LE(6) === 252 && r.body.readUInt32LE(8) === 448 * 252 * 2 && r.body[13] === 2;
+    const tf = Date.now(), r1 = await live.liveFrame('/' + url, { from: B }), r2 = await live.liveFrame('/' + url, { from: B }), rX = await live.liveFrame('/' + url, { from: O });
+    if (r1?.status === 200 && r2?.status === 200 && Date.now() - tf < 300) fail('kc2 live: two frames in less than a third of a second');
+    // kc2 copies frames: 320 x 180 (steady), full detail, no more than 3 a second
+    const ok = (r) => r?.status === 200 && r.body.toString('latin1', 0, 4) === '4ZL\0' && r.body.readUInt16LE(4) === 320 && r.body.readUInt16LE(6) === 180 && r.body.readUInt32LE(8) === 320 * 180 * 2 && r.body[13] === 2;
+    if (!/\.live$/.test(url)) fail(`kc2 live: a copying build's address must end in .live: ${url}`);
+    if (!/width="320" height="180"/.test(cB) && !/height="180"[^>]*width="320"/.test(cB)) fail('kc2 live: the live picture is not 320 x 180 on the screen');
     if (!ok(r1) || !ok(r2)) fail(`kc2 live: frames ${r1?.status} ${r1?.why ?? ''} / ${r2?.status} ${r2?.why ?? ''}`);
     if (rX?.status !== 204) fail('kc2 live: another remote got a frame');
     room.asRemote(B, () => { room.uiAction('zzon.zsecurity'); room.uiGuidata(); });
     const r3 = await live.liveFrame('/' + url, { from: B });
     if (r3?.status !== 204) fail('kc2 live: the session did not end when the remote left the camera');
-    console.log(`kc2 live: ${r1.body.length} B and ${r2.body.length} B frames (livez 448 x 252), 204 for another remote and after leaving`);
+    console.log(`kc2 live: ${r1.body.length} B and ${r2.body.length} B frames (320 x 180, full detail, 3 fps at most), 204 for another remote and after leaving`);
   }
   live.liveReset();
+  // kc3 (v20) swaps frames in: the whole 448 x 252, an address ending in .swap
+  writeFileSync(join(tmp, 'data/brain/fw-remote'), `${B} 63360202173500113 kc3, ${O} 63360201173100113`); remotesMod.remotesReload();
+  {
+    const u3 = live.liveUrl(B, 'camera.x', { r: 14, c0: '#000000', c1: '#000000' });
+    const r3 = u3 && await live.liveFrame('/' + u3, { from: B });
+    if (!/\.swap$/.test(u3 ?? '') || r3?.status !== 200 || r3.body.readUInt16LE(4) !== 448 || r3.body.readUInt16LE(6) !== 252) fail(`kc3 live: ${u3} ${r3?.status} ${r3?.body?.readUInt16LE(4)}`);
+    live.liveReset();
+    // the manifest's <v> for kc3, and nothing else changed
+    const fp = await import(pathToFileURL(join(tmp, 'src/fwpatch.js')));
+    const m0 = `<fw xv="1"><v>0.53.8</v><f>/${'a'.repeat(40)}/neeo_release.bin</f><crc>0x12345678</crc><r>/${'a'.repeat(40)}/recovery_release.bin</r><rcrc>${fp.STOCK.recovery.crc}</rcrc><b>/${'a'.repeat(40)}/bootloader_release.bin</b><bcrc>${fp.STOCK.bootloader.crc}</bcrc><rec></rec><git></git></fw>`;
+    const m1 = fp.manifestWithVersion(m0, '0.55.3');
+    if (m1 !== m0.replace('<v>0.53.8</v>', '<v>0.55.3</v>') || fp.buildVersion('kc3') !== '0.55.3' || fp.buildVersion('kc2') !== '0.53.8') fail('kc3: manifest version');
+    let refused = false; try { fp.manifestWithVersion(m0, '0.55.300'); } catch { refused = true; }
+    if (!refused) fail('kc3: a version the remote cannot read was accepted');
+    console.log('kc3 live: 448 x 252 swapped in (.swap); manifest <v> 0.55.3 with nothing else changed');
+  }
+  writeFileSync(join(tmp, 'data/brain/fw-remote'), `${B} 63360202173500113 kc2, ${O} 63360201173100113`); remotesMod.remotesReload();
   // live from UniFi Protect: a stand-in console (self-signed TLS: login, cameras, an RTSPS port) and a stand-in ffmpeg
   {
     const { execFileSync } = await import('node:child_process');
@@ -275,7 +297,8 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
     let args = null;
     live.setLiveSpawn((cmd, a) => {
       args = a; const p = new EventEmitter(); p.stdout = new PassThrough(); p.stderr = new PassThrough(); p.kill = () => p.emit('close', null);
-      let n = 0; const t = setInterval(() => { p.stdout.write(Buffer.alloc(448 * 252 * 3, 40 + n++)); }, 120);
+      const [, fw, fh] = /scale=(\d+):(\d+)/.exec(a.join(' ')).map(Number);
+      let n = 0; const t = setInterval(() => { p.stdout.write(Buffer.alloc(fw * fh * 3, 40 + n++)); }, 120);
       p.on('close', () => clearInterval(t));
       return p;
     });
@@ -300,6 +323,95 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
     for (const k of ['NEEO_PROTECT_HOST', 'NEEO_PROTECT_USER', 'NEEO_PROTECT_PASSWORD', 'NEEO_PROTECT_RTSPS_PORT']) delete process.env[k];
     web.close(); rtsp.close();
     console.log(`kc2 protect: login, cameras, Low stream through a pinned tunnel (first-use pin saved), ${f1.body.length} B frames; another certificate: no login`);
+  }
+  // the poll stall guard: keys without polls; a hold turns the docked screen off for that remote only
+  {
+    const ps = await import(pathToFileURL(join(tmp, 'src/pollstall.js')));
+    let T = 1000, stalled = null, back = false;
+    const w = ps.createPollStall({ now: () => T, onStall: (x) => { stalled = x; }, onBack: () => { back = true; } });
+    w.poll(); T += 500; w.action('zzk.a'); T += 300; w.poll(); // a key, then its poll: fine
+    T += 1000; w.action('zzk.b'); T += 4000; w.action('zzk.c'); T += 4500; w.action('zzk.d');
+    if (!stalled || stalled.keys !== 3) fail('kc2 stall: three keys over 8 s without a poll not seen as a stall');
+    T += 1000; w.poll();
+    if (!back || w.state()) fail('kc2 stall: the poll after a stall did not end it');
+    const dk = await import(pathToFileURL(join(tmp, 'src/dock.js')));
+    if (!remotesMod.hasDock(B)) fail('kc2 stall: the kc2 remote has no docked screen before a hold');
+    dk.dockHold(B, 'test');
+    await new Promise((r) => setTimeout(r, 1100));
+    if (remotesMod.hasDock(B)) fail('kc2 stall: a held remote still gets the docked screen');
+    if (!/dockLcdOff="1"/.test(/<appConfig[^>]*>/.exec(brain.buildOursGui(FAKE, B))?.[0] ?? '')) fail('kc2 stall: a held remote is not served the stock dark dock');
+    dk.dockUnhold(B);
+    await new Promise((r) => setTimeout(r, 1100));
+    if (!remotesMod.hasDock(B)) fail('kc2 stall: the docked screen did not come back after the hold was removed');
+    console.log('kc2 stall: keys without polls seen and ended by a poll; a hold gives that remote the stock dark dock until removed');
+  }
+  // firmware that installs itself on the dock (fwself.js), on a moving clock
+  {
+    const fs2 = await import(pathToFileURL(join(tmp, 'src/fwself.js')));
+    let T = 1_000_000; const lines = [];
+    const f = fs2.createFwSelf({ now: () => T, log: (l) => lines.push(l) });
+    const ip = '10.0.1.103', SN = '63360202173500113';
+    f.start(ip, '0.53.8', SN, 'kc2');
+    if (f.running(ip) !== 'kc2') fail(`kc3 self: a 0.53.8 start offered kc2 not recorded as kc2: ${f.running(ip)}`);
+    let p0 = f.plan(ip, 'kc3');
+    if (p0.build !== 'kc2' || p0.v !== '0.53.8') fail(`kc3 self: before the window the files must be the running kc2's: ${JSON.stringify(p0)}`);
+    if (f.tr2version(ip, 'kc3') !== null) fail('kc3 self: offered off the dock');
+    f.action(ip); // a key, then the dock: polls 30 s apart for 3 minutes, no key
+    for (let i = 0; i < 4; i++) { T += 30_000; f.poll(ip); }
+    if (f.tr2version(ip, 'kc3') !== null) fail('kc3 self: offered less than 150 s after a key');
+    f.heavy(ip);
+    T += 30_000; f.poll(ip);
+    if (f.tr2version(ip, 'kc3') !== null) fail('kc3 self: offered right after a picture went');
+    T += 31_000; f.poll(ip);
+    const tv = f.tr2version(ip, 'kc3');
+    if (tv !== '0.55.3') fail(`kc3 self: no trigger on the dock: ${tv} (${lines.slice(-1)})`);
+    const p1 = f.plan(ip, 'kc3');
+    if (p1.build !== 'kc3' || p1.v !== '0.55.3') fail(`kc3 self: the window's files are not kc3's: ${JSON.stringify(p1)}`);
+    f.appFetched(ip); T += 90_000;
+    const done = f.start(ip, '0.55.3', SN, 'kc3');
+    if (done !== 'kc3' || f.running(ip) !== 'kc3') fail('kc3 self: a start with 0.55.3 did not finish the install');
+    const p2 = f.plan(ip, 'kc3');
+    if (p2.build !== 'kc3' || p2.v !== '0.55.3' || f.tr2version(ip, 'kc3') !== '0.55.3') fail('kc3 self: after the install the manifest and guidata must say kc3 / 0.55.3');
+    // a hand-installed 0.53.8 build stays as before; a failed window holds back and reloads
+    const g = fs2.createFwSelf({ now: () => T, log: () => {} });
+    g.start('10.0.1.104', '0.53.8', '1234567', 'kc1');
+    const q = g.plan('10.0.1.104', 'kc2');
+    if (q.build !== 'kc2' || q.v !== '0.53.8' || g.tr2version('10.0.1.104', 'kc2') !== null) fail(`kc3 self: a kc1 -> kc2 hand install must be served as before: ${JSON.stringify(q)}`);
+    const h = fs2.createFwSelf({ now: () => T, log: () => {} });
+    h.start(ip, '0.53.8', SN, 'kc2'); h.action(ip);
+    for (let i = 0; i < 12; i++) { T += 30_000; h.poll(ip); }
+    if (h.tr2version(ip, 'kc3') !== '0.55.3') fail('kc3 self: second instance not triggered');
+    h.appFetched(ip); h.appFetched(ip);
+    if (h.plan(ip, 'kc3').build !== 'kc2' || !h.takeReload(ip) || h.takeReload(ip)) fail('kc3 self: two downloads in a window did not fail it (running kc2 again, one ReloadGUI)');
+    for (let i = 0; i < 12; i++) { T += 30_000; h.poll(ip); }
+    T += 31 * 60_000; for (let i = 0; i < 12; i++) { T += 30_000; h.poll(ip); }
+    if (h.tr2version(ip, 'kc3') !== null || !/failed/.test(h.blocked(ip, 'kc3') ?? '')) fail(`kc3 self: offered again within 24 h of a failure (${h.blocked(ip, 'kc3')})`);
+    console.log('kc3 self: recorded kc2, waited for the dock (2 min of polls, 150 s without a key, a minute without pictures), one trigger, kc3 files in the window, installed on the 0.55.3 start; a failure holds it back 24 h and reloads');
+  }
+  // UI extras: theme per remote (auto follows the sun with a ReloadGUI when left alone), the POWER menu, weather on Rooms
+  {
+    const realNow3 = Date.now; let T = realNow3() + 900_000; Date.now = () => T;
+    const was = process.env.NEEO_THEME, sun = ha.states.get('sun.sun');
+    try {
+      process.env.NEEO_THEME = 'auto';
+      ha.states.set('sun.sun', { entity_id: 'sun.sun', state: 'below_horizon', attributes: {} });
+      const gx = room.asRemote(B, () => brain.buildOursGui(FAKE, B));
+      room.asRemote(B, () => room.uiReset());
+      const dark = room.asRemote(B, () => room.uiTheme().name);
+      ha.states.set('sun.sun', { entity_id: 'sun.sun', state: 'above_horizon', attributes: {} });
+      if (dark !== 'room' || room.asRemote(B, () => room.uiTheme().name) !== 'room') fail('theme: a remote changed theme before its reload');
+      T += 50_000;
+      const g1 = room.asRemote(B, () => room.uiGuidata());
+      if (!/ReloadGUI\(\)/.test(g1)) fail('theme auto: no ReloadGUI after the sun rose and 45 s alone');
+      if (/ReloadGUI\(\)/.test(room.asRemote(B, () => room.uiGuidata()))) fail('theme auto: ReloadGUI asked twice');
+      room.asRemote(B, () => brain.buildOursGui(FAKE, B)); room.asRemote(B, () => room.uiReset());
+      if (room.asRemote(B, () => room.uiTheme().name) !== 'day') fail('theme auto: the reload did not bring the day theme');
+      if (!/#FFF4F4F6|f4f4f6/i.test(room.asRemote(B, () => brain.buildOursGui(FAKE, B)))) fail('theme: the day gradient is not in gui_xml');
+      if (!gx.includes('id="zpower"') || !/ChangeScreen\('zpower',1\)/.test(gx)) fail('power menu: no zpower screen or POWER-hold to it');
+      const pc = room.asRemote(B, () => room.screenContent('zpower'));
+      if (!/Turn off the remote/.test(pc) || !/All Off/.test(pc)) fail('power menu: the menu lacks the rooms\' All Off or the remote\'s own off');
+      console.log('UI extras: theme kept per remote until its reload, auto reloads once when the sun flips (45 s alone); POWER held opens the menu (rooms\' All Off, remote off)');
+    } finally { Date.now = realNow3; process.env.NEEO_THEME = was ?? ''; if (sun) ha.states.set('sun.sun', sun); else ha.states.delete('sun.sun'); room.asRemote(B, () => { brain.buildOursGui(FAKE, B); room.uiReset(); }); }
   }
   // MQTT: discovery, states, the action trigger; only the named remote
   const hs = await import(pathToFileURL(join(tmp, 'src/hasensors.js')));
@@ -489,17 +601,18 @@ function draw(x) {
     return `<div class="e b" title="${(a.onClick ?? '').replace(/"/g, '')}" style="${box}${fs}background:${col(a.backgroundColor) ?? 'transparent'};border-radius:${a.edgeRadius ?? 0}px;color:${col(a.textColor)};flex-direction:column;${a.alignment === 'Left' ? 'align-items:flex-start;padding-left:14px;white-space:pre' : ''}">${ico}<span>${t}</span></div>`;
   }).join('');
 }
-const titles = Object.fromEntries([...gui.matchAll(/<screen type="Custom" id="(z\w+)"[\s\S]*?<header height="70"><textView[^>]*text="([^"]*)"/g)].map((m) => [m[1], m[2].replace(/&apos;|&#39;/g, "'")]));
+const PT = room.uiTheme(); // the page follows the theme (NEEO_THEME), as the gui_xml's gradient and header do
+const titles = Object.fromEntries([...gui.matchAll(/<screen type="Custom" id="(z\w+)"(?:(?!<screen type="Custom")[\s\S])*?<header height="70"><textView[^>]*text="([^"]*)"/g)].map((m) => [m[1], m[2].replace(/&apos;|&#39;/g, "'")]));
 const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Kevin's Room on the NEEO remote</title><style>
 body{background:#111;color:#ddd;font-family:system-ui,sans-serif;margin:24px}h1{font-weight:500;font-size:20px}p{color:#999;max-width:900px}
-.wrap{display:flex;flex-wrap:wrap;gap:28px}.rem{width:480px;height:800px;position:relative;border-radius:28px;overflow:hidden;background:linear-gradient(#1d1d1d,#000);box-shadow:0 0 0 10px #333}
-.sb{height:30px;background:#1d1d1d}.hd{height:70px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:23px;color:#fff;position:relative}.hd .bk{position:absolute;left:30px;font-size:26px}
+.wrap{display:flex;flex-wrap:wrap;gap:28px}.rem{width:480px;height:800px;position:relative;border-radius:28px;overflow:hidden;background:linear-gradient(${PT.gradTop},${PT.gradBottom});box-shadow:0 0 0 10px #333}
+.sb{height:30px;background:${PT.gradTop}}.hd{height:70px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:23px;color:${PT.ink0};position:relative}.hd .bk{position:absolute;left:30px;font-size:26px}
 .live{position:absolute;top:100px;left:0;width:480px;height:700px}.e{position:absolute;box-sizing:border-box;overflow:visible}.t{white-space:nowrap;line-height:1.1}
 .b{display:flex;align-items:center;justify-content:center;text-align:center}.ico{font-size:13px;letter-spacing:1px;opacity:.85;margin-bottom:4px;font-weight:700}
 .cap{font-size:13px;color:#888;margin-top:14px;text-align:center}</style></head><body>
 <h1>The remote's screens, rendered from the add-on's own output</h1>
 <p>Each panel is 480x800, the remote's screen. Fonts and icons are stand-ins for the remote's built-in ones; the room buttons on Rooms are the add-on's own pictures. Live state is a Home Assistant snapshot from 18 Dec, 17:50.</p>
-<div class="wrap">${room.screenNames().map((n) => `<div><div class="rem"><div class="sb"></div><div class="hd">${n === 'zhome' ? '' : '<span class="bk">&lsaquo;</span>'}${titles[n] ?? n}</div><div class="live">${(cur = n, draw(contents[n]))}</div></div><div class="cap">${n}</div></div>`).join('')}</div></body></html>`;
+<div class="wrap">${room.screenNames().map((n) => `<div><div class="rem"><div class="sb"></div><div class="hd">${n === 'zdock' ? '' : n === 'zhome' || n === 'zpower' ? titles[n] ?? n : `<span class="bk">&lsaquo;</span>${titles[n] ?? n}`}</div><div class="live">${(cur = n, draw(contents[n]))}</div></div><div class="cap">${n}</div></div>`).join('')}</div></body></html>`;
 writeFileSync(join(here, 'preview.html'), html);
 
 console.log(`gui_xml ${gui.length} B; screens ${room.screenNames().join(', ')}; content sizes ${Object.entries(contents).map(([n, x]) => `${n} ${x.length}`).join(', ')}`);

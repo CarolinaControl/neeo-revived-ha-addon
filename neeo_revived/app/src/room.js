@@ -21,13 +21,13 @@ import { ha } from './ha.js';
 import { card, prewarm } from './cards.js';
 import { CAMERAS } from './config.js';
 import { ICONS } from './icons.js';
-import { MATRIX, CLIMATES, ROOMS, SECURITY } from './room-config.js';
+import { MATRIX, CLIMATES, ROOMS, SECURITY, POWER_MENU } from './room-config.js';
 import { hasDock, hasLive } from './remotes.js';
-import { liveUrl, liveKeep, liveIdleMs } from './live.js';
+import { liveUrl, liveKeep, liveIdleMs, liveSize } from './live.js';
 import { dockAttrs, dockKey } from './dock.js';
 import { feedFor } from './hasensors.js';
 
-export const GUI_LAYOUT = 264; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 265; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -41,14 +41,27 @@ export const setUiLog = (f) => { logger = f; };
 const log = (l) => logger(l);
 const isDry = () => process.env.NEEO_DRYRUN === '1' || uiOptions().has('dryrun');
 
-// ── theme (fixed when gui_xml is built; brain.js reads gradTop / gradBottom) ─
-const THEME = {
-  name: 'room', gradTop: '#1d1d1d', gradBottom: '#000000',
-  surface: '#2b2b2e', surface2: '#2b2b2e', lit: '#45454a', line: '#3a3a3e', track: '#3a3a3e',
-  ink0: '#ffffff', ink1: '#c9c9cc', ink2: '#8e8e93', amber: '#f5a524', amberInk: '#1a1405', bad: '#ff5f57'
+// ── theme (fixed for a remote when its gui_xml is built; brain.js reads gradTop / gradBottom) ─
+// Dec 26 (after upstream's day and night, 25 Dec): the add-on option `theme`: dark (the default, as before), light, or
+// auto (light while sun.sun is above the horizon). Each remote keeps the theme its gui_xml was built with (S.theme);
+// on auto, when the sun flips and the remote has been left alone 45 s, it gets ReloadGUI() and the other theme.
+const THEMES = {
+  dark: {
+    name: 'room', gradTop: '#1d1d1d', gradBottom: '#000000',
+    surface: '#2b2b2e', surface2: '#2b2b2e', lit: '#45454a', line: '#3a3a3e', track: '#3a3a3e',
+    ink0: '#ffffff', ink1: '#c9c9cc', ink2: '#8e8e93', amber: '#f5a524', amberInk: '#1a1405', bad: '#ff5f57'
+  },
+  light: {
+    name: 'day', gradTop: '#f4f4f6', gradBottom: '#dcdce2',
+    surface: '#ffffff', surface2: '#ffffff', lit: '#d4d4da', line: '#c9c9cf', track: '#c9c9cf',
+    ink0: '#111114', ink1: '#3a3a40', ink2: '#6e6e76', amber: '#e08f00', amberInk: '#1a1405', bad: '#d93025'
+  }
 };
-export const uiTheme = () => THEME;
-const c = THEME;
+const themeMode = () => (['light', 'auto'].includes(process.env.NEEO_THEME) ? process.env.NEEO_THEME : 'dark');
+const themeWanted = () => { const m = themeMode(); return THEMES[m === 'auto' ? (ha.states.get?.('sun.sun')?.state ?? 'above_horizon') === 'above_horizon' ? 'light' : 'dark' : m]; };
+const themeNow = () => { try { return REMOTES.get(addr(ctx.getStore()?.who))?.theme ?? themeWanted(); } catch { return themeWanted(); } }; // (before the remotes' state exists: at load)
+export const uiTheme = () => themeNow();
+const c = new Proxy({}, { get: (_, k) => themeNow()[k] });
 
 // ── xml helpers ───────────────────────────────────────────────────────
 const A = (hex) => '#FF' + hex.replace('#', '').slice(0, 6).toUpperCase();
@@ -268,6 +281,16 @@ const tvKeys = (ref, tv) => ({
 });
 const SETTINGS = { MENU: { lp: GO('settings', 1) } }; // while developing: the remote's own Settings (Reload)
 
+// ── POWER held: a menu (Dec 26, after upstream's configurable POWER-hold menu, 23 Dec) ──
+// Every room's "All Off" / "Goodnight" activity, then room-config's POWER_MENU entries ({ name, id }: a script, scene,
+// switch or button turned on / pressed), then the remote's own "Turn off the remote". BACK goes where you were.
+const POWER_LP = "ChangeScreen('zpower',1)";
+const powerItems = () => [
+  ...ROOMS.flatMap((r) => (r.activities ?? []).map((a, i) => [r, a, i]).filter(([, a]) => /all off|good ?night|bed ?time|lights off/i.test(a.name))
+    .map(([r, a, i]) => ({ name: ROOMS.length > 1 ? `${r.name}: ${a.name}` : a.name, click: TA(`zzs.${r.key}.${i}`), on: a.id }))),
+  ...(POWER_MENU ?? []).slice(0, 6).map((m, i) => ({ name: m.name, click: TA(`zzpm.${i}`), on: m.id }))
+];
+
 // ── screen definitions ────────────────────────────────────────────────
 // each: { id, title, parent (screen id) | null, room (key) | null, keys, body() }
 const SCREENS = {};
@@ -280,6 +303,9 @@ const tvOf = (ref) => { const [k, i] = String(ref).split('-'); return roomById[k
 // but sends it nowhere. Tried and given up, each on the Rooms screen: the variables in an action (0.8.14), in a
 // picture's address (0.8.15) and as a hidden slider's value (0.8.16, its knob showed): none came back filled in.
 
+// the weather entity (add-on option weather, else the first weather.*) and its sky in words
+const weatherId = () => process.env.NEEO_WEATHER || [...ha.states.keys()].find((k) => k.startsWith('weather.'));
+const COND = { 'clear-night': 'Clear', cloudy: 'Cloudy', exceptional: 'Exceptional', fog: 'Fog', hail: 'Hail', lightning: 'Storms', 'lightning-rainy': 'Storms', partlycloudy: 'Partly cloudy', pouring: 'Heavy rain', rainy: 'Rain', snowy: 'Snow', 'snowy-rainy': 'Sleet', sunny: 'Sunny', windy: 'Windy', 'windy-variant': 'Windy' };
 def('zhome', {
   title: 'Rooms', parent: null, room: null, keys: { ...SETTINGS },
   body() {
@@ -287,10 +313,30 @@ def('zhome', {
     // 448 x 76 = 136 192 B decoded: the 139 000 B image slots (forty of them). Taller rows fall in the sixteen 300 000 B
     // slots, and five of those at once made the remote drop and re-fetch them in a loop (flicker; KNOWLEDGE round 9).
     // the gaps shrink as rooms are added (Dec 22: seven rooms and Security), the rows stay 76 px for the reason above
+    // Dec 26 (upstream's weather on Home, 25 Dec): one line on top, the weather entity's temperature and sky
+    // (add-on option home_weather false: none; weather: which entity, else the first weather.*)
+    const wx = process.env.NEEO_HOME_WEATHER === 'off' ? null : weatherId(), wxOk = wx && st(wx) !== 'unavailable' && st(wx) !== 'unknown';
+    const top = wxOk ? 40 : 0;
+    if (wxOk) {
+      const tmp = at(wx, 'temperature'), u = String(at(wx, 'temperature_unit') ?? '').replace(/^°/, '');
+      out.push(text(P, 4, W - 2 * P, 30, `${tmp != null ? `${Math.round(Number(tmp))}${u ? ` ${u}` : ''}  ` : ''}${COND[st(wx)] ?? st(wx)}`, { font: 'normal', color: c.ink1, align: 'Left' }));
+    }
     const n = ROOMS.length + (CAMS.length ? 1 : 0), h = 76, extra = n > 7 ? 0 : 10;
-    const gap = Math.max(4, Math.min(14, Math.floor((H - 16 - extra - n * h) / Math.max(1, n - 1))));
-    ROOMS.forEach((r, i) => out.push(picRow(P, 8 + i * (h + gap), W - 2 * P, h, ROOM_PIC[r.icon] ?? 'home', r.name, GO(`z${r.key}`, 1))));
-    if (CAMS.length) out.push(picRow(P, 8 + ROOMS.length * (h + gap) + extra, W - 2 * P, h, 'cctv', SECURITY.name, GO('zsecurity', 1)));
+    const gap = Math.max(4, Math.min(14, Math.floor((H - 16 - top - extra - n * h) / Math.max(1, n - 1))));
+    ROOMS.forEach((r, i) => out.push(picRow(P, 8 + top + i * (h + gap), W - 2 * P, h, ROOM_PIC[r.icon] ?? 'home', r.name, GO(`z${r.key}`, 1))));
+    if (CAMS.length) out.push(picRow(P, 8 + top + ROOMS.length * (h + gap) + extra, W - 2 * P, h, 'cctv', SECURITY.name, GO('zsecurity', 1)));
+    return out.join('');
+  }
+});
+
+def('zpower', {
+  title: 'Power', parent: null, room: null,
+  keys: { BACK: { p: TA('zzpback') }, HOME: { p: TA('zzpback'), lp: GO('zhome', -1) }, POWER: { p: TA('zzpback'), lp: "ShowPopup('PowerOffConfirm')" } },
+  body() {
+    const out = [], items = powerItems().slice(0, 7);
+    let y = 8;
+    for (const it of items) { out.push(btn(P, y, W - 2 * P, 72, it.name, it.click, { on: false })); y += 82; }
+    out.push(btn(P, y + 8, W - 2 * P, 72, 'Turn off the remote', "ShowPopup('PowerOffConfirm')", { dim: true }));
     return out.join('');
   }
 });
@@ -301,30 +347,27 @@ def('zhome', {
 // and no key for 90 s. A key, a touch, or a quick poll (a lift) takes it back to where it was. The firmware sets the
 // brightness from the room's light within the add-on's dock_brightness, and dark in its dock_night window (dock.js).
 const DOCK_IDLE = 90_000;
-const weatherId = () => process.env.NEEO_WEATHER || [...ha.states.keys()].find((k) => k.startsWith('weather.'));
-const COND = { 'clear-night': 'Clear', cloudy: 'Cloudy', exceptional: 'Exceptional', fog: 'Fog', hail: 'Hail', lightning: 'Storms', 'lightning-rainy': 'Storms', partlycloudy: 'Partly cloudy', pouring: 'Heavy rain', rainy: 'Rain', snowy: 'Snow', 'snowy-rainy': 'Sleet', sunny: 'Sunny', windy: 'Windy', 'windy-variant': 'Windy' };
 def('zdock', {
-  title: '', parent: null, room: null,
+  title: '', parent: null, room: null, bare: true, // a bedside clock: no header (upstream's redesign, 23 Dec)
   keys: Object.fromEntries(['OK', 'BACK', 'HOME', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'MENU'].map((k) => [k, { p: TA('zzundock') }])),
   body() {
     const now = new Date(), out = [];
     out.push(`<button x="0" y="0" width="${W}" height="${H}" onClick="${esc(TA('zzundock'))}" backgroundColor="#00000000" activeBackgroundColor="#00000000" text=" " />`);
-    out.push(text(0, 150, W, 70, now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }), { font: 'xlargelight', color: c.ink0, align: 'Center' }));
-    out.push(text(0, 232, W, 34, now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }), { font: 'normal', color: c.ink2, align: 'Center' }));
+    out.push(text(0, 210, W, 70, now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }), { font: 'xlargelight', color: c.ink0, align: 'Center' }));
+    out.push(text(0, 292, W, 34, now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }), { font: 'normal', color: c.ink2, align: 'Center' }));
     const wx = weatherId();
     if (wx && st(wx) !== 'unavailable') {
       const tmp = at(wx, 'temperature'), u = at(wx, 'temperature_unit') ?? '';
-      out.push(text(0, 330, W, 44, `${tmp != null ? `${Math.round(Number(tmp))}${u.replace(/^°/, '')}` : ''}`, { font: 'large', color: c.amber, align: 'Center' }));
-      out.push(text(0, 378, W, 30, COND[st(wx)] ?? st(wx), { font: 'normal', color: c.ink1, align: 'Center' }));
+      out.push(text(0, 400, W, 44, `${tmp != null ? `${Math.round(Number(tmp))}${u.replace(/^°/, '')}` : ''}`, { font: 'large', color: c.amber, align: 'Center' }));
+      out.push(text(0, 448, W, 30, COND[st(wx)] ?? st(wx), { font: 'normal', color: c.ink1, align: 'Center' }));
     }
     // what is playing in a room, if anything (the rooms' TVs and their media players)
     const playing = ROOMS.flatMap((r) => (r.tvs ?? []).map((tv) => [r, tv])).find(([, tv]) => tv.media && st(tv.media) === 'playing' && at(tv.media, 'media_title'));
     if (playing) {
       const [r, tv] = playing;
-      out.push(text(P, 500, W - 2 * P, 26, r.name, { font: 'small', color: c.ink2, align: 'Center' }));
-      out.push(text(P, 528, W - 2 * P, 34, at(tv.media, 'media_title'), { font: 'normal', color: c.ink0, align: 'Center' }));
+      out.push(text(P, 580, W - 2 * P, 26, r.name, { font: 'small', color: c.ink2, align: 'Center' }));
+      out.push(text(P, 608, W - 2 * P, 34, at(tv.media, 'media_title'), { font: 'normal', color: c.ink0, align: 'Center' }));
     }
-    out.push(text(0, H - 40, W, 24, 'Press any key', { font: 'small', color: c.ink2, align: 'Center' }));
     return out.join('');
   }
 });
@@ -335,7 +378,7 @@ function dockStep(S, t) {
   const key = dockKey(dockAttrs(true));
   if (S.cur === 'zdock') {
     if (S.dockGot && S.dockGot !== key && !S.push) { S.dockGot = key; log(`dock ${who()}: dock settings now ${key}: ReloadGUI()`); return '<pushAction actionID="' + Date.now() + '" callback="ReloadGUI()" />'; }
-    if (gap > 0 && gap < 15_000 && t - (S.dockAt ?? 0) > 20_000 && !S.push) { S.push = GO(S.dockFrom ?? 'zhome', -1); log(`dock ${who()}: picked up (a poll after ${Math.round(gap / 1000)} s): back to ${S.dockFrom}`); }
+    if (gap > 0 && gap < 15_000 && t - (S.dockAt ?? 0) > 20_000 && !S.push) { S.push = GO(S.dockFrom ?? 'zhome', -1); S.dockWokeAt = t; log(`dock ${who()}: picked up (a poll after ${Math.round(gap / 1000)} s): back to ${S.dockFrom}`); }
     return '';
   }
   const dockLike = (S.gaps ?? []).length === 2 && S.gaps.every((g) => g >= 20_000 && g <= 50_000);
@@ -414,9 +457,13 @@ if (CAMS.length) {
         const out = [];
         let y = 6;
         // kc2 (Dec 23): the live picture for a remote that has it (live.js), else stills; the same 448 x 252
-        const S = R(), live = liveUrl(who(), cm.id, { r: 14, c0: pageAt(y), c1: pageAt(y + 251), name: cm.name }, { awake: Date.now() - Math.max(S.lastKey ?? 0, S.onAt ?? 0) < liveIdleMs });
+        // kc3 (v20): the whole 448 x 252; kc2 (copied frames): 320 x 180 in the middle, the largest that stays steady
+        const S = R(), lz = liveSize(who()), lw = lz?.w ?? W - 2 * P, lh = lz?.h ?? 252, lx = P + ((W - 2 * P) - lw) / 2, ly = y + (252 - lh) / 2;
+        const live = liveUrl(who(), cm.id, { r: lw < 400 ? 10 : 14, c0: pageAt(ly), c1: pageAt(ly + lh - 1), name: cm.name }, { awake: Date.now() - Math.max(S.lastKey ?? 0, S.onAt ?? 0) < liveIdleMs });
         const key = live ? null : viewKey(i);
-        out.push(camPic(P, y, W - 2 * P, 252, i, key, null, TA(`zzcam.${i}`), live)); y += 252 + 8;
+        if (live) out.push(camPic(lx, ly, lw, lh, i, key, null, TA(`zzcam.${i}`), live));
+        else out.push(camPic(P, y, W - 2 * P, 252, i, key, null, TA(`zzcam.${i}`)));
+        y += 252 + 8;
         const at = Math.max(Math.floor(Date.now() / VIEW_MS) * VIEW_MS, camBump.get(i) ?? 0);
         out.push(text(P, y, W - 2 * P, 24, live ? 'Live' : `Updated ${clock(at)}`, { color: live ? c.amber : c.ink2 })); y += 34;
         out.push(row(y, 56, [{ label: '< Prev', click: GO(`zsecurity_cam${prev}`, -1) }, { label: 'Refresh', click: TA(`zzcam.${i}`) }, { label: 'Next >', click: GO(`zsecurity_cam${next}`, 1) }])); y += 56 + 16;
@@ -431,7 +478,7 @@ if (CAMS.length) {
 
 for (const r of ROOMS) {
   const main = r.tvs?.[0], mainRef = tvRef(r, 0);
-  const roomKeys = { ...(main ? volKeys(mainRef, main) : {}), ...(main ? { POWER: { r: TA(`zzt.${mainRef}.power`), lp: "ShowPopup('PowerOffConfirm')" } } : {}) };
+  const roomKeys = { ...(main ? volKeys(mainRef, main) : {}), ...(main ? { POWER: { r: TA(`zzt.${mainRef}.power`), lp: POWER_LP } } : {}) };
   // keysTv: every screen of the room sends the remote's TV keys (arrows, OK, BACK, MENU, VOL, MUTE) to this TV;
   // HOME, HOME held and CH still move around the screens
   const kt = r.keysTv != null ? r.tvs?.[r.keysTv] : null;
@@ -474,12 +521,12 @@ for (const r of ROOMS) {
   (r.tvs ?? []).forEach((tv, i) => def(`z${r.key}_tv${i}`, {
     title: tv.name, parent: `z${r.key}`, room: r.key, body: () => (tv.layout === 'big' ? tvBigBody(r, i) : tv.layout === 'av' ? tvAvBody(r, i) : tvBody(r, i)),
     // a 'big' TV screen has no power button: POWER on the remote turns this TV off
-    keys: { ...tvKeys(tvRef(r, i), tv), ...(tv.layout === 'big' ? { POWER: { r: TA(`zzt.${tvRef(r, i)}.off`), lp: "ShowPopup('PowerOffConfirm')" } } : tv.layout === 'av' ? { POWER: { r: TA(`zzt.${tvRef(r, i)}.power`), lp: "ShowPopup('PowerOffConfirm')" } } : {}) }
+    keys: { ...tvKeys(tvRef(r, i), tv), ...(tv.layout === 'big' ? { POWER: { r: TA(`zzt.${tvRef(r, i)}.off`), lp: POWER_LP } } : tv.layout === 'av' ? { POWER: { r: TA(`zzt.${tvRef(r, i)}.power`), lp: POWER_LP } } : {}) }
   }));
   // a TV's mode lists (sound mode, picture mode): one screen each, reached from the TV screen
   (r.tvs ?? []).forEach((tv, i) => (tv.modes ?? []).forEach((m, k) => def(`z${r.key}_tv${i}_m${k}`, {
     title: `${tv.name} ${m.name.toLowerCase()}`, parent: `z${r.key}_tv${i}`, room: r.key, body: () => modeBody(r, i, k),
-    keys: { ...tvKeys(tvRef(r, i), tv), POWER: { r: TA(`zzt.${tvRef(r, i)}.off`), lp: "ShowPopup('PowerOffConfirm')" } }
+    keys: { ...tvKeys(tvRef(r, i), tv), POWER: { r: TA(`zzt.${tvRef(r, i)}.off`), lp: POWER_LP } }
   })));
   if (r.lights?.length) def(`z${r.key}_lights`, { title: `${r.name} lights`, parent: `z${r.key}`, room: r.key, keys: { ...roomKeys, ...tvAll }, body: () => lightsBody(r) });
   // every light (of the first four) gets its own screen; the Lights list links to it when the light has white tones or colour
@@ -987,18 +1034,20 @@ function roomKeysFor(room, screen = '') {
   return { CHUP: { p: GO(`z${next.key}`, 1) }, CHDOWN: { p: GO(`z${prev.key}`, -1) } };
 }
 export function uiGuiXml() {
+  R().theme = themeWanted(); // this remote's theme until its next gui_xml
   const out = [];
   for (const [id, d] of Object.entries(SCREENS)) {
     const back = d.parent ? GO(d.parent, -1) : null;
     const keys = {
       // HOME = back one screen (as the header arrow); held = the Rooms list from anywhere
       HOME: { ...(back ? { p: back } : {}), ...(id === 'zhome' ? {} : { lp: GO('zhome', -1) }) },
-      POWER: { lp: "ShowPopup('PowerOffConfirm')" },
+      POWER: { lp: POWER_LP },
       ...(back ? { BACK: { p: back } } : {}),
       ...d.keys,
       ...roomKeysFor(d.room, id)
     };
-    const head = '<header height="70">'
+    // a bare screen (the docked screen) has no header: no title, no back arrow
+    const head = d.bare ? '' : '<header height="70">'
       + `<textView x="100" y="0" height="70" width="280" alignment="Center" font="normal" textColor="${A(c.ink0)}" text="${esc(asc(d.title))}"/>`
       + (back ? `<button x="0" y="0" height="70" width="100" onClick="${esc(back)}" frameColor="#00000000" icoFont="smallsymbol" icoChar="#e034" icoColor="${A(c.ink0)}" activeIcoColor="${A(c.ink2)}" />` : '')
       + '</header>';
@@ -1053,6 +1102,8 @@ function R() {
   s.seen = Date.now();
   return s;
 }
+/** When remote `ip` was last woken from the docked screen (0: never), for the poll stall guard (brain.js). */
+export const dockWokeAt = (ip) => REMOTES.get(String(ip ?? '').replace(/^::ffff:/, ''))?.dockWokeAt ?? 0;
 export const remotes = () => [...REMOTES.entries()].map(([w, s]) => ({ who: w, cur: s.cur, lastRoom: s.lastRoom, seen: s.seen }));
 /** Run fn as if it came from remote `w` (for the local check). */
 export const asRemote = (w, fn) => ctx.run({ who: w }, fn);
@@ -1077,7 +1128,7 @@ function reloadIfBehind(S) {
   return `<pushAction actionID="${Date.now()}" callback="ReloadGUI()" />`;
 }
 export function uiReset() {
-  const S = R(); setCur(S, 'zhome'); S.sent.clear(); S.push = null; S.vars?.clear(); S.gaps = [];
+  const S = R(); setCur(S, 'zhome'); S.sent.clear(); S.push = null; S.vars?.clear(); S.gaps = []; S.themeAsked = false;
   if (hasDock(who())) S.dockGot = dockKey(dockAttrs(true)); // what this gui_xml told it (brain.js builds it the same way)
   const w = who();
   if (!/^default$/.test(w) && layouts[w] !== GUI_LAYOUT) { layouts[w] = GUI_LAYOUT; saveLayouts(); }
@@ -1140,6 +1191,11 @@ export function uiGuidata({ peek } = {}) {
   let push = '';
   const ip = who(), now0 = Date.now();
   if (hasDock(ip)) { const rl = dockStep(S, now0); if (rl) return rl; }
+  // theme auto: the sun flipped and the remote has been left alone 45 s: reload it with the other theme
+  if (themeMode() === 'auto' && S.theme && S.theme !== themeWanted() && now0 - Math.max(S.lastKey ?? 0, S.onAt ?? 0) >= 45_000 && !S.push && !S.themeAsked) {
+    S.themeAsked = true; log(`theme ${ip}: ${themeWanted().name === 'day' ? 'day' : 'night'}: ReloadGUI()`);
+    return `<pushAction actionID="${now0}" callback="ReloadGUI()" />`;
+  }
   if (hasLive(ip)) { const cm = /^zsecurity_cam(\d+)$/.exec(S.cur); liveKeep(ip, cm ? CAMS[Number(cm[1])]?.id ?? null : null, Math.max(S.lastKey ?? 0, S.onAt ?? 0), now0); }
   if (S.push) { push = `<pushAction actionID="${Date.now()}" callback="${esc(S.push)}" />`; S.push = null; }
   // an action's result is still to come: a new poke id, so the remote asks again at once (upstream's `waiting`)
@@ -1277,10 +1333,13 @@ export function uiAction(id) {
         if (SCREENS[p[1]]) { setCur(S, p[1]); S.sent.delete(p[1]); const room = SCREENS[p[1]].room; if (room) S.lastRoom = room; }
         else if (p[1] === 'sys') S.cur = 'sys';
         if (p[1] !== 'zdock') S.onAt = Date.now(); // opening a screen is use (the live camera's idle clock), not a key
+        if (p[1] !== 'zpower' && SCREENS[p[1]]) S.beforePower = p[1];
         feedFor(who())?.screen(screenTitle(S.cur));
         return;
       }
-      case 'undock': if (S.cur === 'zdock') S.push = GO(S.dockFrom && S.dockFrom !== 'zdock' ? S.dockFrom : 'zhome', -1); return;
+      case 'pback': S.push = GO(S.beforePower && S.beforePower !== 'zpower' ? S.beforePower : 'zhome', -1); return;
+      case 'pm': { const m = (POWER_MENU ?? [])[Number(p[1])]; if (m) { const d = m.id.split('.')[0]; call(d, d === 'button' || d === 'input_button' ? 'press' : 'turn_on', {}, ent(m.id)); S.push = GO(S.beforePower ?? 'zhome', -1); } return; }
+      case 'undock': if (S.cur === 'zdock') { S.push = GO(S.dockFrom && S.dockFrom !== 'zdock' ? S.dockFrom : 'zhome', -1); S.dockWokeAt = Date.now(); } return;
       case 'poke': return;
       case 'last': if (S.lastRoom && S.cur !== `z${S.lastRoom}`) S.push = GO(`z${S.lastRoom}`, 1); return;
       case 's': { const a = r?.activities?.[Number(p[2])]; if (a) call(a.id.split('.')[0], 'turn_on', {}, ent(a.id)); break; }

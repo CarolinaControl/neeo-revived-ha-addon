@@ -11,7 +11,8 @@ kc2 on (Dec 23): data/firmware/<build>/romcode.json (from src/fwpatch.js ROM_COD
 region's zero padding (upstream v18's P42). Then every stock gzip file but jn.bin and Naneye is deflated again (pigz
 -11, lossless, as upstream's v2 did for every font) so the ROMFS ends before that code, and the bytes between the
 ROMFS's end and the stock ROMFS end are zero but for that code.
-Nothing else: the header keeps version 0.53.8 (so no remote ever starts NEEO's own update path for it), the length
+Nothing else: the header keeps version 0.53.8 (kc1, kc2: no remote ever starts NEEO's own update path for them; kc3 on
+pins its own version string, P21, so it can install itself on the dock: src/fwself.js), the length
 stays, code outside the pinned sites and everything after the ROMFS are stock byte for byte, the recovery and
 bootloader images are never read or written. If the ROMFS does not fit, the stock gzip files of upstream's v9 are
 deflated again (pigz -11, lossless). verify.json says passed only when every check below holds.
@@ -173,7 +174,14 @@ def main(build):
     code_diff = [i for i in range(12, img.rom_off) if out[i] != stock[i]]
     files = ni.romfs().files()
     checks['header right, version 0.53.8, same length'] = ni.header_ok() and out[8:12] == stock[8:12] and len(out) == len(stock)
-    checks['version string still 0.53.8'] = out[VSLOT:VSLOT + 8] == stock[VSLOT:VSLOT + 8] == b'0.53.8\0\0'
+    vpin = next((p for p in patches if p['at'] == VSLOT), None)
+    if vpin:   # kc3 on (Dec 26): its own version, pinned (P21), so it can install by itself
+        vs = bytes.fromhex(vpin['new'])
+        import re as _re
+        checks['version string: the pinned one (%s)' % vs.rstrip(b'\0').decode()] = (out[VSLOT:VSLOT + 8] == vs and len(vs) == 8
+            and _re.fullmatch(rb'\d{1,3}\.\d{1,3}\.\d{1,3}\0+', vs) is not None and stock[VSLOT:VSLOT + 8] == b'0.53.8\0\0')
+    else:
+        checks['version string still 0.53.8'] = out[VSLOT:VSLOT + 8] == stock[VSLOT:VSLOT + 8] == b'0.53.8\0\0'
     checks['code differs only at the pinned sites'] = all(i in sites for i in code_diff) and len(code_diff) > 0
     checks['after the ROMFS: stock'] = out[img.rom_off + img.rom_used:] == stock[img.rom_off + img.rom_used:]
     checks['ROMFS reads back: the logo'] = files.get('/images/bootlogo.png') == logo

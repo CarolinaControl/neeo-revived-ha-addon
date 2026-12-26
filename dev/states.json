@@ -1,5 +1,5 @@
 {
- "_note": "Snapshot of the rooms' entities from Home Assistant, 2026-12-18 18:20 (used by dev/check.mjs only); Dec 22: laundry and 3D printer entities with example values (a washer and a printer busy)",
+ "_note": "Snapshot of the rooms' entities from Home Assistant, 2026-12-18 18:20 (used by dev/check.mjs only); Dec 22: laundry and 3D printer entities with example values (a washer and a printer busy); Dec 26: a weather entity (the Rooms screen's weather line, the docked screen)",
  "media_player.65_frame_tv": {
   "state": "on",
   "attributes": {
@@ -1210,6 +1210,14 @@
    "mode": "auto",
    "unit_of_measurement": "dB",
    "friendly_name": "Denon AVR-S970H Subwoofer Volume"
+  }
+ },
+ "weather.forecast_home": {
+  "state": "partlycloudy",
+  "attributes": {
+   "temperature": 72,
+   "temperature_unit": "°F",
+   "friendly_name": "Forecast Home"
   }
  }
 }

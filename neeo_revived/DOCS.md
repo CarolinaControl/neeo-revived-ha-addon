@@ -16,7 +16,11 @@ Full guide with screenshots: <https://github.com/CarolinaControl/neeo-revived-ha
 | `ui_options` | Advanced, space-separated. `dryrun` logs every action instead of running it. |
 | `fw_build` | `off`, or `kc1`: build and check the test firmware (serves nothing). |
 | `fw_serve` | `true` offers that build, only to `fw_remote`. Leave `false` unless you test firmware. |
-| `fw_remote` | `"<address> <serial>"` of each test remote, separated by commas. Every other remote gets the Brain's own files. |
+| `fw_remote` | `"<address> <serial> <build>"` of each test remote, separated by commas. The build word is `kc2` or `kc3`; without one the remote gets `fw_build`. Every remote not listed gets the Brain's own files. |
+| `fw_self_install` | `true`: a listed remote whose build word changed installs it by itself the next time it sits on its dock, idle. |
+| `theme` | `dark` (default), `light`, or `auto`: light while the sun is up, switched when the remote has been idle 45 seconds. |
+| `home_weather` | `true` shows the weather on top of the Rooms screen. |
+| `protect_host`, `protect_user`, `protect_password` | A UniFi Protect user for the live camera picture (kc2 and kc3 remotes). |
 
 ## Setup in short
 
@@ -31,7 +35,8 @@ Undo: `mode: relay`. Leave entirely: open the address in step 2 with the Brain's
 ## Keys
 
 HOME: back one screen · HOME held: Rooms · CH+ / CH−: next / previous room · MENU held: the remote's Settings ·
-VOL / MUTE / POWER: the room's main TV · on a TV screen the arrows, OK, BACK and MENU go to that TV.
+VOL / MUTE / POWER: the room's main TV · POWER held: the Power menu (each room's "All off" and "Goodnight"
+activities, the remote's own off) · on a TV screen the arrows, OK, BACK and MENU go to that TV.
 
 ## Your rooms
 

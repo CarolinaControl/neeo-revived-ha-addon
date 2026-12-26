@@ -2,7 +2,8 @@
 // several remotes): MQTT discovery on the house broker. The add-on's ha_remotes option names the remotes,
 // "<address> <name>" separated by commas (e.g. "10.0.1.103 Black remote"). Each becomes a device with:
 //   Awake (polls arriving), Last seen, Last key press, Last action, Screen (the screen it is on), Picked up (a poll after
-//   50 s without one), Docked (inferred: polls 20 to 50 s apart and no key for 90 s), Firmware build,
+//   50 s without one), Docked (inferred: polls 20 to 50 s apart and no key for 90 s), Poll stall (keys arrive but the
+//   remote no longer asks for screen updates: restart it), Firmware build,
 // and one device trigger, "action": every key or touch's action id as the payload, so an automation can start on any
 // press of this remote ("NEEO <name> action" in the automation editor; trigger.payload is the id, e.g. zzt.kitchen-0.in.0).
 //
@@ -30,6 +31,7 @@ const ENTITIES = {
   screen: { c: 'sensor', name: 'Screen', icon: 'mdi:monitor', fmt: (v) => v ?? 'None', remote: true },
   picked_up: { c: 'binary_sensor', name: 'Picked up', icon: 'mdi:hand-back-left', fmt: onOff, event: true, extra: { off_delay: 30 } },
   docked: { c: 'binary_sensor', name: 'Docked', dc: 'plug', icon: 'mdi:dock-bottom', fmt: onOff },
+  stall: { c: 'binary_sensor', name: 'Poll stall', dc: 'problem', icon: 'mdi:sync-alert', fmt: onOff },
   firmware: { c: 'sensor', name: 'Firmware build', icon: 'mdi:chip', cat: 'diagnostic', fmt: (v) => v ?? 'None' }
 };
 
@@ -83,7 +85,7 @@ function device(ip, name, pub) {
     tick(t = Date.now()) {
       const awake = !!lastPoll && t - lastPoll < AWAKE_GAP_MS;
       const docked = awake && gaps.length === 2 && gaps.every((g) => g >= 20_000 && g <= 50_000) && t - lastKey >= DOCK_IDLE_MS;
-      d.feed({ awake, last_seen: lastPoll || null, docked, firmware: buildOf(ip) ?? fwDefault() });
+      d.feed({ awake, last_seen: lastPoll || null, docked, firmware: firmwareOf(ip) ?? buildOf(ip) ?? fwDefault(), ...('stall' in values ? {} : { stall: false }) });
     },
     // what brain.js and room.js see
     poll() {
@@ -100,20 +102,24 @@ function device(ip, name, pub) {
       pub.fire(`${base}/action`, s);
     },
     boot() { d.tick(); },
-    screen(title) { if (title) d.feed({ screen: String(title).slice(0, 60) }); }
+    screen(title) { if (title) d.feed({ screen: String(title).slice(0, 60) }); },
+    stall(on) { d.feed({ stall: !!on }); }
   };
   return d;
 }
+/** Dec 26: the build a remote runs (brain.js: fwself.js's record), else its fw_remote word, else fw_build. */
+let firmwareOf = () => null;
+export const setFirmwareOf = (f) => { firmwareOf = f ?? (() => null); };
 const fwDefault = () => { try { const w = readFileSync(new URL('../data/brain/fw-build', import.meta.url), 'utf8').trim(); return w && w !== 'off' ? w : 'stock'; } catch { return 'stock'; } };
 
 // ── the publisher (one broker connection for every remote) ────────────────────────────────────────────────────────
 const devices = new Map(); // ip -> device
 const safe = (f) => (...a) => { try { return f(...a); } catch { /* never in the remote's way */ } };
-const quiet = { poll() {}, action() {}, boot() {}, screen() {} };
+const quiet = { poll() {}, action() {}, boot() {}, screen() {}, stall() {} };
 /** The feed of remote `ip` (null when ha_remotes does not name it): poll(), action(id), boot(serial), screen(title). */
 export function feedFor(ip) {
   const d = devices.get(norm(ip));
-  return d ? { poll: safe(d.poll), action: safe(d.action), boot: safe(d.boot), screen: safe(d.screen) } : null;
+  return d ? { poll: safe(d.poll), action: safe(d.action), boot: safe(d.boot), screen: safe(d.screen), stall: safe(d.stall) } : null;
 }
 export const _quiet = quiet;
 

@@ -6,6 +6,22 @@
 // The remote reads appConfig only with a gui_xml, so the night starting or ending needs a reload (room.js sends one
 // while the remote sits docked). Key 11 is saved in the remote's flash: before a remote goes back to stock or kc1,
 // serve it dockLcdOff "1" once (fw_remote without kc2 does that), or its stock dock keeps the screen on.
+import { existsSync, writeFileSync, rmSync } from 'node:fs';
+
+// Dec 26 (upstream 23 Dec): a poll stall that follows a wake from the docked screen holds the docked screen off for that
+// remote: data/brain/dock-screen-hold-<address> (the reason inside). Its next gui_xml carries the stock dark dock and
+// room.js no longer moves it to the docked screen. Delete the file (or turn the remote's build back on) to have it back.
+const holdFile = (ip) => new URL(`../data/brain/dock-screen-hold-${String(ip ?? '').replace(/^::ffff:/, '').replace(/[^0-9.]/g, '')}`, import.meta.url);
+const held = new Map(); // ip -> { at, held }
+export function dockHeld(ip, now = Date.now()) {
+  const h = held.get(ip);
+  if (h && now - h.at < 1000) return h.held;
+  const v = existsSync(holdFile(ip)); held.set(ip, { at: now, held: v });
+  return v;
+}
+export function dockHold(ip, why) { writeFileSync(holdFile(ip), `${new Date().toISOString()} ${why}\n`); held.set(ip, { at: Date.now(), held: true }); }
+export function dockUnhold(ip) { rmSync(holdFile(ip), { force: true }); held.delete(ip); }
+
 const HM = (s) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s ?? '').trim()); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
 
 /** The add-on's dock options (NEEO_DOCK_BRIGHTNESS "min-max", NEEO_DOCK_NIGHT "HH:MM-HH:MM" or empty). */

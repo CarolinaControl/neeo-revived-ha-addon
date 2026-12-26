@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.8.53 (2026-12-26)
+
+- License: MIT (LICENSE at the top of the repository), with credit to danieledge/neeo, which is MIT too.
+- Live camera: 320x180 on kc2 remotes, so the picture no longer wobbles; full 448x252 on kc3 remotes, which swap
+  frames instead of copying them. At most 3 frames a second.
+- kc3 firmware (from upstream v20): the live picture without copying, and the version string 0.55.3 so the remote
+  can tell it apart from stock. Set the remote's build word in `fw_remote` to `kc3`.
+- Self-install: with `fw_self_install` on, a remote whose build word changed installs the new build by itself when it
+  has sat on its dock, idle, for a few minutes (at most 3 tries a day). The log says "INSTALLED kc3 by itself".
+- Poll stall guard: if a remote stops asking for screens after it wakes from the docked screen, the add-on holds the
+  docked screen off for that remote. A new "Poll stall" sensor in Home Assistant shows when it happens.
+- Docked screen: no header and no "Press any key" line; the clock, date, weather and playing are spaced to fill it.
+- POWER held opens a Power menu: each room's "All off" and "Goodnight" style activities, anything in `POWER_MENU`
+  in `room-config.js`, and "Turn off the remote".
+- Rooms screen: the weather on top (`home_weather: false` hides it).
+- `theme`: `dark` (as before), `light`, or `auto` (light while the sun is up).
+
 ## 0.8.52 (2026-12-24)
 
 - After an update or restart of the add-on, a remote left on a screen keeps getting that screen's changes. Its buttons

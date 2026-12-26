@@ -121,12 +121,47 @@ CODE_PATCHES.kc2 = sorted([...CODE_PATCHES.kc1,
     '1868084a90420ad1d3f8300138b190f8392022b1002280f83920bdf750bf0022fef75cbc687f1d08',
     'P35 ShouldDraw: a Button whose picture is marked draws now (dead __gnu_Unwind_Save_WMMXD: iWMMXt, never reached)')
 ]);
+// NEEO Revived (Dec 26): kc3 = kc2 plus upstream's v19 P43 (the LTDC underrun logged as an uploaded error) and v20
+// (src/fwpatch.js at f0bb113): P32 to LIVE (P46: a live frame copied, or swapped in when its address ends in "swap":
+// no memcpy, so the full 448 x 252 stays steady), P40 to RD20 (v19's GAP: dma2dGap, absent = untouched; then varLocal),
+// P45 (varLocal), their code P44 and P46 after P42 in the ROMFS region's padding; and its own version, 0.55.3 (P21), so
+// it can install by itself (fwself.js) and the next build can too. Checked Dec 26 on the stock image: no branch or
+// literal reaches a patch left out; every site's bytes are upstream v20's.
+CODE_PATCHES.kc3 = sorted([...CODE_PATCHES.kc2.filter((p) => ![0x0e150, 0x19154].includes(p.at)),
+  P(0x0e150, 'faf7f2ff', 'dcf064f9', 'P32 the picture loop\'s "done": LIVE (P46: copy or swap) instead of v16\'s P33'),
+  P(0x19154, 'fff7a6fa', 'd1f0e1f9', 'P40 UpdateFromGuiXml: RD20 (v19\'s GAP, then varLocal -> key 0x24; P46)'),
+  P(0x28f18, '0949074b22220320', '0649074b23220620', 'P43 checkForError: the LTDC FIFO underrun logged as ERR (level 6, uploaded), not INF'),
+  P(0x39710, '7ff459af', '70f00d8f', 'P45 the render: a changed guidata variable goes through VARLOC (varLocal 1: no full redraw)'),
+  P(0x853d4, '302e35332e380000', '302e35352e330000', 'P21 the app version string "0.53.8" -> "0.55.3" (8-byte slot): kc3 can install by itself')
+]);
 Object.freeze(CODE_PATCHES);
 
 const KC_P42 = P(0xea2bc, '', '08b5384b22460b2128462ef7edf9364b2246212128462ef7e7f9344b2246222128462ef7e1f908bd70b504460d462b4b9b7f052b27d1637923bb222000f029f800f036f8064601301dd0642e00d96426212000f01ef800f02bf8411c00d10020b04200d93046082d00d90825311a6943c90846183ff7c6fdb04203d03046fa213ff778fd70bd20462946bde870402bf79bbd134b59689a680a44914206d20b78834201d01431f8e7081d70470020704710b580b18168426869b103290bd800200a241378303b092b05d86043c01801320139f6d110bd0020013810bd741500201c160020aca31c08b8a31c08c0a31c08646f636b4c63644f66660000646f636b4d696e00646f636b4d617800', 'P42 READS, BRIGHT: the docked screensaver');
 /** Code a build keeps in the ROMFS region's zero padding (after its own ROMFS, before the stock ROMFS end: bytes the
  *  gate lets differ from stock), pinned byte for byte as the code patches are (upstream's ROM_CODE). */
-export const ROM_CODE = Object.freeze({ kc2: Object.freeze([KC_P42]) });
+const KC_P44 = P(0xea3c8, '', '08b5fff777ff0f4b2246232128462ef765f92320fff7b7fffff7c4ff411c0bd0ff2800d9ff20054b1b681b0204d5010200b10131024b196008bd00bf303802404cb0024010a41c08646d61326447617000000000', 'P44 GAP: dma2dGap -> DMA2D_AMTCR, its literals and string');
+const KC_P46 = P(0xea41c, '', '2de9ff4188464c4f4a69042a71d30b69134453f8043c464a934204d0454a934267d1012200e000220392d7f8940125f7e3ff07f2141026f74bfc002000900190384608f10c016a4626f728f92046694623f7befc0546009810b103685b689847002d46d035487cf709fcd7f8b000406800f6d00606f1240008f10c015ef76efeb16af26a114488422cd0066928465ef7a9fd029030465ef7a5fd0299884221d1039b43b1287a317a084304d168687168706069600be0706803689b689847014668680368d3f82cc00022029be047012386f8393019487cf7e7fb284603685b689847a2e715487cf7dffb284603685b689847206841461ef711febde8ff8108b5fff754ff0e4b2246242128462ef7bcf808bd2420fff70dfffff71aff012801d04ff743b828464ff7abff4ff747b800bf6c6976657377617060140020f022002060a51c087661724c6f63616c00000000', 'P46 LIVE (the live loop: copy or swap), RD20, VARLOC, literals and string');
+export const ROM_CODE = Object.freeze({ kc2: Object.freeze([KC_P42]), kc3: Object.freeze([KC_P42, KC_P44, KC_P46]) });
+
+/** The version each build reports (its compiled string) and is offered as; every other build says 0.53.8. */
+export const FW_VERSIONS = Object.freeze({ kc3: '0.55.3' });
+export const buildVersion = (build) => (build && FW_VERSIONS[build]) || STOCK.version;
+const VERSION_RE = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
+/** A version the remote reads right: three numbers, each 0..127 (it keeps them as int8). */
+export const goodVersion = (v) => { const m = VERSION_RE.exec(String(v ?? '')); return !!m && m.slice(1).every((n) => +n <= 127); };
+/** The manifest with only the text of <v> changed to `v` (upstream's manifestWithVersion: refused unless everything
+ *  else reads back unchanged; an empty <rec> and <git> stay empty). */
+export function manifestWithVersion(xml, v) {
+  if (!goodVersion(v)) refuse(`bad manifest version ${v}`);
+  const m = parseManifest(xml);
+  if (m.v === v) return xml;
+  const tag = `<v>${m.v}</v>`, at = xml.indexOf(tag);
+  if (at < 0 || xml.indexOf('<v>', at + 1) >= 0) refuse('no single <v> element');
+  const out = xml.slice(0, at) + `<v>${v}</v>` + xml.slice(at + tag.length);
+  const o = parseManifest(out);
+  if (o.v !== v || o.f !== m.f || o.r !== m.r || o.b !== m.b || o.crc !== m.crc || o.rcrc !== STOCK.recovery.crc || o.bcrc !== STOCK.bootloader.crc) refuse('manifest with version does not read back right');
+  return out;
+}
 
 export class FwRefused extends Error {}
 const refuse = (why) => { throw new FwRefused(why); };
@@ -238,7 +273,7 @@ const DIR = new URL('../data/', import.meta.url);
  *  data/firmware/v5 (v4 plus the Wi-Fi LOW_LATENCY policy), `v3w` = data/firmware/v3w (v3 plus the same), `v6` =
  *  data/firmware/v6 (v5 with three more glyphs in ico28: sofa, lbpause, lbrestore). Anything
  *  else, or no file: off. Returns the folder under data/firmware/ to serve from, or null. */
-export const FW_BUILDS = { on: 'poc', v2: 'v2', v3: 'v3', v4: 'v4', v5: 'v5', v3w: 'v3w', v6: 'v6', kc1: 'kc1', kc2: 'kc2' };
+export const FW_BUILDS = { on: 'poc', v2: 'v2', v3: 'v3', v4: 'v4', v5: 'v5', v3w: 'v3w', v6: 'v6', kc1: 'kc1', kc2: 'kc2', kc3: 'kc3' };
 export function fwPatchWhich(file = new URL('brain/fw-patch', DIR)) {
   try { const w = readFileSync(file, 'utf8').trim(); return Object.hasOwn(FW_BUILDS, w) ? FW_BUILDS[w] : null; } catch { return null; }
 }

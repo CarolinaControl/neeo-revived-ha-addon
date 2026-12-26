@@ -25,6 +25,11 @@ export NEEO_PROTECT_USER="$(jq -r '.protect_user // ""' $O)"
 export NEEO_PROTECT_PASSWORD="$(jq -r '.protect_password // ""' $O)"
 export NEEO_PROTECT_FINGERPRINT="$(jq -r '.protect_fingerprint // ""' $O)"
 echo "[run] UniFi Protect: ${NEEO_PROTECT_HOST:-off} as ${NEEO_PROTECT_USER:-nobody}, password $( [ -n "$NEEO_PROTECT_PASSWORD" ] && echo set || echo 'not set' )"
+# Dec 26: a build with its own version (kc3) installs itself on the dock (src/fwself.js) unless this is false
+export NEEO_FW_SELF="$(jq -r 'if .fw_self_install == false then "off" else "on" end' $O)"
+# Dec 26: the look (dark, light, or auto: light while the sun is up) and the weather line on the Rooms screen
+export NEEO_THEME="$(jq -r '.theme // "dark"' $O)"
+export NEEO_HOME_WEATHER="$(jq -r 'if .home_weather == false then "off" else "on" end' $O)"
 echo "[run] Home Assistant devices: '$NEEO_HA_REMOTES'; dock brightness $NEEO_DOCK_BRIGHTNESS, night '$NEEO_DOCK_NIGHT'"
 echo "[run] fonts: $( (fc-list 2>/dev/null | grep -c Geist) || echo none) Geist faces"
 echo "[run] brain $NEEO_BRAIN_IP, public host $NEEO_PUBLIC_HOST, mode $(cat /data/brain/mode)"

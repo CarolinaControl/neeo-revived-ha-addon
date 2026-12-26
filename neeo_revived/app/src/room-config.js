@@ -66,6 +66,10 @@ export const MATRIX = {
 
 // The Security screen (last on the Rooms list): camera stills, two a row, up to 8. A camera opens on its own with a
 // larger picture. Pictures come from Home Assistant's camera snapshots (camera_proxy).
+// POWER held opens a menu (room.js zpower): every room's All Off / Goodnight activity, then these (at most 6): a script,
+// scene, switch or button, { id, name }; the remote's own "Turn off the remote" is always last.
+export const POWER_MENU = [];
+
 export const SECURITY = {
   name: 'Security',
   cameras: [
