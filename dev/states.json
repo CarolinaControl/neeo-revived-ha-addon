@@ -1227,10 +1227,11 @@
    "media_title": "See Her On The Weekend",
    "media_artist": "Andrew McMahon in the Wilderness",
    "media_album_name": "Andrew McMahon In The Wilderness",
-   "entity_picture": "/api/media_player_proxy/media_player.65_samsung_frame_kevin?token=x&cache=1",
+   "entity_picture": "http://10.0.1.77:8095/imageproxy/abc?size=512&fmt=jpg",
    "volume_level": 0.35,
    "is_volume_muted": false,
-   "app_id": "music_assistant"
+   "app_id": "music_assistant",
+   "entity_picture_local": "/api/media_player_proxy/media_player.65_samsung_frame_kevin?token=x&cache=1"
   }
  }
 }

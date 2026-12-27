@@ -28,7 +28,7 @@ import { liveUrl, liveKeep, liveIdleMs, liveSize } from './live.js';
 import { dockAttrs, dockKey } from './dock.js';
 import { feedFor } from './hasensors.js';
 
-export const GUI_LAYOUT = 270; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 271; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -374,13 +374,18 @@ function itemRow(x, y, w, h, it, click) {
     + ` backgroundColor="${A(c.surface)}" activeBackgroundColor="${A(c.lit)}" edgeRadius="14"/>`;
 }
 def('zmusic', {
-  title: 'Music', parent: 'zapps', room: null, keys: MU_KEYS(),
+  title: 'Music', parent: 'zapps', room: null,
+  // Dec 26: on this screen LEFT / RIGHT change the song and OK plays or pauses (the lists keep the D-pad for moving)
+  keys: { ...MU_KEYS(), LEFT: { p: TA('zzmu.tp.media_previous_track') }, RIGHT: { p: TA('zzmu.tp.media_next_track') }, OK: { p: TA('zzmu.tp.media_play_pause') } },
   body() {
     const sp = MUSIC_SPEAKER(), s = st(sp), out = [];
-    const title = at(sp, 'media_title'), artist = at(sp, 'media_artist'), album = at(sp, 'media_album_name'), pic = at(sp, 'entity_picture');
+    // the cover through Home Assistant: a Music Assistant player's entity_picture is MA's own address, its
+    // entity_picture_local the /api/media_player_proxy/ copy (seen 26 Dec on the Frame)
+    const title = at(sp, 'media_title'), artist = at(sp, 'media_artist'), album = at(sp, 'media_album_name');
+    const pic = [at(sp, 'entity_picture_local'), at(sp, 'entity_picture')].find((u) => typeof u === 'string' && u.startsWith('/api/media_player_proxy/'));
     const playing = s === 'playing', has = title && ['playing', 'paused', 'buffering'].includes(s);
     const A0 = 150, tx = P + A0 + 16, tw = W - P - tx;
-    if (has && typeof pic === 'string' && pic.startsWith('/api/media_player_proxy/')) out.push(artPic(P, 8, A0, A0, `hapic:${pic}`, title, TA('zzmu.tp.media_play_pause')));
+    if (has && pic) out.push(artPic(P, 8, A0, A0, `hapic:${pic}`, title, TA('zzmu.tp.media_play_pause')));
     else out.push(btn(P, 8, A0, A0, '', TA('zzmu.tp.media_play_pause'), { dim: true }));
     if (has) {
       out.push(text(tx, 14, tw, 60, title, { font: 'normal', color: c.ink0 }));
@@ -393,7 +398,7 @@ def('zmusic', {
     out.push(text(P, 290, W - 2 * P, 30, 'Library', { font: 'normal', color: c.ink0 }));
     const [g] = grid(326, 72, MUSIC_CATS.map((m) => ({ label: m.name, click: GO(`zmusic_${m.key}`, 1) })), 2, 10);
     out.push(g);
-    out.push(text(P, H - 40, W - 2 * P, 24, 'VOL / MUTE: the speaker', { color: c.ink2 }));
+    out.push(text(P, H - 40, W - 2 * P, 24, 'LEFT / RIGHT: song - OK: play / pause - VOL / MUTE: the speaker', { color: c.ink2 }));
     return out.join('');
   }
 });

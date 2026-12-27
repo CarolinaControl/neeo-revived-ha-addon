@@ -455,6 +455,9 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
           room.asRemote(B3, () => room.uiAction('zzmu.next.playlists'));
           if (!/2 \/ 2/.test(room.asRemote(B3, () => room.screenContent('zmusic_playlists')))) fail('music: Next did not page');
           const np = room.asRemote(B3, () => room.screenContent('zmusic'));
+          if (!/<button image="neeo\/c\//.test(np)) fail('music: no cover on now playing (entity_picture_local)');
+          { const g2 = room.asRemote(B3, () => { brain.buildOursGui(FAKE, B3); return brain.buildOursGui(FAKE, B3); }); const scr = /<screen[^>]*id="zmusic"[\s\S]*?<\/screen>/.exec(g2)?.[0] ?? '';
+            if (!/zzmu\.tp\.media_next_track/.test(scr) || !/zzmu\.tp\.media_play_pause/.test(scr)) fail('music: LEFT / RIGHT / OK keys missing on zmusic'); }
           if (!/See Her On The Weekend/.test(np) || !/volume 35%/.test(np) || !/zmusic_albums/.test(np) || !/text="Pause"/.test(np)) fail(`music: now playing is wrong: ${np.slice(0, 300)}`);
           console.log('Music: Apps has Music; now playing on the speaker; library lists from Home Assistant (unnamed items left out, 7 a page); covers allowed');
         } finally { ha.send = realSend; }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.60 (2026-12-26)
+
+- Music: the cover of the song playing shows (Music Assistant players keep Home Assistant's copy of it in
+  `entity_picture_local`).
+- Music: on the Music screen, LEFT / RIGHT go to the previous / next song and OK plays or pauses.
+
 ## 0.8.59 (2026-12-26)
 
 - Apps > Music: what plays on the Samsung The Frame 65 (cover, track, artist, album), previous / play-pause / next,
