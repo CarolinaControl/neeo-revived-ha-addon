@@ -1,8 +1,9 @@
 # NEEO Revived
 
-Serves the NEEO remote its own screens from Home Assistant: rooms, TVs, lights, shades, climate, cameras, laundry and
-3D printers. The NEEO Brain
-stays on the network for pairing; the remote talks to this add-on.
+Serves the NEEO remote its own screens from Home Assistant: rooms, TVs, lights, shades, climate, laundry and 3D
+printers, and under **Apps / Settings** the cameras (Security), Music Assistant, the house's sensors
+(Sensors), a car (Tesla) and the remote's own Settings. The NEEO Brain stays on the network for pairing; the remote
+talks to this add-on.
 
 Full guide with screenshots: <https://github.com/CarolinaControl/neeo-revived-ha-addon>
 
@@ -36,17 +37,21 @@ Undo: `mode: relay`. Leave entirely: open the address in step 2 with the Brain's
 
 HOME: back one screen · HOME held: Rooms · CH+ / CH−: next / previous room · MENU held: the remote's Settings ·
 VOL / MUTE / POWER: the room's main TV · POWER held: the Power menu (each room's "All off" and "Goodnight"
-activities, the remote's own off) · on a TV screen the arrows, OK, BACK and MENU go to that TV.
+activities, the remote's own off) · on a TV screen the arrows, OK, BACK and MENU go to that TV · on Now playing
+LEFT / RIGHT change the song and OK plays or pauses · on Tesla, unlock and anything that opens takes two presses.
 
 ## Your rooms
 
 The rooms, TVs and entities are in `app/src/room-config.js` in the add-on repository. Fork it, describe your house,
-and add your fork as the add-on repository. See the guide for every field.
+and add your fork as the add-on repository. The same file holds the cameras (`SECURITY`), the Sensors groups
+(`SENSORS`), the car (`TESLA`) and each remote's name on Rooms (`REMOTE_ROOM`, `REMOTE_LABEL`). See the guide for
+every field.
 
 ## When something is off
 
 - **The Brain's own screens are back:** check `brain_ip`, restart the add-on, pair the remote again.
 - **A new remote says it cannot talk to the Brain:** point the remote back at the Brain (step 2 with the Brain's own
   IP last), pair it, let it update and join Wi-Fi, then step 2 with `public_host` again and pair once more.
-- **Avoid using the remote while the add-on restarts or updates.**
+- **A remote says Try again / Change brain:** it woke while the add-on restarted. Press **Try again** once the add-on
+  runs (never Change brain).
 - The log names every action from the remote and every Home Assistant call that failed.

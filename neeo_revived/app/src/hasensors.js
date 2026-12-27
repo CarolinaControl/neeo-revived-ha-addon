@@ -110,6 +110,8 @@ function device(ip, name, pub) {
 /** Dec 26: the build a remote runs (brain.js: fwself.js's record), else its fw_remote word, else fw_build. */
 let firmwareOf = () => null;
 export const setFirmwareOf = (f) => { firmwareOf = f ?? (() => null); };
+/** The build a remote runs, as brain.js knows it (fwself.js), or null. */
+export const runningFirmware = (ip) => firmwareOf(ip);
 const fwDefault = () => { try { const w = readFileSync(new URL('../data/brain/fw-build', import.meta.url), 'utf8').trim(); return w && w !== 'off' ? w : 'stock'; } catch { return 'stock'; } };
 
 // ── the publisher (one broker connection for every remote) ────────────────────────────────────────────────────────

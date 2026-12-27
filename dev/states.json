@@ -1,5 +1,5 @@
 {
- "_note": "Snapshot of the rooms' entities from Home Assistant, 2026-12-18 18:20 (used by dev/check.mjs only); Dec 22: laundry and 3D printer entities with example values (a washer and a printer busy); Dec 26: a weather entity (the Rooms screen's weather line, the docked screen); Dec 26: the Music Assistant speaker media_player.65_samsung_frame_kevin (Music under Apps)",
+ "_note": "Snapshot of the rooms' entities from Home Assistant, 2026-12-18 18:20 (used by dev/check.mjs only); Dec 22: laundry and 3D printer entities with example values (a washer and a printer busy); Dec 26: a weather entity (the Rooms screen's weather line, the docked screen); Dec 26: the Music Assistant speaker media_player.65_samsung_frame_kevin (Music under Apps); Dec 27: the Sensors app entities (tablet-view/sensors); Dec 27: the Tesla app entities (CyberTruck)",
  "media_player.65_frame_tv": {
   "state": "on",
   "attributes": {
@@ -145,17 +145,10 @@
  "climate.nest_learning_thermostat_4th_gen": {
   "state": "cool",
   "attributes": {
-   "hvac_modes": [
-    "off",
-    "heat",
-    "cool",
-    "heat_cool"
-   ],
-   "current_temperature": 70,
-   "temperature": 72,
-   "target_temp_high": null,
-   "target_temp_low": null
-  }
+   "friendly_name": "Nest",
+   "current_temperature": 67
+  },
+  "last_changed": "2026-12-27T05:00:00+00:00"
  },
  "sensor.nest_learning_thermostat_4th_gen_humidity": {
   "state": "48.19",
@@ -854,13 +847,13 @@
  },
  "sensor.kevin_bedroom_purifier_air_quality": {
   "state": "excellent",
-  "attributes": {}
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
  },
  "sensor.kevin_bedroom_purifier_pm2_5": {
   "state": "1",
-  "attributes": {
-   "unit_of_measurement": "μg/m³"
-  }
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
  },
  "sensor.kevin_bedroom_purifier_filter_lifetime": {
   "state": "0",
@@ -870,13 +863,13 @@
  },
  "sensor.upstairs_air_purifier_air_quality": {
   "state": "excellent",
-  "attributes": {}
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
  },
  "sensor.upstairs_air_purifier_pm2_5": {
-  "state": "3",
-  "attributes": {
-   "unit_of_measurement": "μg/m³"
-  }
+  "state": "2",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
  },
  "sensor.upstairs_air_purifier_filter_lifetime": {
   "state": "0",
@@ -905,10 +898,9 @@
   }
  },
  "sensor.kevin_bedroom_samsung_air_purifier_a_vtww_tp2_21_common_fine_dust": {
-  "state": "10",
-  "attributes": {
-   "unit_of_measurement": "μg/m³"
-  }
+  "state": "8",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
  },
  "sensor.kevin_bedroom_samsung_air_purifier_a_vtww_tp2_21_common_super_fine_dust": {
   "state": "5",
@@ -1236,5 +1228,483 @@
    "media_position": 68,
    "media_position_updated_at": "2026-12-26T00:00:00+00:00"
   }
+ },
+ "sensor.door_sensor_front_door_temperature_2": {
+  "state": "72.9",
+  "attributes": {
+   "unit_of_measurement": "°F",
+   "device_class": "temperature"
+  },
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "sensor.door_sensor_back_door_temperature": {
+  "state": "66.2",
+  "attributes": {
+   "unit_of_measurement": "°F",
+   "device_class": "temperature"
+  },
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "sensor.door_sensor_roof_stairs_temperature": {
+  "state": "78.8",
+  "attributes": {
+   "unit_of_measurement": "°F",
+   "device_class": "temperature"
+  },
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "sensor.universal_electronics_inc_urc4460bc0_x_r_temperature": {
+  "state": "64.4",
+  "attributes": {
+   "unit_of_measurement": "°F",
+   "device_class": "temperature"
+  },
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "sensor.door_sensor_kevin_room_temp": {
+  "state": "unavailable",
+  "attributes": {
+   "unit_of_measurement": "°F",
+   "device_class": "temperature"
+  },
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "sensor.universal_electronics_inc_urc4460bc0_x_r_temperature_2": {
+  "state": "68.0",
+  "attributes": {
+   "unit_of_measurement": "°F",
+   "device_class": "temperature"
+  },
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "binary_sensor.ratgdo1_dry_contact_open": {
+  "state": "off",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "binary_sensor.door_sensor_front_door": {
+  "state": "off",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "binary_sensor.door_sensor_back_door_ias_zone": {
+  "state": "on",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "binary_sensor.door_sensor_roof_stairs_ias_zone": {
+  "state": "off",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "binary_sensor.door_sensor_laundry": {
+  "state": "off",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "binary_sensor.door_sensor_kevin_room_ias": {
+  "state": "unavailable",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "binary_sensor.universal_electronics_inc_urc4460bc0_x_r_iaszone": {
+  "state": "on",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "binary_sensor.switch_half_bath_fan_motion_detection": {
+  "state": "off",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "binary_sensor.switch_kevinclosetlight_motion_detection": {
+  "state": "off",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "binary_sensor.in_wall_motion_dimmer_500s_motion_detection": {
+  "state": "off",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "binary_sensor.leak_sensor_downstairs_bathroom_iaszone": {
+  "state": "off",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "binary_sensor.leak_sensor_kitchen_iaszone": {
+  "state": "off",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "binary_sensor.leak_sensor_laundry_iaszone": {
+  "state": "off",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "binary_sensor.leak_sensor_kitchen_sink_iaszone": {
+  "state": "off",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "binary_sensor.leak_sensor_kevin_toilet_iaszone": {
+  "state": "off",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "binary_sensor.leak_sensor_kevin_sink_iaszone": {
+  "state": "off",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "binary_sensor.living_room_presence_multi_sensor_fp300_occupancy": {
+  "state": "on",
+  "attributes": {
+   "device_class": "occupancy"
+  },
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "binary_sensor.hue_outdoor_motion_sensor_1_motion": {
+  "state": "off",
+  "attributes": {
+   "device_class": "motion"
+  },
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "sensor.living_room_presence_multi_sensor_fp300_temperature": {
+  "state": "71.6",
+  "attributes": {
+   "unit_of_measurement": "°F"
+  },
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "sensor.living_room_presence_multi_sensor_fp300_humidity": {
+  "state": "47.5",
+  "attributes": {
+   "unit_of_measurement": "%"
+  },
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "sensor.temp_sensor_kevin_shower_humidity": {
+  "state": "57.6",
+  "attributes": {
+   "unit_of_measurement": "%"
+  },
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "sensor.temp_sensor_downstairs_server_rack_humidity": {
+  "state": "32.4",
+  "attributes": {
+   "unit_of_measurement": "%"
+  },
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "sensor.temp_sensor_attic_server_rack_humidity": {
+  "state": "25.0",
+  "attributes": {
+   "unit_of_measurement": "%"
+  },
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "sensor.temp_sensor_garage_server_rack_humidity": {
+  "state": "59.9",
+  "attributes": {
+   "unit_of_measurement": "%"
+  },
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "sensor.up_air_quality_temperature": {
+  "state": "78.2",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "sensor.up_air_quality_temperature_2": {
+  "state": "70.1",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "sensor.up_air_quality_humidity": {
+  "state": "38.2",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "sensor.up_air_quality_humidity_2": {
+  "state": "45",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "sensor.up_air_quality_pm2_5": {
+  "state": "0.3",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "sensor.up_air_quality_carbon_dioxide": {
+  "state": "1051",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "sensor.up_air_quality_voc_index": {
+  "state": "117",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "sensor.up_air_quality_pm2_5_2": {
+  "state": "0.6",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "sensor.up_air_quality_carbon_dioxide_2": {
+  "state": "642",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "sensor.up_air_quality_voc_index_2": {
+  "state": "115",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "sensor.first_air_quality_monitor_pm2_5": {
+  "state": "1.0",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "sensor.first_air_quality_monitor_carbon_monoxide": {
+  "state": "1.0",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "sensor.first_air_quality_monitor_volatile_organic_compounds_index": {
+  "state": "5.0",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "sensor.battery_level_2": {
+  "state": "60.004",
+  "attributes": {
+   "unit_of_measurement": "%"
+  },
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "sensor.charging_2": {
+  "state": "charging",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "sensor.charger_power_2": {
+  "state": "11.5",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "sensor.time_to_full_charge_2": {
+  "state": "2099-12-27T09:42:31+00:00",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "sensor.charge_energy_added_2": {
+  "state": "0",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "sensor.charger_voltage_2": {
+  "state": "238.92",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "sensor.charger_current_2": {
+  "state": "48",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "binary_sensor.charge_cable_2": {
+  "state": "on",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "number.charge_limit_2": {
+  "state": "80",
+  "attributes": {
+   "min": 50,
+   "max": 100,
+   "step": 1
+  },
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "number.charge_current_2": {
+  "state": "48",
+  "attributes": {
+   "min": 0,
+   "max": 48,
+   "step": 1
+  },
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "switch.charge_2": {
+  "state": "on",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "lock.lock_2": {
+  "state": "locked",
+  "attributes": {
+   "friendly_name": "CyberTruck Lock"
+  },
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "climate.climate_2": {
+  "state": "off",
+  "attributes": {
+   "temperature": 70.5,
+   "min_temp": 59,
+   "max_temp": 82.5,
+   "preset_mode": "off",
+   "preset_modes": [
+    "off",
+    "keep",
+    "dog",
+    "camp"
+   ]
+  },
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "sensor.inside_temperature_2": {
+  "state": "59.36",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "sensor.outside_temperature_2": {
+  "state": "54.5",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "switch.sentry_mode_2": {
+  "state": "on",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "switch.defrost_2": {
+  "state": "off",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "cover.frunk_2": {
+  "state": "closed",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "cover.garage_cybertruck_tonneau": {
+  "state": "closed",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "cover.charge_port_door_2": {
+  "state": "open",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "cover.windows_2": {
+  "state": "closed",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "button.flash_lights_2": {
+  "state": "unknown",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "button.honk_horn_2": {
+  "state": "unknown",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "binary_sensor.teslemetry_status_2": {
+  "state": "on",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "binary_sensor.cybertruck_located_at_home": {
+  "state": "on",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "select.seat_heater_front_left_2": {
+  "state": "off",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "select.seat_heater_front_right_2": {
+  "state": "off",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "select.steering_wheel_heater_2": {
+  "state": "off",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "select.garage_cybertruck_seat_cooler_front_left": {
+  "state": "off",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "select.garage_cybertruck_seat_cooler_front_right": {
+  "state": "off",
+  "attributes": {},
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "binary_sensor.front_driver_door_2": {
+  "state": "off",
+  "attributes": {
+   "friendly_name": "CyberTruck Front Driver Door"
+  },
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "binary_sensor.front_passenger_door_2": {
+  "state": "off",
+  "attributes": {
+   "friendly_name": "CyberTruck Front Passenger Door"
+  },
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "binary_sensor.rear_driver_door_2": {
+  "state": "off",
+  "attributes": {
+   "friendly_name": "CyberTruck Rear Driver Door"
+  },
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "binary_sensor.rear_passenger_door_2": {
+  "state": "off",
+  "attributes": {
+   "friendly_name": "CyberTruck Rear Passenger Door"
+  },
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "binary_sensor.front_driver_window_2": {
+  "state": "off",
+  "attributes": {
+   "friendly_name": "CyberTruck Front Driver Window"
+  },
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "binary_sensor.front_passenger_window_2": {
+  "state": "off",
+  "attributes": {
+   "friendly_name": "CyberTruck Front Passenger Window"
+  },
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "binary_sensor.rear_driver_window_2": {
+  "state": "off",
+  "attributes": {
+   "friendly_name": "CyberTruck Rear Driver Window"
+  },
+  "last_changed": "2026-12-27T05:00:00+00:00"
+ },
+ "binary_sensor.rear_passenger_window_2": {
+  "state": "off",
+  "attributes": {
+   "friendly_name": "CyberTruck Rear Passenger Window"
+  },
+  "last_changed": "2026-12-27T05:00:00+00:00"
  }
 }

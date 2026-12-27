@@ -70,6 +70,76 @@ export const MATRIX = {
 // scene, switch or button, { id, name }; the remote's own "Turn off the remote" is always last.
 export const POWER_MENU = [];
 
+// Apps > Tesla (Dec 27): one car (Teslemetry). Unlock, the frunk, the tonneau, the charge port and the vents take a
+// second press within 6 s.
+export const TESLA = { name: 'CyberTruck', ids: {
+  battery: 'sensor.battery_level_2', charging: 'sensor.charging_2', power: 'sensor.charger_power_2', full: 'sensor.time_to_full_charge_2',
+  added: 'sensor.charge_energy_added_2', volts: 'sensor.charger_voltage_2', amps: 'sensor.charger_current_2', cable: 'binary_sensor.charge_cable_2',
+  limit: 'number.charge_limit_2', current: 'number.charge_current_2', charge: 'switch.charge_2',
+  lock: 'lock.lock_2', climate: 'climate.climate_2', inside: 'sensor.inside_temperature_2', outside: 'sensor.outside_temperature_2',
+  sentry: 'switch.sentry_mode_2', defrost: 'switch.defrost_2', frunk: 'cover.frunk_2', tonneau: 'cover.garage_cybertruck_tonneau',
+  port: 'cover.charge_port_door_2', vents: 'cover.windows_2', flash: 'button.flash_lights_2', honk: 'button.honk_horn_2', online: 'binary_sensor.teslemetry_status_2',
+  home: 'binary_sensor.cybertruck_located_at_home',
+  seatL: 'select.seat_heater_front_left_2', seatR: 'select.seat_heater_front_right_2', wheel: 'select.steering_wheel_heater_2',
+  coolL: 'select.garage_cybertruck_seat_cooler_front_left', coolR: 'select.garage_cybertruck_seat_cooler_front_right',
+  doors: ['binary_sensor.front_driver_door_2', 'binary_sensor.front_passenger_door_2', 'binary_sensor.rear_driver_door_2', 'binary_sensor.rear_passenger_door_2'],
+  windows: ['binary_sensor.front_driver_window_2', 'binary_sensor.front_passenger_window_2', 'binary_sensor.rear_driver_window_2', 'binary_sensor.rear_passenger_window_2']
+} };
+
+// Apps > Sensors (Dec 27): the tablet dashboard's Sensors view (tablet-view/sensors), in four groups. kind: temp (a
+// temperature sensor, or a climate's current temperature), humidity, air (air quality: a place's pm25, co2, co, voc
+// and word sensors, graded Good / Moderate / Poor by the worst), door (on = open), occupancy, leak (on = wet).
+// Occupancy is by area: each line is a place with every motion / presence sensor in it (ids); the place is occupied
+// while any of them is on. room = the remote's room it belongs to (ROOMS key), for when rooms show it themselves.
+// To add a sensor: put its id in the place's ids, or add a place.
+export const SENSORS = { name: 'Sensors', groups: [
+  { key: 'temps', name: 'Temperatures', kind: 'temp', items: [
+    { id: 'sensor.living_room_presence_multi_sensor_fp300_temperature', name: 'Living Room' },
+    { id: 'sensor.up_air_quality_temperature', name: 'Upstairs' },
+    { id: 'sensor.up_air_quality_temperature_2', name: 'Downstairs' },
+    { id: 'sensor.door_sensor_front_door_temperature_2', name: 'Front Door' },
+    { id: 'sensor.door_sensor_back_door_temperature', name: 'Back Door' },
+    { id: 'sensor.door_sensor_roof_stairs_temperature', name: 'Roof Stairs' },
+    { id: 'sensor.universal_electronics_inc_urc4460bc0_x_r_temperature', name: 'Laundry Room' },
+    { id: 'sensor.door_sensor_kevin_room_temp', name: "Kevin's Room" },
+    { id: 'sensor.universal_electronics_inc_urc4460bc0_x_r_temperature_2', name: "Kevin's Bathroom" }] },
+  { key: 'humidity', name: 'Humidity', kind: 'humidity', items: [
+    { id: 'sensor.living_room_presence_multi_sensor_fp300_humidity', name: 'Living Room' },
+    { id: 'sensor.temp_sensor_kevin_shower_humidity', name: "Kevin's Bathroom" },
+    { id: 'sensor.up_air_quality_humidity', name: 'Upstairs' },
+    { id: 'sensor.up_air_quality_humidity_2', name: 'Downstairs' },
+    { id: 'sensor.temp_sensor_downstairs_server_rack_humidity', name: 'Downstairs Server Closet' },
+    { id: 'sensor.temp_sensor_attic_server_rack_humidity', name: 'Attic Server Closet' },
+    { id: 'sensor.temp_sensor_garage_server_rack_humidity', name: 'Garage Server Closet' }] },
+  { key: 'air', name: 'Air Quality', kind: 'air', items: [
+    { name: 'Upstairs', pm25: 'sensor.up_air_quality_pm2_5', co2: 'sensor.up_air_quality_carbon_dioxide', voc: 'sensor.up_air_quality_voc_index' },
+    { name: 'Downstairs', pm25: 'sensor.up_air_quality_pm2_5_2', co2: 'sensor.up_air_quality_carbon_dioxide_2', voc: 'sensor.up_air_quality_voc_index_2' },
+    { name: 'Rooftop Stairs', pm25: 'sensor.first_air_quality_monitor_pm2_5', co: 'sensor.first_air_quality_monitor_carbon_monoxide', voc: 'sensor.first_air_quality_monitor_volatile_organic_compounds_index' },
+    { name: 'Living Room Purifier', pm25: 'sensor.kevin_bedroom_samsung_air_purifier_a_vtww_tp2_21_common_fine_dust' },
+    { name: "Kevin's Room Purifier", pm25: 'sensor.kevin_bedroom_purifier_pm2_5', word: 'sensor.kevin_bedroom_purifier_air_quality' },
+    { name: 'Upstairs Purifier', pm25: 'sensor.upstairs_air_purifier_pm2_5', word: 'sensor.upstairs_air_purifier_air_quality' }] },
+  { key: 'doors', name: 'Doors', kind: 'door', items: [
+    { id: 'binary_sensor.ratgdo1_dry_contact_open', name: 'Garage' },
+    { id: 'binary_sensor.door_sensor_front_door', name: 'Front Door' },
+    { id: 'binary_sensor.door_sensor_back_door_ias_zone', name: 'Back Door' },
+    { id: 'binary_sensor.door_sensor_roof_stairs_ias_zone', name: 'Roof Stairs' },
+    { id: 'binary_sensor.door_sensor_laundry', name: 'Laundry Room' },
+    { id: 'binary_sensor.door_sensor_kevin_room_ias', name: "Kevin's Room" },
+    { id: 'binary_sensor.universal_electronics_inc_urc4460bc0_x_r_iaszone', name: "Kevin's Bathroom" }] },
+  { key: 'occupancy', name: 'Occupancy', kind: 'occupancy', items: [
+    { name: 'Living Room', room: 'living', ids: ['binary_sensor.living_room_presence_multi_sensor_fp300_occupancy'] },
+    { name: "Kevin's Room", room: 'kevin', ids: ['binary_sensor.switch_kevinclosetlight_motion_detection', 'binary_sensor.in_wall_motion_dimmer_500s_motion_detection'] },
+    { name: 'Half Bath', ids: ['binary_sensor.switch_half_bath_fan_motion_detection'] },
+    { name: 'Driveway', ids: ['binary_sensor.hue_outdoor_motion_sensor_1_motion'] }] },
+  { key: 'leaks', name: 'Leaks', kind: 'leak', items: [
+    { id: 'binary_sensor.leak_sensor_downstairs_bathroom_iaszone', name: 'Downstairs Bathroom' },
+    { id: 'binary_sensor.leak_sensor_kitchen_iaszone', name: 'Kitchen' },
+    { id: 'binary_sensor.leak_sensor_laundry_iaszone', name: 'Laundry' },
+    { id: 'binary_sensor.leak_sensor_kitchen_sink_iaszone', name: 'Kitchen Sink' },
+    { id: 'binary_sensor.leak_sensor_kevin_toilet_iaszone', name: "Kevin's Toilet" },
+    { id: 'binary_sensor.leak_sensor_kevin_sink_iaszone', name: "Kevin's Sink" }] }
+] };
+
 // Each remote's own room (by its reserved address): its name on top of the Rooms screen, beside the weather.
 // A remote not listed shows the weather alone.
 export const REMOTE_ROOM = { '10.0.1.103': 'kevin', '10.0.1.104': 'living', '10.0.1.105': 'kitchen', '10.0.1.106': 'rooftop' };

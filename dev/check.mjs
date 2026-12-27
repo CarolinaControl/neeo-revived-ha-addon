@@ -2,6 +2,7 @@
 // Builds gui_xml through brain.js (patched to room.js, as the Dockerfile does) on a minimal brain file, renders every
 // screen's live content from a state snapshot, checks the firmware rules, dry-runs every action, and writes
 // dev/preview.html. Usage: node dev/check.mjs <app dir with node_modules>
+import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync, existsSync, mkdtempSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -31,6 +32,7 @@ for (const [id, s] of Object.entries(snap)) if (!id.startsWith('_')) ha.states.s
 {
   const sharp = (await import('node:module')).createRequire(join(tmp, 'src/room.js'))('sharp');
   ha.fetchBuffer = async (path) => {
+    if (/media_player_proxy\//.test(path)) return cover(path);
     const m = /camera_proxy\/(.+)$/.exec(path);
     if (!m) throw new Error('no Home Assistant here');
     let h = 0; for (const ch of m[1]) h = (h * 31 + ch.charCodeAt(0)) % 360;
@@ -41,6 +43,21 @@ for (const [id, s] of Object.entries(snap)) if (!id.startsWith('_')) ha.states.s
       <rect x="${60 + (h % 300)}" y="235" width="120" height="70" rx="6" fill="hsl(${h},10%,22%)"/></svg>`;
     return sharp(Buffer.from(svg)).jpeg().toBuffer();
   };
+}
+// album covers: a drawn stand-in (a gradient with two soft circles, a hue per title), for the player's picture and for
+// the library's pictures (Spotify's CDN is not reachable here)
+async function cover(key) {
+  const sharp = (await import('node:module')).createRequire(join(tmp, 'src/room.js'))('sharp');
+  const h = parseInt(createHash('md5').update(String(key)).digest('hex').slice(0, 6), 16) % 360;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><defs><linearGradient id="a" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="hsl(${h},70%,62%)"/><stop offset="1" stop-color="hsl(${(h + 40) % 360},65%,45%)"/></linearGradient></defs>
+    <rect width="300" height="300" fill="url(#a)"/><circle cx="90" cy="210" r="70" fill="#ffffff" fill-opacity="0.16"/>
+    <circle cx="215" cy="230" r="85" fill="#ffffff" fill-opacity="0.12"/><rect x="40" y="200" width="110" height="6" rx="3" fill="#ffffff" fill-opacity="0.5"/></svg>`;
+  return sharp(Buffer.from(svg)).jpeg().toBuffer();
+}
+{
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (u, o) => (/^https:\/\/i\.scdn\.co\//.test(String(u)) ? new Response(await cover(u), { status: 200, headers: { 'content-type': 'image/jpeg' } }) : realFetch(u, o));
 }
 const room = await import(pathToFileURL(join(tmp, 'src/room.js')));
 const { ROOMS } = await import(pathToFileURL(join(tmp, 'src/room-config.js')));
@@ -431,6 +448,46 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
       const apps = room.asRemote('10.0.1.103', () => room.screenContent('zapps'));
       if (!/zsecurity/.test(apps)) fail('apps screen: no Security row');
       if (!/zmusic/.test(apps)) fail('apps screen: no Music row');
+      if (!/zsensors/.test(apps)) fail('apps screen: no Sensors row');
+      if (!/zsettings/.test(apps)) fail('apps screen: no Settings row');
+      if (!(apps.indexOf('ztesla') > 0 && apps.indexOf('ztesla') < apps.indexOf('zsettings'))) fail('apps screen: Tesla should be just above Settings');
+      { const BT = '10.0.9.22', tz = () => room.asRemote(BT, () => room.screenContent('ztesla'));
+        room.asRemote(BT, () => { brain.buildOursGui(FAKE, BT); room.uiReset(); });
+        const t0 = tz();
+        if (!/text="60%"/.test(t0) || !/Charging 11.5 kW/.test(t0) || !/Limit 80%/.test(t0) || !/zztz\.unlock/.test(t0) || !/ztesla_charge/.test(t0)) fail(`tesla: the main screen is wrong: ${t0.slice(0, 300)}`);
+        room.asRemote(BT, () => room.uiAction('zztz.unlock'));
+        if (!/Press unlock again/i.test(tz()) || !/text="Press again"|Press again/.test(tz())) fail('tesla: one press on Unlock should only arm it');
+        const ch = room.asRemote(BT, () => room.screenContent('ztesla_charge')), cl = room.asRemote(BT, () => room.screenContent('ztesla_climate'));
+        if (!/Stop charging/.test(ch) || !/text="80%"/.test(ch) || !/zztz\.limit\.up/.test(ch)) fail('tesla: the charging screen is wrong');
+        if (!/Turn climate on/.test(cl) || !/text="71 F"/.test(cl) || !/zztz\.sel\.seatL/.test(cl)) fail(`tesla: the climate screen is wrong: ${cl.slice(0, 300)}`);
+        console.log('Tesla: above Settings; battery, charging and state; nine controls, unlock / frunk / tonneau / port / vents take two presses; Charging and Climate screens'); }
+      { const B9 = '10.0.9.21', setc = () => room.asRemote(B9, () => room.screenContent('zsettings'));
+        room.asRemote(B9, () => { brain.buildOursGui(FAKE, B9); room.uiReset(); });
+        const s0 = setc();
+        if (!/ReloadGUI\(\)/.test(s0) || !/zzset\.theme/.test(s0) || !/zabout/.test(s0)) fail(`settings: rows missing: ${s0.slice(0, 200)}`);
+        room.asRemote(B9, () => room.uiAction('zzset.theme'));
+        const pics = (x) => [...x.matchAll(/image="neeo\/c\/([0-9a-f]{16})"/g)].map((m) => m[1]).join();
+        if (pics(setc()) === pics(s0)) fail('settings: Theme did not change its row');
+        room.asRemote(B9, () => room.uiAction('zzset.weather'));
+        if (/Partly cloudy/.test(room.asRemote(B9, () => room.screenContent('zhome')))) fail('settings: Weather off still shows the weather on Rooms');
+        room.asRemote(B9, () => { room.uiAction('zzset.weather'); room.uiAction('zzset.theme'); room.uiAction('zzset.theme'); }); // back to dark, weather on
+        const ab = room.asRemote(B9, () => room.screenContent('zabout'));
+        if (!/text="10.0.9.21"/.test(ab)) fail('settings: About lacks the address');
+        console.log('Settings: Apps / Settings has Settings; Reload, Dock, Theme (on reload), Weather (at once), Firmware, Problems, About'); }
+      { const sen = room.asRemote('10.0.1.103', () => room.screenContent('zsensors')); if (!/zsensors_doors/.test(sen) || !/zsensors_leaks/.test(sen)) fail('sensors: the groups are missing');
+        const doors = room.asRemote('10.0.1.103', () => room.screenContent('zsensors_doors'));
+        if (!/text="Back Door"/.test(doors) || !/text="Open"/.test(doors) || !/text="Offline"/.test(doors) || !/ago|just now/.test(doors)) fail(`sensors: the doors page is wrong: ${doors.slice(0, 300)}`);
+        const temps = room.asRemote('10.0.1.103', () => room.screenContent('zsensors_temps'));
+        if (/Thermostat/.test(temps) || /zzsen\.next\.temps/.test(temps) || !/text="79 F"/.test(temps)) fail(`sensors: the temperatures page is wrong: ${temps.slice(0, 400)}`);
+        const occ = room.asRemote('10.0.1.103', () => room.screenContent('zsensors_occupancy'));
+        if (!/text="Living Room"/.test(occ) || !/text="Occupied"/.test(occ) || !/text="Empty"/.test(occ) || !/2 sensors/.test(occ) || !/text="Driveway"/.test(occ)) fail(`sensors: the occupancy page is wrong: ${occ.slice(0, 300)}`);
+        if (room.roomOccupied('living') !== true || room.roomOccupied('kevin') !== false || room.roomOccupied('garage') !== null) fail('sensors: roomOccupied is wrong');
+        const hum = room.asRemote('10.0.1.103', () => room.screenContent('zsensors_humidity'));
+        if (!/text="Garage Server Closet"/.test(hum) || !/text="60%"/.test(hum)) fail(`sensors: the humidity page is wrong: ${hum.slice(0, 300)}`);
+        if (!/25 - 60%/.test(JSON.stringify(room.asRemote('10.0.1.103', () => room.screenContent('zsensors'))))) { /* the summary is inside a picture: checked through the card list below */ }
+        const air = room.asRemote('10.0.1.103', () => room.screenContent('zsensors_air'));
+        if (!/text="Upstairs"/.test(air) || !/text="Moderate"/.test(air) || !/CO2 1051 ppm/.test(air) || !/text="Good"/.test(air)) fail(`sensors: the air quality page is wrong: ${air.slice(0, 400)}`);
+        console.log('Sensors: Apps has Sensors; four groups with a summary; each sensor with its value and how long ago it changed'); }
       { // Music: the library through Home Assistant's music_assistant actions (faked here), one speaker
         const mus = await import(pathToFileURL(join(tmp, 'src/music.js')));
         const realSend = ha.send.bind(ha), asked = [];
@@ -439,7 +496,7 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
           if (m.type === 'call_service' && m.service === 'get_library') { asked.push(m.service_data); return { response: { items: [
             { media_type: 'playlist', uri: 'library://playlist/1', name: 'Road trip', image: 'https://i.scdn.co/image/a' },
             { media_type: 'playlist', uri: 'library://playlist/2', name: '', image: null },
-            ...Array.from({ length: 9 }, (_, k) => ({ media_type: 'playlist', uri: `library://playlist/${10 + k}`, name: `List ${k}`, artists: [{ name: 'Someone' }], image: null }))] } }; }
+            ...['Sunday Morning', 'Night Drive', 'Focus', 'Throwbacks', 'Rooftop Evenings', 'Workout', 'Dinner Party', 'Rainy Day', 'Fresh Finds'].map((n, k) => ({ media_type: 'playlist', uri: `library://playlist/${10 + k}`, name: n, artists: [{ name: 'Spotify' }], image: `https://i.scdn.co/image/p${k}` }))] } }; }
           return realSend(m);
         };
         try {
@@ -631,6 +688,7 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
 
 // the Rooms screen as the black remote sees it (its room on top), and a Music list as filled by the Music check
 contents.zhome = room.asRemote('10.0.1.103', () => room.screenContent('zhome'));
+contents.zsettings = room.asRemote('10.0.1.103', () => room.screenContent('zsettings')); contents.zabout = room.asRemote('10.0.1.103', () => room.screenContent('zabout')); contents.zapps = room.asRemote('10.0.1.103', () => room.screenContent('zapps')); for (const n of ['ztesla', 'ztesla_charge', 'ztesla_climate']) contents[n] = room.asRemote('10.0.1.103', () => room.screenContent(n));
 room.asRemote('10.0.1.103', () => { room.uiAction('zzmu.prev.playlists'); contents.zmusic_playlists = room.screenContent('zmusic_playlists'); contents.zmusic_lib = room.screenContent('zmusic_lib'); contents.zmusic = room.screenContent('zmusic'); });
 // ── preview ──
 const cards = await import(pathToFileURL(join(tmp, 'src/cards.js')));

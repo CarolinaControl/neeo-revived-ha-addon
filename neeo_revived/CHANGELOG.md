@@ -1,5 +1,60 @@
 # Changelog
 
+## 0.8.72 (2026-12-27)
+
+- The car screen is called CyberTruck again on the remote (the README's screenshots show it as Model S).
+
+## 0.8.71 (2026-12-27)
+
+- Apps / Settings: Tesla has a car icon, and its screen is called Model S; Music is called Music Assistant.
+
+## 0.8.70 (2026-12-27)
+
+- README: Apps / Settings, Music, Sensors, Tesla and Settings sections with new screenshots, the patched firmware
+  builds (kc1, kc2, kc3) and the install on the dock, the new options, and the MIT license.
+- Checker: drawn stand-in album covers for the preview.
+
+## 0.8.69 (2026-12-27)
+
+- Apps > Tesla (above Settings), for the CyberTruck: the battery in big numbers with the charge (power, full at,
+  limit) and a bar; locked / sentry / inside and outside temperature / home; what is open; nine controls (lock, climate,
+  sentry, frunk, tonneau, charge port, flash, honk, vent windows). Unlock, frunk, tonneau, charge port and vents take a
+  second press within 6 seconds. Charging: start / stop, the limit (5% a press) and the current (2 A a press), the
+  charge port. Climate: on / off, the temperature, defrost, Keep / Dog / Camp mode, seat heaters and coolers, wheel heat.
+  The entities are `TESLA` in `room-config.js`.
+
+## 0.8.68 (2026-12-27)
+
+- Apps is now "Apps / Settings", with a Settings screen for the remote in hand (after upstream's): Reload; Dock
+  (the docked screen on or off, kc2 / kc3 remotes); Theme (Dark, Light, Auto: this remote only, on its next reload);
+  Weather (the Rooms screen's weather line, this remote only, at once); Firmware (what it runs and what is offered);
+  Problems (a freeze on the dock; OK clears it); About (name, address, serial, firmware, Brain, layout).
+
+## 0.8.67 (2026-12-27)
+
+- Sensors: the thermostat is off the Temperatures page, so its nine sensors fit on one page.
+
+## 0.8.66 (2026-12-27)
+
+- Sensors: the air monitor is called Rooftop Stairs (where it is moving).
+
+## 0.8.65 (2026-12-27)
+
+- Sensors: a Humidity group (Living Room, Kevin's Bathroom, upstairs and downstairs, and the downstairs, attic and
+  garage server closets), and the Living Room, upstairs and downstairs temperatures on the Temperatures page.
+- Sensors: an Air Quality group: the two UniFi air quality sensors (upstairs, downstairs), the rooftop stairs monitor and the
+  three purifiers, each graded Good / Moderate / Poor from its worst reading (PM2.5, CO2, CO, the purifier's own
+  rating), with the readings under it.
+
+## 0.8.64 (2026-12-27)
+
+- Apps > Sensors: the tablet dashboard's Sensors view on the remote. Four groups with a one-line summary each
+  (Temperatures: the range; Doors: which are open; Motion; Leaks: all dry or which is wet), and a page for each group
+  with every sensor's value and how long ago it changed. Open doors and motion in amber, a leak in red, offline in grey.
+  Occupancy is by place (Living Room, Kevin's Room, Half Bath, Driveway): a place is occupied while any of its motion
+  or presence sensors is on, and each place can name the remote's room it belongs to. Long lists get pages.
+  The list is `SENSORS` in `room-config.js`.
+
 ## 0.8.63 (2026-12-27)
 
 - Music: the foot of Now playing names the speaker it plays on (with its volume) instead of the key hints.

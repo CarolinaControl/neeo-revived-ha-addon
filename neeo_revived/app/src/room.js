@@ -22,13 +22,14 @@ import { card, prewarm } from './cards.js';
 import { MUSIC_SPEAKER, MUSIC_CATS, musicList, musicPlay, musicQueue, setMusicLog } from './music.js';
 import { CAMERAS } from './config.js';
 import { ICONS } from './icons.js';
-import { MATRIX, CLIMATES, ROOMS, SECURITY, POWER_MENU, REMOTE_ROOM, REMOTE_LABEL } from './room-config.js';
-import { hasDock, hasLive } from './remotes.js';
+import { MATRIX, CLIMATES, ROOMS, SECURITY, POWER_MENU, REMOTE_ROOM, REMOTE_LABEL, SENSORS, TESLA } from './room-config.js';
+import { hasDock, hasLive, buildOf, buildFeatures, fwEntries } from './remotes.js';
 import { liveUrl, liveKeep, liveIdleMs, liveSize } from './live.js';
-import { dockAttrs, dockKey } from './dock.js';
-import { feedFor } from './hasensors.js';
+import { dockAttrs, dockKey, dockHeld, dockHold, dockUnhold, dockHoldWhy } from './dock.js';
+import { feedFor, runningFirmware } from './hasensors.js';
+import { buildVersion } from './fwpatch.js';
 
-export const GUI_LAYOUT = 273; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 279; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -58,7 +59,22 @@ const THEMES = {
     ink0: '#111114', ink1: '#3a3a40', ink2: '#6e6e76', amber: '#e08f00', amberInk: '#1a1405', bad: '#d93025'
   }
 };
-const themeMode = () => (['light', 'auto'].includes(process.env.NEEO_THEME) ? process.env.NEEO_THEME : 'dark');
+// Dec 27: each remote's own choices from its Settings screen (data/brain/remote-prefs.json: { ip: { theme, weather } }),
+// over the add-on's options
+const PREFS = new URL('../data/brain/remote-prefs.json', import.meta.url);
+let prefs = {};
+try { prefs = JSON.parse(readFileSync(PREFS, 'utf8')); } catch { /* none yet */ }
+const prefOf = (ip) => prefs[String(ip ?? '').replace(/^::ffff:/, '')] ?? {};
+function prefSet(ip, k, v) {
+  const key = String(ip ?? '').replace(/^::ffff:/, '');
+  prefs[key] = { ...prefOf(key), [k]: v };
+  try { writeFileSync(PREFS, JSON.stringify(prefs)); } catch { /* kept in memory */ }
+}
+const themeMode = () => {
+  let m = process.env.NEEO_THEME;
+  try { m = prefOf(ctx.getStore()?.who).theme ?? m; } catch { /* at load */ }
+  return ['light', 'auto'].includes(m) ? m : 'dark';
+};
 const themeWanted = () => { const m = themeMode(); return THEMES[m === 'auto' ? (ha.states.get?.('sun.sun')?.state ?? 'above_horizon') === 'above_horizon' ? 'light' : 'dark' : m]; };
 const themeNow = () => { try { return REMOTES.get(addr(ctx.getStore()?.who))?.theme ?? themeWanted(); } catch { return themeWanted(); } }; // (before the remotes' state exists: at load)
 export const uiTheme = () => themeNow();
@@ -97,7 +113,7 @@ const iconRow = (y, h, icon, name, click) => iconBtn(P, y, h, icon, click) + btn
 // firmware's own button cannot do (its icon always sits above its text). Lucide icons the upstream set lacks:
 const PIC_ICONS = { bed: 'bed-double', sofa: 'sofa', kitchen: 'cooking-pot', door: 'door-open', thermometer: 'thermometer', cctv: 'cctv', blinds: 'blinds',
   stairs: 'stairs-arrow-up-right', purifier: 'air-vent', laundry: 'washing-machine', printer: 'printer-3d', music: 'music', wled: 'sparkles', sun: 'sun',
-  warehouse: 'warehouse', bulb: 'lightbulb', apps: 'layout-grid', prev: 'skip-back', next: 'skip-forward', pause: 'pause', play: 'play', shuffle: 'shuffle', repeat: 'repeat', library: 'library' };
+  warehouse: 'warehouse', bulb: 'lightbulb', apps: 'layout-grid', prev: 'skip-back', next: 'skip-forward', pause: 'pause', play: 'play', shuffle: 'shuffle', repeat: 'repeat', library: 'library', settings: 'settings', reload: 'refresh-cw', dockr: 'house', theme: 'sun-moon', cloud: 'cloud', fw: 'cpu', bell: 'bell-ring', info: 'info', chev: 'chevron-right', car: 'car', tlock: 'lock', tunlock: 'lock-open', fan: 'fan', shield: 'shield-check', zap: 'zap', frunk: 'package-open', tonneau: 'panel-top-open', plug: 'plug-zap', flash: 'flashlight', honk: 'megaphone', snow: 'snowflake', minus: 'minus', plus: 'plus', seat: 'armchair', flame: 'flame', sensors: 'activity', temps: 'thermometer', doors: 'door-closed', motion: 'footprints', occupancy: 'footprints', leaks: 'droplets', humidity: 'droplet', air: 'wind' };
 {
   const dir = path.join(path.dirname(createRequire(import.meta.url).resolve('lucide-static/package.json')), 'icons');
   for (const [ours, lucide] of Object.entries(PIC_ICONS)) {
@@ -316,7 +332,7 @@ def('zhome', {
     // the gaps shrink as rooms are added (Dec 22: seven rooms and Security), the rows stay 76 px for the reason above
     // Dec 26 (upstream's weather on Home, 25 Dec): one line on top, the weather entity's temperature and sky
     // (add-on option home_weather false: none; weather: which entity, else the first weather.*)
-    const wx = process.env.NEEO_HOME_WEATHER === 'off' ? null : weatherId(), wxOk = wx && st(wx) !== 'unavailable' && st(wx) !== 'unknown';
+    const wx = process.env.NEEO_HOME_WEATHER === 'off' || prefOf(who()).weather === false ? null : weatherId(), wxOk = wx && st(wx) !== 'unavailable' && st(wx) !== 'unknown';
     // Dec 26: the remote's own room (room-config REMOTE_ROOM) on the left of that line, the weather then on the right
     const room0 = roomById[REMOTE_ROOM[addr(who())]]?.name, mine = REMOTE_LABEL[addr(who())] ?? (room0 && `${room0} Remote`); // "Kevin's Remote"
     const top = wxOk || mine ? 40 : 0;
@@ -333,19 +349,290 @@ def('zhome', {
     const n = ROOMS.length + (APPS().length ? 1 : 0), h = 76, extra = n > 7 ? 0 : 10;
     const gap = Math.max(4, Math.min(14, Math.floor((H - 16 - top - extra - n * h) / Math.max(1, n - 1))));
     ROOMS.forEach((r, i) => out.push(picRow(P, 8 + top + i * (h + gap), W - 2 * P, h, ROOM_PIC[r.icon] ?? 'home', r.name, GO(`z${r.key}`, 1))));
-    if (APPS().length) out.push(picRow(P, 8 + top + ROOMS.length * (h + gap) + extra, W - 2 * P, h, 'apps', 'Apps', GO('zapps', 1)));
+    if (APPS().length) out.push(picRow(P, 8 + top + ROOMS.length * (h + gap) + extra, W - 2 * P, h, 'apps', 'Apps / Settings', GO('zapps', 1)));
     return out.join('');
   }
 });
 
 // Dec 26: Apps, below the rooms: what is not a room (Security now; music, movies and the like later), one row each
 const APPS = () => [CAMS.length && { pic: 'cctv', name: SECURITY.name, go: 'zsecurity' },
-  ha.states.has(MUSIC_SPEAKER()) && { pic: 'music', name: 'Music', go: 'zmusic' }].filter(Boolean);
+  ha.states.has(MUSIC_SPEAKER()) && { pic: 'music', name: 'Music Assistant', go: 'zmusic' },
+  SEN_GROUPS().length && { pic: 'sensors', name: SENSORS?.name ?? 'Sensors', go: 'zsensors' },
+  TESLA?.ids?.battery && ha.states.has(TESLA.ids.battery) && { pic: 'car', name: 'Tesla', go: 'ztesla' },
+  { pic: 'settings', name: 'Settings', go: 'zsettings' }].filter(Boolean);
 def('zapps', {
-  title: 'Apps', parent: 'zhome', room: null, keys: { ...SETTINGS },
+  title: 'Apps / Settings', parent: 'zhome', room: null, keys: { ...SETTINGS },
   body() {
     const h = 76;
     return APPS().map((a, i) => picRow(P, 8 + i * (h + 14), W - 2 * P, h, a.pic, a.name, GO(a.go, 1))).join('');
+  }
+});
+
+// ── Sensors (Dec 27): room-config SENSORS, four groups; a summary of each, then each sensor with how long ago it changed
+// A line is one sensor (id) or, for occupancy, a place with several (ids): occupied while any is on.
+const AIR_KEYS = ['pm25', 'co2', 'co', 'voc', 'word'];
+const senIds = (it) => it.ids ?? (it.id ? [it.id] : AIR_KEYS.map((k) => it[k]).filter(Boolean));
+const senHas = (it) => senIds(it).some((e) => ha.states.has(e));
+const SEN_GROUPS = () => (SENSORS?.groups ?? []).filter((g) => g.items?.some(senHas));
+const ago = (it) => {
+  const t = Math.max(...senIds(it).map((e) => Date.parse(ha.states.get(e)?.last_changed ?? '')).filter(Number.isFinite)), m = (Date.now() - t) / 60_000;
+  if (!Number.isFinite(m) || m < 0) return '';
+  return m < 1 ? 'just now' : m < 60 ? `${Math.floor(m)} min ago` : m < 48 * 60 ? `${Math.floor(m / 60)} hours ago`.replace(/^1 hours/, '1 hour') : `${Math.floor(m / 1440)} days ago`;
+};
+const tempOf = (id) => { const v = Number(id.startsWith('climate.') ? at(id, 'current_temperature') : st(id)); return Number.isFinite(v) ? v : null; };
+const dead = (e) => ['unavailable', 'unknown'].includes(st(e));
+/** One line's value in words, and whether it wants attention (open, occupied, wet). */
+function senValue(kind, it) {
+  const ids = senIds(it).filter((e) => ha.states.has(e));
+  if (!ids.length || ids.every(dead)) return { v: 'Offline', tone: 'off' };
+  if (kind === 'occupancy') { const on = ids.some((e) => st(e) === 'on'); return { v: on ? 'Occupied' : 'Empty', tone: on ? 'warn' : '' }; }
+  if (kind === 'air') return airOf(it);
+  if (kind === 'humidity') { const h = Number(st(ids[0])); return Number.isFinite(h) ? { v: `${Math.round(h)}%`, tone: '' } : { v: 'Offline', tone: 'off' }; }
+  const id = ids[0], s = st(id);
+  if (kind === 'temp') {
+    const t = tempOf(id); if (t == null) return { v: 'Offline', tone: 'off' };
+    const mode = id.startsWith('climate.') && s !== 'off' ? ` (${words(s)})` : '';
+    return { v: `${Math.round(t)} F${mode}`, tone: '' };
+  }
+  const on = s === 'on';
+  if (kind === 'door') return { v: on ? 'Open' : 'Closed', tone: on ? 'warn' : '' };
+  if (kind === 'motion') return { v: on ? 'Motion' : 'Clear', tone: on ? 'warn' : '' };
+  if (kind === 'leak') return { v: on ? 'WET' : 'Dry', tone: on ? 'bad' : '' };
+  return { v: words(s), tone: '' };
+}
+// Air quality: each reading graded, the place takes the worst (PM2.5 ug/m3 12 / 35, CO2 ppm 1000 / 1500, CO ppm 5 / 9,
+// a purifier's own word: excellent / good fine, moderate so-so, the rest poor)
+const GRADES = ['Good', 'Moderate', 'Poor'];
+function airOf(it) {
+  const num = (k) => { const v = it[k] && ha.states.has(it[k]) ? Number(st(it[k])) : NaN; return Number.isFinite(v) ? v : null; };
+  const pm = num('pm25'), co2 = num('co2'), co = num('co'), voc = num('voc'), word = it.word && ha.states.has(it.word) ? String(st(it.word)).toLowerCase() : null;
+  const g = [];
+  if (pm != null) g.push(pm <= 12 ? 0 : pm <= 35 ? 1 : 2);
+  if (co2 != null) g.push(co2 <= 1000 ? 0 : co2 <= 1500 ? 1 : 2);
+  if (co != null) g.push(co < 5 ? 0 : co < 9 ? 1 : 2);
+  if (word && !['unavailable', 'unknown'].includes(word)) g.push(['excellent', 'good'].includes(word) ? 0 : word === 'moderate' ? 1 : 2);
+  if (!g.length) return { v: 'Offline', tone: 'off', detail: '' };
+  const worst = Math.max(...g);
+  const detail = [pm != null ? `PM2.5 ${Math.round(pm)}` : null, co2 != null ? `CO2 ${Math.round(co2)} ppm` : null, co != null ? `CO ${Math.round(co)} ppm` : null, voc != null ? `VOC ${Math.round(voc)}` : null].filter(Boolean).join(' - ');
+  return { v: GRADES[worst], tone: worst === 2 ? 'bad' : worst === 1 ? 'warn' : '', detail };
+}
+/** A group in one line: "2 open", "All dry", "64 - 79 F", "Occupied: Living Room" (and how many are offline). */
+function senSummary(g) {
+  const items = g.items.filter(senHas), vals = items.map((it) => ({ it, ...senValue(g.kind, it) }));
+  const off = vals.filter((x) => x.tone === 'off').length, offTxt = off ? ` - ${off} offline` : '';
+  if (g.kind === 'temp') {
+    const ts = items.map((it) => tempOf(senIds(it)[0])).filter((t) => t != null);
+    return { s: (ts.length ? `${Math.round(Math.min(...ts))} - ${Math.round(Math.max(...ts))} F` : 'No readings') + offTxt, tone: '' };
+  }
+  if (g.kind === 'humidity') {
+    const hs = items.map((it) => Number(st(senIds(it)[0]))).filter(Number.isFinite);
+    return { s: (hs.length ? `${Math.round(Math.min(...hs))} - ${Math.round(Math.max(...hs))}%` : 'No readings') + offTxt, tone: '' };
+  }
+  const hot = vals.filter((x) => x.tone === 'warn' || x.tone === 'bad'), names = hot.map((x) => x.it.name).join(', ');
+  if (g.kind === 'air') return { s: (hot.length ? hot.map((x) => `${x.v}: ${x.it.name}`).join(', ') : 'All good') + offTxt, tone: hot.some((x) => x.tone === 'bad') ? 'bad' : hot.length ? 'warn' : '' };
+  if (g.kind === 'door') return { s: (hot.length ? `${hot.length} open: ${names}` : 'All closed') + offTxt, tone: hot.length ? 'warn' : '' };
+  if (g.kind === 'occupancy') return { s: (hot.length ? `Occupied: ${names}` : 'All empty') + offTxt, tone: hot.length ? 'warn' : '' };
+  if (g.kind === 'motion') return { s: (hot.length ? `Motion: ${names}` : 'No motion') + offTxt, tone: hot.length ? 'warn' : '' };
+  if (g.kind === 'leak') return { s: (hot.length ? `LEAK: ${names}` : 'All dry') + offTxt, tone: hot.length ? 'bad' : '' };
+  return { s: '', tone: '' };
+}
+/** Whether a room of the remote's (ROOMS key) is occupied, from SENSORS' occupancy places (null: no sensor there). */
+export function roomOccupied(key) {
+  const its = (SENSORS?.groups ?? []).filter((g) => g.kind === 'occupancy').flatMap((g) => g.items).filter((it) => it.room === key && senHas(it));
+  return its.length ? its.some((it) => senValue('occupancy', it).v === 'Occupied') : null;
+}
+const toneColor = (tone) => (tone === 'bad' ? c.bad : tone === 'warn' ? c.amber : tone === 'off' ? c.ink2 : c.ink1);
+/** A group's row: its icon, its name, and the summary under it, as one picture. */
+function senRow(x, y, w, h, g, click) {
+  const sm = senSummary(g), z = 36;
+  const url = card({ w, h, ops: [
+    { o: 'i', n: g.key in PIC_ICONS ? g.key : 'sensors', x: 24, y: Math.round((h - z) / 2), z, c: c.ink0 },
+    { o: 't', x: 24 + z + 20, y: 32, w: w - (24 + z + 20) - 16, s: g.name, z: 25, wt: 600, c: c.ink0 },
+    { o: 't', x: 24 + z + 20, y: 58, w: w - (24 + z + 20) - 16, s: sm.s, z: 17, wt: 500, c: toneColor(sm.tone) }] });
+  return `<button image="${url}" placeholderText="${esc(asc(g.name) || '.')}" placeholderTextColor="${A(c.ink2)}" onClick="${esc(click)}" x="${x}" y="${y}" width="${w}" height="${h}"`
+    + ` backgroundColor="${A(c.surface)}" activeBackgroundColor="${A(c.lit)}" edgeRadius="18"/>`;
+}
+def('zsensors', {
+  title: SENSORS?.name ?? 'Sensors', parent: 'zapps', room: null, keys: { ...SETTINGS },
+  body() {
+    const h = 76, gap = 14; // 448 x 76: the 139 000 B picture slots (taller ones flicker, see Rooms)
+    return SEN_GROUPS().map((g, i) => senRow(P, 8 + i * (h + gap), W - 2 * P, h, g, GO(`zsensors_${g.key}`, 1))).join('');
+  }
+});
+for (const g of SENSORS?.groups ?? []) {
+  def(`zsensors_${g.key}`, {
+    title: g.name, parent: 'zsensors', room: null, keys: { ...SETTINGS },
+    body() {
+      // 8 to a page, with Prev / Next once there are more (occupancy will grow, Dec 27)
+      const out = [], rh = 72, all = g.items.filter(senHas), S = R(), per = all.length > 9 ? 8 : 9;
+      const pages = Math.max(1, Math.ceil(all.length / per)), page = Math.min(S.spage?.[g.key] ?? 0, pages - 1);
+      if (pages > 1) out.push(row(8 + per * rh + 4, 52, [{ label: '< Prev', click: TA(`zzsen.prev.${g.key}`), dim: page === 0 }, { label: `${page + 1} / ${pages}`, click: TA('zzpoke'), dim: true }, { label: 'Next >', click: TA(`zzsen.next.${g.key}`), dim: page >= pages - 1 }]));
+      all.slice(page * per, page * per + per).forEach((it, i) => {
+        const y = 8 + i * rh, v = senValue(g.kind, it);
+        out.push(text(P, y + 4, W - 2 * P - 150, 32, it.name, { font: 'normal', color: c.ink0 }));
+        out.push(text(W - P - 150, y + 4, 150, 32, v.v, { font: 'normal', color: v.tone ? toneColor(v.tone) : c.ink1, align: 'Right' }));
+        const n = senIds(it).filter((e) => ha.states.has(e)).length;
+        out.push(text(P, y + 36, W - 2 * P, 22, [v.detail, ago(it), g.kind === 'occupancy' && n > 1 ? `${n} sensors` : null].filter(Boolean).join(' - '), { color: c.ink2 }));
+        out.push(bar(P, y + rh - 6, W - 2 * P, 1, 0));
+      });
+      return out.join('');
+    }
+  });
+}
+
+// ── Tesla (Dec 27): room-config TESLA, one car. The main screen: battery and charging, the state in two lines, nine
+// controls, then Charging and Climate. Unlock, frunk, tonneau, charge port and vents need a second press within 6 s.
+const T = () => TESLA?.ids ?? {};
+const ARM_MS = 6000, ARMED = new Set(['unlock', 'frunk', 'tonneau', 'port', 'vents']);
+const tNum = (id) => { const v = Number(st(id)); return Number.isFinite(v) ? v : null; };
+const hhmm = (iso) => { const t = Date.parse(iso ?? ''); return Number.isFinite(t) && t > Date.now() ? new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : null; };
+const armedFor = (k) => { const a = R().tArm; return a && a.k === k && Date.now() - a.at < ARM_MS; };
+function tHead(out, y) { // the battery, big, and the charge beside it
+  const t = T(), b = tNum(t.battery), ch = String(st(t.charging)), pw = tNum(t.power), lim = tNum(t.limit), full = hhmm(st(t.full));
+  out.push(text(P, y, 190, 70, b != null ? `${Math.round(b)}%` : '--', { font: 'xlargelight', color: c.ink0 }));
+  const charging = ch === 'charging';
+  out.push(text(P + 190, y + 4, W - 2 * P - 190, 30, charging ? `Charging${pw ? ` ${pw} kW` : ''}` : ch === 'complete' ? 'Charge complete' : st(t.cable) === 'on' ? 'Plugged in' : words(ch === 'disconnected' ? 'not plugged in' : ch), { font: 'normal', color: charging ? c.amber : c.ink1, align: 'Right' }));
+  out.push(text(P + 190, y + 38, W - 2 * P - 190, 26, [charging && full ? `Full at ${full}` : null, lim != null ? `Limit ${Math.round(lim)}%` : null].filter(Boolean).join(' - '), { color: c.ink2, align: 'Right' }));
+  out.push(bar(P, y + 76, W - 2 * P, 12, b ?? 0));
+}
+function tTile(x, y, w, h, k, icon, label, { on = false } = {}) {
+  const armed = armedFor(k);
+  return iconTile(x, y, w, h, icon, armed ? 'Press again' : label, TA(`zztz.${k}`), { on: on || armed });
+}
+def('ztesla', {
+  title: TESLA?.name ?? 'Tesla', parent: 'zapps', room: null, keys: { ...SETTINGS },
+  body() {
+    const t = T(), out = [];
+    tHead(out, 6);
+    const locked = st(t.lock) === 'locked', inT = tNum(t.inside), outT = tNum(t.outside), sentry = st(t.sentry) === 'on';
+    const online = st(t.online) !== 'off';
+    out.push(text(P, 104, W - 2 * P, 26, [online ? null : 'Asleep', locked ? 'Locked' : 'UNLOCKED', sentry ? 'Sentry on' : null, inT != null ? `Inside ${Math.round(inT)} F` : null, outT != null ? `Outside ${Math.round(outT)} F` : null, st(t.home) === 'on' ? 'Home' : null].filter(Boolean).join(' - '), { color: locked ? c.ink1 : c.amber }));
+    const open = [...(t.doors ?? []).filter((e) => st(e) === 'on').map((e) => words(String(at(e, 'friendly_name') ?? e).replace(/^CyberTruck /, ''))),
+      ...(t.windows ?? []).filter((e) => st(e) === 'on').map((e) => words(String(at(e, 'friendly_name') ?? e).replace(/^CyberTruck /, ''))),
+      st(t.frunk) === 'open' ? 'Frunk' : null, st(t.tonneau) === 'open' ? 'Tonneau' : null, st(t.vents) === 'open' ? 'Vents' : null].filter(Boolean);
+    out.push(text(P, 132, W - 2 * P, 26, open.length ? `Open: ${open.join(', ')}` : 'Doors, windows, frunk and tonneau closed', { color: open.length ? c.amber : c.ink2 }));
+    const w3 = Math.floor((W - 2 * P - 20) / 3), th = 84, y0 = 170, gy = 94, X = (i) => P + i * (w3 + 10);
+    const clOn = st(t.climate) !== 'off' && st(t.climate) !== 'unavailable', tonneau = st(t.tonneau), port = st(t.port), vents = st(t.vents);
+    out.push(tTile(X(0), y0, w3, th, locked ? 'unlock' : 'lock', locked ? 'tlock' : 'tunlock', locked ? 'Locked' : 'Unlocked', { on: !locked }));
+    out.push(tTile(X(1), y0, w3, th, 'climate', 'fan', clOn ? 'Climate on' : 'Climate', { on: clOn }));
+    out.push(tTile(X(2), y0, w3, th, 'sentry', 'shield', sentry ? 'Sentry on' : 'Sentry', { on: sentry }));
+    out.push(tTile(X(0), y0 + gy, w3, th, 'frunk', 'frunk', st(t.frunk) === 'open' ? 'Frunk open' : 'Frunk', { on: st(t.frunk) === 'open' }));
+    out.push(tTile(X(1), y0 + gy, w3, th, 'tonneau', 'tonneau', tonneau === 'open' ? 'Close tonneau' : 'Tonneau', { on: tonneau === 'open' }));
+    out.push(tTile(X(2), y0 + gy, w3, th, 'port', 'plug', port === 'open' ? 'Close port' : 'Charge port', { on: port === 'open' }));
+    out.push(tTile(X(0), y0 + 2 * gy, w3, th, 'flash', 'flash', 'Flash'));
+    out.push(tTile(X(1), y0 + 2 * gy, w3, th, 'honk', 'honk', 'Honk'));
+    out.push(tTile(X(2), y0 + 2 * gy, w3, th, 'vents', 'snow', vents === 'open' ? 'Close vents' : 'Vent windows', { on: vents === 'open' }));
+    const yb = y0 + 3 * gy + 8, w2 = Math.floor((W - 2 * P - 10) / 2);
+    out.push(btn(P, yb, w2, 68, 'Charging  >', GO('ztesla_charge', 1)), btn(P + w2 + 10, yb, w2, 68, 'Climate  >', GO('ztesla_climate', 1)));
+    const a = R().tArm, hint = a && Date.now() - a.at < ARM_MS ? `Press ${words(a.k)} again to confirm` : 'Unlock, frunk, tonneau, port and vents: press twice';
+    out.push(text(P, H - 40, W - 2 * P, 24, hint, { color: a && Date.now() - a.at < ARM_MS ? c.amber : c.ink2, align: 'Center' }));
+    return out.join('');
+  }
+});
+/** A value with a minus and a plus beside it (the charge limit, the amps, the climate's temperature). */
+function stepRow(y, label, value, dn, up) {
+  return text(P, y + 14, 170, 34, label, { font: 'normal', color: c.ink1 })
+    + iconBtnPic(P + 170, y, 64, 'minus', dn) + text(P + 240, y + 12, W - 2 * P - 240 - 70, 40, value, { font: 'large', color: c.ink0, align: 'Center' })
+    + iconBtnPic(W - P - 64, y, 64, 'plus', up);
+}
+function iconBtnPic(x, y, d, icon, click) {
+  const z = 28, url = card({ w: d, h: d, ops: [{ o: 'i', n: icon, x: Math.round((d - z) / 2), y: Math.round((d - z) / 2), z, c: c.ink0 }] });
+  return `<button image="${url}" placeholderText="${esc(icon)}" placeholderTextColor="${A(c.ink2)}" onClick="${esc(click)}" x="${x}" y="${y}" width="${d}" height="${d}"`
+    + ` backgroundColor="${A(c.surface)}" activeBackgroundColor="${A(c.lit)}" edgeRadius="16"/>`;
+}
+def('ztesla_charge', {
+  title: 'Charging', parent: 'ztesla', room: null, keys: { ...SETTINGS },
+  body() {
+    const t = T(), out = [];
+    tHead(out, 6);
+    const on = st(t.charge) === 'on', lim = tNum(t.limit), cur = tNum(t.current), added = tNum(t.added), v = tNum(t.volts), a = tNum(t.amps);
+    out.push(btn(P, 110, W - 2 * P, 68, on ? 'Stop charging' : 'Start charging', TA('zztz.charge'), { on }));
+    out.push(stepRow(196, 'Limit', lim != null ? `${Math.round(lim)}%` : '-', TA('zztz.limit.dn'), TA('zztz.limit.up')));
+    out.push(stepRow(276, 'Current', cur != null ? `${Math.round(cur)} A` : '-', TA('zztz.amps.dn'), TA('zztz.amps.up')));
+    out.push(text(P, 360, W - 2 * P, 26, [added != null ? `Added ${added} kWh` : null, v ? `${Math.round(v)} V` : null, a ? `${Math.round(a)} A` : null].filter(Boolean).join(' - '), { color: c.ink2 }));
+    const port = st(t.port);
+    out.push(tTile(P, 400, W - 2 * P, 84, 'port', 'plug', port === 'open' ? 'Close the charge port' : 'Open the charge port', { on: port === 'open' }));
+    out.push(text(P, H - 40, W - 2 * P, 24, 'Limit: 5% a press - Current: 2 A a press', { color: c.ink2, align: 'Center' }));
+    return out.join('');
+  }
+});
+const SEAT_W = { off: 'Off', low: 'Low', medium: 'Med', high: 'High' };
+def('ztesla_climate', {
+  title: 'Climate', parent: 'ztesla', room: null, keys: { ...SETTINGS },
+  body() {
+    const t = T(), out = [], cl = st(t.climate), on = cl !== 'off' && cl !== 'unavailable', set = Number(at(t.climate, 'temperature'));
+    const inT = tNum(t.inside), outT = tNum(t.outside), preset = String(at(t.climate, 'preset_mode') ?? 'off');
+    out.push(text(P, 8, W - 2 * P, 30, [inT != null ? `Inside ${Math.round(inT)} F` : null, outT != null ? `Outside ${Math.round(outT)} F` : null].filter(Boolean).join(' - '), { font: 'normal', color: c.ink1 }));
+    out.push(btn(P, 48, W - 2 * P, 68, on ? 'Turn climate off' : 'Turn climate on', TA('zztz.climate'), { on }));
+    out.push(stepRow(132, 'Set to', Number.isFinite(set) ? `${Math.round(set)} F` : '-', TA('zztz.temp.dn'), TA('zztz.temp.up')));
+    const [g] = grid(214, 64, [
+      { label: `Defrost ${st(t.defrost) === 'on' ? 'on' : 'off'}`, click: TA('zztz.defrost'), on: st(t.defrost) === 'on' },
+      { label: `Mode: ${preset === 'off' ? 'Normal' : words(preset)}`, click: TA('zztz.preset'), on: preset !== 'off' },
+      { label: `Seat L heat ${SEAT_W[st(t.seatL)] ?? '-'}`, click: TA('zztz.sel.seatL'), on: !['off', 'unavailable'].includes(st(t.seatL)), font: 'small' },
+      { label: `Seat R heat ${SEAT_W[st(t.seatR)] ?? '-'}`, click: TA('zztz.sel.seatR'), on: !['off', 'unavailable'].includes(st(t.seatR)), font: 'small' },
+      { label: `Seat L cool ${SEAT_W[st(t.coolL)] ?? '-'}`, click: TA('zztz.sel.coolL'), on: !['off', 'unavailable'].includes(st(t.coolL)), font: 'small' },
+      { label: `Seat R cool ${SEAT_W[st(t.coolR)] ?? '-'}`, click: TA('zztz.sel.coolR'), on: !['off', 'unavailable'].includes(st(t.coolR)), font: 'small' },
+      { label: `Wheel heat ${SEAT_W[st(t.wheel)] ?? '-'}`, click: TA('zztz.sel.wheel'), on: !['off', 'unavailable'].includes(st(t.wheel)), font: 'small' }], 2, 10);
+    out.push(g);
+    out.push(text(P, H - 40, W - 2 * P, 24, 'Seats and wheel: each press steps Off, Low, Med, High', { color: c.ink2, align: 'Center' }));
+    return out.join('');
+  }
+});
+
+// ── Settings (Dec 27, after upstream's): this remote's own settings, one row each: icon, name, its state at the right
+const THEME_NEXT = { dark: 'light', light: 'auto', auto: 'dark' }, cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '');
+function setRow(x, y, w, h, icon, name, state, click, { on = false, dim = false } = {}) {
+  const z = 28, url = card({ w, h, ops: [
+    { o: 'i', n: icon, x: 20, y: Math.round((h - z) / 2), z, c: dim ? c.ink2 : c.ink0 },
+    { o: 't', x: 20 + z + 18, y: Math.round(h / 2 + 9), w: 190, s: name, z: 24, wt: 600, c: dim ? c.ink2 : c.ink0 },
+    { o: 't', x: w - 46, y: Math.round(h / 2 + 7), w: w - 46 - (20 + z + 18 + 190), s: state, z: 17, wt: 500, c: on ? c.amber : c.ink2, a: 'end' },
+    ...(dim ? [] : [{ o: 'i', n: 'chev', x: w - 38, y: Math.round((h - 22) / 2), z: 22, c: c.ink2 }])] });
+  return `<button image="${url}" placeholderText="${esc(asc(name) || '.')}" placeholderTextColor="${A(c.ink2)}" onClick="${esc(click)}" x="${x}" y="${y}" width="${w}" height="${h}"`
+    + ` backgroundColor="${A(c.surface)}" activeBackgroundColor="${A(c.lit)}" edgeRadius="16"/>`;
+}
+function fwText(ip) {
+  const run = runningFirmware(ip), want = buildOf(ip) ?? (process.env.NEEO_FW_BUILD && process.env.NEEO_FW_BUILD !== 'off' ? process.env.NEEO_FW_BUILD : null);
+  if (!run && !want) return { s: 'Stock', on: false };
+  if (!run) return { s: `${want} (not seen yet)`, on: false };
+  if (!want || run === want) return { s: `${run} (${buildVersion(run)}), up to date`, on: false };
+  return { s: buildFeatures(want).selfInstall && process.env.NEEO_FW_SELF !== 'off' ? `${want} installs on the dock` : `${want} ready`, on: true };
+}
+def('zsettings', {
+  title: 'Settings', parent: 'zapps', room: null, keys: { ...SETTINGS },
+  body() {
+    const ip = who(), S = R(), out = [], h = 64, gap = 10;
+    const mode = (() => { const m = prefOf(ip).theme ?? process.env.NEEO_THEME; return ['light', 'auto'].includes(m) ? m : 'dark'; })();
+    const themePend = !!S.theme && S.theme !== themeWanted();
+    const dockable = !!buildFeatures(buildOf(ip)).dock, why = dockHoldWhy(ip), stalled = !!why && /stall|freeze/i.test(why);
+    const fw = fwText(ip), wxOn = process.env.NEEO_HOME_WEATHER !== 'off' && prefOf(ip).weather !== false;
+    const rows = [
+      ['reload', 'Reload', themePend ? '1 change waiting' : '', 'ReloadGUI()', { on: themePend }],
+      ['dockr', 'Dock', dockable ? (dockHeld(ip) ? 'Off' : 'Screen') : 'Needs kc2 firmware', dockable ? TA('zzset.dock') : TA('zzpoke'), { dim: !dockable }],
+      ['theme', 'Theme', `${cap(mode)}${themePend ? ', on reload' : ''}`, TA('zzset.theme')],
+      ['cloud', 'Weather', wxOn ? 'On' : 'Off', TA('zzset.weather')],
+      ['fw', 'Firmware', fw.s, TA('zzpoke'), { on: fw.on }],
+      ['bell', 'Problems', stalled ? 'Froze on the dock' : 'None', stalled ? TA('zzset.problems') : TA('zzpoke'), { on: stalled }],
+      ['info', 'About', '', GO('zabout', 1)]];
+    rows.forEach(([icon, name, state, click, o], i) => out.push(setRow(P, 8 + i * (h + gap), W - 2 * P, h, icon, name, state, click, o ?? {})));
+    const hint = themePend ? 'Reload applies the new theme' : stalled ? 'Problems, OK: the docked screen again' : 'OK on Dock, Theme or Weather changes it';
+    out.push(text(P, H - 40, W - 2 * P, 24, hint, { color: c.ink2, align: 'Center' }));
+    return out.join('');
+  }
+});
+def('zabout', {
+  title: 'About', parent: 'zsettings', room: null, keys: { ...SETTINGS },
+  body() {
+    const ip = who(), e = fwEntries().find((x) => x.ip === ip), run = runningFirmware(ip), out = [];
+    const room0 = roomById[REMOTE_ROOM[ip]]?.name;
+    const lines = [['Remote', REMOTE_LABEL[ip] ?? (room0 ? `${room0} Remote` : 'Remote')], ['Address', ip], ['Serial', e?.serial ?? '-'],
+      ['Firmware', run ? `${run} (${buildVersion(run)})` : 'Stock or not seen yet'], ['Brain', process.env.NEEO_BRAIN_IP || '-'],
+      ['Home Assistant', process.env.NEEO_PUBLIC_HOST || '-'], ['Layout', String(GUI_LAYOUT)]];
+    lines.forEach(([k, v], i) => {
+      out.push(text(P, 12 + i * 60, 190, 30, k, { font: 'normal', color: c.ink2 }));
+      out.push(text(P + 190, 12 + i * 60, W - 2 * P - 190, 30, v, { font: 'normal', color: c.ink0, align: 'Right' }));
+      out.push(bar(P, 12 + i * 60 + 44, W - 2 * P, 1, 0));
+    });
+    return out.join('');
   }
 });
 
@@ -1483,6 +1770,35 @@ export function uiAction(id) {
       case 'pm': { const m = (POWER_MENU ?? [])[Number(p[1])]; if (m) { const d = m.id.split('.')[0]; call(d, d === 'button' || d === 'input_button' ? 'press' : 'turn_on', {}, ent(m.id)); S.push = GO(S.beforePower ?? 'zhome', -1); } return; }
       case 'undock': if (S.cur === 'zdock') { S.push = GO(S.dockFrom && S.dockFrom !== 'zdock' ? S.dockFrom : 'zhome', -1); S.dockWokeAt = Date.now(); } return;
       case 'poke': return;
+      case 'tz': { // Tesla (room-config TESLA)
+        const t = T(), k = p[1];
+        if (ARMED.has(k) && !armedFor(k)) { S.tArm = { k, at: Date.now() }; return; } // the first press arms it
+        S.tArm = null;
+        const cov = (id) => call('cover', st(id) === 'open' ? 'close_cover' : 'open_cover', {}, ent(id));
+        const num = (id, d) => { const v = tNum(id); if (v == null) return; const lo = Number(at(id, 'min') ?? 0), hi = Number(at(id, 'max') ?? 100); call('number', 'set_value', { value: Math.max(lo, Math.min(hi, v + d)) }, ent(id)); };
+        if (k === 'lock') call('lock', 'lock', {}, ent(t.lock));
+        else if (k === 'unlock') call('lock', 'unlock', {}, ent(t.lock));
+        else if (k === 'climate') call('climate', st(t.climate) === 'off' ? 'turn_on' : 'turn_off', {}, ent(t.climate));
+        else if (k === 'sentry' || k === 'defrost' || k === 'charge') call('switch', 'toggle', {}, ent(t[k]));
+        else if (k === 'frunk') call('cover', 'open_cover', {}, ent(t.frunk)); // the frunk does not close by itself
+        else if (k === 'tonneau' || k === 'port' || k === 'vents') cov(t[k]);
+        else if (k === 'flash' || k === 'honk') { if (throttle(`t.${k}`, 3000)) call('button', 'press', {}, ent(t[k])); }
+        else if (k === 'limit') num(t.limit, p[2] === 'up' ? 5 : -5);
+        else if (k === 'amps') num(t.current, p[2] === 'up' ? 2 : -2);
+        else if (k === 'temp') { const v = Number(at(t.climate, 'temperature')); if (Number.isFinite(v)) call('climate', 'set_temperature', { temperature: Math.round(v) + (p[2] === 'up' ? 1 : -1) }, ent(t.climate)); }
+        else if (k === 'preset') { const opts = at(t.climate, 'preset_modes') ?? ['off', 'keep', 'dog', 'camp'], cur = String(at(t.climate, 'preset_mode') ?? 'off'); call('climate', 'set_preset_mode', { preset_mode: opts[(opts.indexOf(cur) + 1) % opts.length] }, ent(t.climate)); }
+        else if (k === 'sel' && t[p[2]]) call('select', 'select_next', { cycle: true }, ent(t[p[2]]));
+        return;
+      }
+      case 'set': { // Settings (this remote's own)
+        const ip = who();
+        if (p[1] === 'dock' && buildFeatures(buildOf(ip)).dock) { if (dockHeld(ip)) dockUnhold(ip); else dockHold(ip, 'settings: off'); log(`settings ${ip}: dock ${dockHeld(ip) ? 'off' : 'screen'}`); }
+        else if (p[1] === 'theme') { const m = prefOf(ip).theme ?? (['light', 'auto'].includes(process.env.NEEO_THEME) ? process.env.NEEO_THEME : 'dark'); prefSet(ip, 'theme', THEME_NEXT[m] ?? 'dark'); log(`settings ${ip}: theme ${prefOf(ip).theme} (on reload)`); }
+        else if (p[1] === 'weather') { const on = process.env.NEEO_HOME_WEATHER !== 'off' && prefOf(ip).weather !== false; prefSet(ip, 'weather', !on); log(`settings ${ip}: weather ${!on ? 'on' : 'off'}`); }
+        else if (p[1] === 'problems') { dockUnhold(ip); log(`settings ${ip}: the docked screen's hold cleared`); }
+        return;
+      }
+      case 'sen': { if (p[1] === 'next' || p[1] === 'prev') { S.spage ??= {}; S.spage[p[2]] = Math.max(0, (S.spage[p[2]] ?? 0) + (p[1] === 'next' ? 1 : -1)); } return; } // Sensors pages
       case 'mu': { // Music (music.js)
         const sp = MUSIC_SPEAKER();
         if (p[1] === 'tp' && ['media_previous_track', 'media_play_pause', 'media_next_track'].includes(p[2])) call('media_player', p[2], {}, ent(sp));
