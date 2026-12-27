@@ -2,8 +2,9 @@
 // Builds gui_xml through brain.js (patched to room.js, as the Dockerfile does) on a minimal brain file, renders every
 // screen's live content from a state snapshot, checks the firmware rules, dry-runs every action, and writes
 // dev/preview.html. Usage: node dev/check.mjs <app dir with node_modules>
-import { cpSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync, existsSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync, existsSync, mkdtempSync } from 'node:fs';
 import { join, dirname } from 'node:path';
+import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -373,6 +374,15 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
     const p2 = f.plan(ip, 'kc3');
     if (p2.build !== 'kc3' || p2.v !== '0.55.3' || f.tr2version(ip, 'kc3') !== '0.55.3') fail('kc3 self: after the install the manifest and guidata must say kc3 / 0.55.3');
     // a hand-installed 0.53.8 build stays as before; a failed window holds back and reloads
+    { // the record survives a restart, with the file given as a URL (as brain.js does)
+      const dir = mkdtempSync(join(tmpdir(), 'fwself-')), u = pathToFileURL(join(dir, 'fw-self.json'));
+      const a1 = fs2.createFwSelf({ file: u, now: () => T, log: () => {} });
+      a1.start('10.0.1.103', '0.53.8', '63360202173500113', 'kc2');
+      const a2 = fs2.createFwSelf({ file: u, now: () => T, log: () => {} });
+      if (a2.running('10.0.1.103') !== 'kc2') fail('kc3 self: the record (runs kc2) was not saved, or not read back after a restart');
+      rmSync(dir, { recursive: true, force: true });
+      console.log('kc3 self: the record is saved and read back after a restart');
+    }
     const g = fs2.createFwSelf({ now: () => T, log: () => {} });
     g.start('10.0.1.104', '0.53.8', '1234567', 'kc1');
     const q = g.plan('10.0.1.104', 'kc2');

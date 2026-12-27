@@ -21,6 +21,7 @@
 //    downloads them; POWER + MUTE, OK installs).
 import { readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import { FW_VERSIONS, buildVersion, goodVersion } from './fwpatch.js';
 
 export const DOCK_SPAN = 120_000, DOCK_GAP = 45_000, QUIET = 150_000, BUSY_MS = 60_000;
@@ -30,6 +31,8 @@ const STOCK_V = '0.53.8';
 const V14 = new Set(['kc2', 'kc3']);
 
 export function createFwSelf({ file = null, now = () => Date.now(), log = () => {}, servable = () => null, enabled = () => true } = {}) {
+  // Dec 26 (0.8.55): brain.js passes a URL; `${file}.tmp` made that a file:// string, so nothing was ever saved
+  if (file instanceof URL) file = fileURLToPath(file);
   let st = {};
   if (file) try { st = JSON.parse(readFileSync(file, 'utf8')); } catch { /* none yet */ }
   const save = () => { if (!file) return; try { writeFileSync(`${file}.tmp`, JSON.stringify(st)); renameSync(`${file}.tmp`, file); } catch { /* read-only */ } };

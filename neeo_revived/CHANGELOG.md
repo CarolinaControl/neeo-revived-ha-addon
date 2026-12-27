@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.55 (2026-12-26)
+
+- Self-install: the record of which build each remote runs is now saved (it was lost at every add-on restart, so a
+  remote had to start again before it could install by itself).
+
 ## 0.8.54 (2026-12-26)
 
 - Rooms screen: each remote shows its own room on the left of the weather line (Kevin's Room on .103, Living Room on
