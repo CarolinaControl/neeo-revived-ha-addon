@@ -410,6 +410,11 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
       if (!gx.includes('id="zpower"') || !/ChangeScreen\('zpower',1\)/.test(gx)) fail('power menu: no zpower screen or POWER-hold to it');
       const pc = room.asRemote(B, () => room.screenContent('zpower'));
       if (!/Turn off the remote/.test(pc) || !/All Off/.test(pc)) fail('power menu: the menu lacks the rooms\' All Off or the remote\'s own off');
+      const homeOf = (ip) => room.asRemote(ip, () => room.screenContent('zhome'));
+      if (!/text="Kevin&apos;s Room"|text="Kevin's Room"/.test(homeOf('10.0.1.103')) || !/text="Rooftop"[^>]*\/>[\s\S]*Partly cloudy/.test(homeOf('10.0.1.106'))) fail('rooms screen: a remote\'s own room is not on top beside the weather');
+      const topLine = (ip) => (homeOf(ip).match(/<textView x="\d+" y="4" /g) ?? []).length;
+      if (topLine('10.0.1.250') !== 1 || topLine('10.0.1.104') !== 2) fail('rooms screen: an unlisted remote shows a room name, or a listed one lacks it');
+      console.log('Rooms screen: each listed remote shows its own room beside the weather (.103 Kevin\'s Room, .106 Rooftop)');
       console.log('UI extras: theme kept per remote until its reload, auto reloads once when the sun flips (45 s alone); POWER held opens the menu (rooms\' All Off, remote off)');
     } finally { Date.now = realNow3; process.env.NEEO_THEME = was ?? ''; if (sun) ha.states.set('sun.sun', sun); else ha.states.delete('sun.sun'); room.asRemote(B, () => { brain.buildOursGui(FAKE, B); room.uiReset(); }); }
   }
@@ -601,6 +606,7 @@ function draw(x) {
     return `<div class="e b" title="${(a.onClick ?? '').replace(/"/g, '')}" style="${box}${fs}background:${col(a.backgroundColor) ?? 'transparent'};border-radius:${a.edgeRadius ?? 0}px;color:${col(a.textColor)};flex-direction:column;${a.alignment === 'Left' ? 'align-items:flex-start;padding-left:14px;white-space:pre' : ''}">${ico}<span>${t}</span></div>`;
   }).join('');
 }
+contents.zhome = room.asRemote('10.0.1.103', () => room.screenContent('zhome')); // the Rooms screen as the black remote sees it (its room on top)
 const PT = room.uiTheme(); // the page follows the theme (NEEO_THEME), as the gui_xml's gradient and header do
 const titles = Object.fromEntries([...gui.matchAll(/<screen type="Custom" id="(z\w+)"(?:(?!<screen type="Custom")[\s\S])*?<header height="70"><textView[^>]*text="([^"]*)"/g)].map((m) => [m[1], m[2].replace(/&apos;|&#39;/g, "'")]));
 const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Kevin's Room on the NEEO remote</title><style>

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.54 (2026-12-26)
+
+- Rooms screen: each remote shows its own room on the left of the weather line (Kevin's Room on .103, Living Room on
+  .104, Kitchen on .105, Rooftop on .106). Set in `REMOTE_ROOM` in `room-config.js`, by the remote's address.
+
 ## 0.8.53 (2026-12-26)
 
 - License: MIT (LICENSE at the top of the repository), with credit to danieledge/neeo, which is MIT too.

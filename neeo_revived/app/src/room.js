@@ -21,13 +21,13 @@ import { ha } from './ha.js';
 import { card, prewarm } from './cards.js';
 import { CAMERAS } from './config.js';
 import { ICONS } from './icons.js';
-import { MATRIX, CLIMATES, ROOMS, SECURITY, POWER_MENU } from './room-config.js';
+import { MATRIX, CLIMATES, ROOMS, SECURITY, POWER_MENU, REMOTE_ROOM } from './room-config.js';
 import { hasDock, hasLive } from './remotes.js';
 import { liveUrl, liveKeep, liveIdleMs, liveSize } from './live.js';
 import { dockAttrs, dockKey } from './dock.js';
 import { feedFor } from './hasensors.js';
 
-export const GUI_LAYOUT = 265; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 266; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -316,10 +316,15 @@ def('zhome', {
     // Dec 26 (upstream's weather on Home, 25 Dec): one line on top, the weather entity's temperature and sky
     // (add-on option home_weather false: none; weather: which entity, else the first weather.*)
     const wx = process.env.NEEO_HOME_WEATHER === 'off' ? null : weatherId(), wxOk = wx && st(wx) !== 'unavailable' && st(wx) !== 'unknown';
-    const top = wxOk ? 40 : 0;
+    // Dec 26: the remote's own room (room-config REMOTE_ROOM) on the left of that line, the weather then on the right
+    const mine = roomById[REMOTE_ROOM[addr(who())]]?.name;
+    const top = wxOk || mine ? 40 : 0;
+    if (mine) out.push(text(P, 4, W - 2 * P, 30, mine, { font: 'normal', color: c.ink0, align: 'Left' }));
     if (wxOk) {
       const tmp = at(wx, 'temperature'), u = String(at(wx, 'temperature_unit') ?? '').replace(/^°/, '');
-      out.push(text(P, 4, W - 2 * P, 30, `${tmp != null ? `${Math.round(Number(tmp))}${u ? ` ${u}` : ''}  ` : ''}${COND[st(wx)] ?? st(wx)}`, { font: 'normal', color: c.ink1, align: 'Left' }));
+      const words = `${tmp != null ? `${Math.round(Number(tmp))}${u ? ` ${u}` : ''}  ` : ''}${COND[st(wx)] ?? st(wx)}`;
+      out.push(mine ? text(P + 200, 4, W - 2 * P - 200, 30, words, { font: 'normal', color: c.ink1, align: 'Right' })
+        : text(P, 4, W - 2 * P, 30, words, { font: 'normal', color: c.ink1, align: 'Left' }));
     }
     const n = ROOMS.length + (CAMS.length ? 1 : 0), h = 76, extra = n > 7 ? 0 : 10;
     const gap = Math.max(4, Math.min(14, Math.floor((H - 16 - top - extra - n * h) / Math.max(1, n - 1))));
