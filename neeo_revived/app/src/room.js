@@ -21,13 +21,13 @@ import { ha } from './ha.js';
 import { card, prewarm } from './cards.js';
 import { CAMERAS } from './config.js';
 import { ICONS } from './icons.js';
-import { MATRIX, CLIMATES, ROOMS, SECURITY, POWER_MENU, REMOTE_ROOM } from './room-config.js';
+import { MATRIX, CLIMATES, ROOMS, SECURITY, POWER_MENU, REMOTE_ROOM, REMOTE_LABEL } from './room-config.js';
 import { hasDock, hasLive } from './remotes.js';
 import { liveUrl, liveKeep, liveIdleMs, liveSize } from './live.js';
 import { dockAttrs, dockKey } from './dock.js';
 import { feedFor } from './hasensors.js';
 
-export const GUI_LAYOUT = 268; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 269; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -96,7 +96,7 @@ const iconRow = (y, h, icon, name, click) => iconBtn(P, y, h, icon, click) + btn
 // firmware's own button cannot do (its icon always sits above its text). Lucide icons the upstream set lacks:
 const PIC_ICONS = { bed: 'bed-double', sofa: 'sofa', kitchen: 'cooking-pot', door: 'door-open', thermometer: 'thermometer', cctv: 'cctv', blinds: 'blinds',
   stairs: 'stairs-arrow-up-right', purifier: 'air-vent', laundry: 'washing-machine', printer: 'printer-3d', music: 'music', wled: 'sparkles', sun: 'sun',
-  warehouse: 'warehouse', bulb: 'lightbulb' };
+  warehouse: 'warehouse', bulb: 'lightbulb', apps: 'layout-grid' };
 {
   const dir = path.join(path.dirname(createRequire(import.meta.url).resolve('lucide-static/package.json')), 'icons');
   for (const [ours, lucide] of Object.entries(PIC_ICONS)) {
@@ -317,7 +317,7 @@ def('zhome', {
     // (add-on option home_weather false: none; weather: which entity, else the first weather.*)
     const wx = process.env.NEEO_HOME_WEATHER === 'off' ? null : weatherId(), wxOk = wx && st(wx) !== 'unavailable' && st(wx) !== 'unknown';
     // Dec 26: the remote's own room (room-config REMOTE_ROOM) on the left of that line, the weather then on the right
-    const room0 = roomById[REMOTE_ROOM[addr(who())]]?.name, mine = room0 && `${room0} Remote`; // Dec 26: "Kevin's Room Remote"
+    const room0 = roomById[REMOTE_ROOM[addr(who())]]?.name, mine = REMOTE_LABEL[addr(who())] ?? (room0 && `${room0} Remote`); // "Kevin's Remote"
     const top = wxOk || mine ? 40 : 0;
     if (mine) out.push(text(P, 4, W - 2 * P, 30, mine, { font: 'normal', color: c.ink0, align: 'Left' }));
     if (wxOk) {
@@ -329,11 +329,21 @@ def('zhome', {
       out.push(mine ? text(P + 200, 4, W - 2 * P - 200, 30, say, { font: 'normal', color: c.ink1, align: 'Right' })
         : text(P, 4, W - 2 * P, 30, words, { font: 'normal', color: c.ink1, align: 'Left' }));
     }
-    const n = ROOMS.length + (CAMS.length ? 1 : 0), h = 76, extra = n > 7 ? 0 : 10;
+    const n = ROOMS.length + (APPS().length ? 1 : 0), h = 76, extra = n > 7 ? 0 : 10;
     const gap = Math.max(4, Math.min(14, Math.floor((H - 16 - top - extra - n * h) / Math.max(1, n - 1))));
     ROOMS.forEach((r, i) => out.push(picRow(P, 8 + top + i * (h + gap), W - 2 * P, h, ROOM_PIC[r.icon] ?? 'home', r.name, GO(`z${r.key}`, 1))));
-    if (CAMS.length) out.push(picRow(P, 8 + top + ROOMS.length * (h + gap) + extra, W - 2 * P, h, 'cctv', SECURITY.name, GO('zsecurity', 1)));
+    if (APPS().length) out.push(picRow(P, 8 + top + ROOMS.length * (h + gap) + extra, W - 2 * P, h, 'apps', 'Apps', GO('zapps', 1)));
     return out.join('');
+  }
+});
+
+// Dec 26: Apps, below the rooms: what is not a room (Security now; music, movies and the like later), one row each
+const APPS = () => [CAMS.length && { pic: 'cctv', name: SECURITY.name, go: 'zsecurity' }].filter(Boolean);
+def('zapps', {
+  title: 'Apps', parent: 'zhome', room: null, keys: { ...SETTINGS },
+  body() {
+    const h = 76;
+    return APPS().map((a, i) => picRow(P, 8 + i * (h + 14), W - 2 * P, h, a.pic, a.name, GO(a.go, 1))).join('');
   }
 });
 
@@ -450,7 +460,7 @@ function camPic(x, y, w, h, i, key, name, click, live = null) {
 const clock = (ms) => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' });
 if (CAMS.length) {
   def('zsecurity', {
-    title: SECURITY.name, parent: 'zhome', room: null, keys: { ...SETTINGS },
+    title: SECURITY.name, parent: 'zapps', room: null, keys: { ...SETTINGS },
     body() {
       const ph = 150, gap = 10;
       return CAMS.map((cm, i) => camPic(P + (i % 2) * (COL2 + G), 6 + Math.floor(i / 2) * (ph + gap), COL2, ph, i, gridKey(i), cm.name, GO(`zsecurity_cam${i}`, 1))).join('');

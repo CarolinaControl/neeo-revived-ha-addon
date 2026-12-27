@@ -73,6 +73,8 @@ export const POWER_MENU = [];
 // Each remote's own room (by its reserved address): its name on top of the Rooms screen, beside the weather.
 // A remote not listed shows the weather alone.
 export const REMOTE_ROOM = { '10.0.1.103': 'kevin', '10.0.1.104': 'living', '10.0.1.105': 'kitchen', '10.0.1.106': 'rooftop' };
+// What that line calls the remote (else "<its room> Remote"). Kept short: the weather shares the line.
+export const REMOTE_LABEL = { '10.0.1.103': "Kevin's Remote" };
 
 export const SECURITY = {
   name: 'Security',

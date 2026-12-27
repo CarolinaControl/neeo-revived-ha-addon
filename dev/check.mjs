@@ -211,9 +211,12 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
     const g6 = poll(500);
     if (!/ChangeScreen\('zkitchen',-1\)/.test(g6)) fail(`kc2 dock: a key on the docked screen did not go back: ${g6.slice(0, 160)}`);
     // the night starting while docked: one ReloadGUI
-    at(() => room.uiAction('zzon.zdock'));
     const d = new Date(T), hm = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
     const nowM = d.getHours() * 60 + d.getMinutes(), was = process.env.NEEO_DOCK_NIGHT;
+    // day first (the default window 23:00-06:30 is already night after 23:00, so it would never "begin")
+    process.env.NEEO_DOCK_NIGHT = `${hm(nowM + 120)}-${hm(nowM + 180)}`;
+    poll(30_000);
+    at(() => room.uiAction('zzon.zdock'));
     process.env.NEEO_DOCK_NIGHT = `${hm(nowM + 1440 - 5)}-${hm(nowM + 30)}`;
     const g7 = poll(30_000);
     process.env.NEEO_DOCK_NIGHT = was ?? '';
@@ -421,9 +424,12 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
       const pc = room.asRemote(B, () => room.screenContent('zpower'));
       if (!/Turn off the remote/.test(pc) || !/All Off/.test(pc)) fail('power menu: the menu lacks the rooms\' All Off or the remote\'s own off');
       const homeOf = (ip) => room.asRemote(ip, () => room.screenContent('zhome'));
-      if (!/text="Kevin&apos;s Room Remote"|text="Kevin's Room Remote"/.test(homeOf('10.0.1.103')) || !/text="Rooftop Remote"[^>]*\/>[\s\S]*Partly cloudy/.test(homeOf('10.0.1.106'))) fail('rooms screen: a remote\'s own room is not on top beside the weather');
+      if (!/text="Kevin&apos;s Remote"|text="Kevin's Remote"/.test(homeOf('10.0.1.103')) || !/text="Rooftop Remote"[^>]*\/>[\s\S]*Partly cloudy/.test(homeOf('10.0.1.106'))) fail('rooms screen: a remote\'s own room is not on top beside the weather');
       const topLine = (ip) => (homeOf(ip).match(/<textView x="\d+" y="4" /g) ?? []).length;
       if (topLine('10.0.1.250') !== 1 || topLine('10.0.1.104') !== 2) fail('rooms screen: an unlisted remote shows a room name, or a listed one lacks it');
+      if (!/onClick="ChangeScreen\(&apos;zapps&apos;|ChangeScreen\('zapps'/.test(homeOf('10.0.1.103')) || /zsecurity/.test(homeOf('10.0.1.103'))) fail('rooms screen: Security should be inside Apps, with an Apps row on Rooms');
+      const apps = room.asRemote('10.0.1.103', () => room.screenContent('zapps'));
+      if (!/zsecurity/.test(apps)) fail('apps screen: no Security row');
       console.log('Rooms screen: each listed remote shows its own room beside the weather (.103 Kevin\'s Room, .106 Rooftop)');
       console.log('UI extras: theme kept per remote until its reload, auto reloads once when the sun flips (45 s alone); POWER held opens the menu (rooms\' All Off, remote off)');
     } finally { Date.now = realNow3; process.env.NEEO_THEME = was ?? ''; if (sun) ha.states.set('sun.sun', sun); else ha.states.delete('sun.sun'); room.asRemote(B, () => { brain.buildOursGui(FAKE, B); room.uiReset(); }); }

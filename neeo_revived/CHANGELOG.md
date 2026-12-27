@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.58 (2026-12-26)
+
+- Rooms screen: the black remote's label is "Kevin's Remote" (`REMOTE_LABEL` in `room-config.js`; others stay
+  "<room> Remote").
+- Apps: Security moved off the Rooms screen into a new Apps screen (the last row on Rooms), the place for what is not
+  a room. BACK from Security goes to Apps.
+- Checker: the docked-screen night test no longer fails after 23:00.
+
 ## 0.8.57 (2026-12-26)
 
 - Rooms screen: the label says which remote it is ("Kevin's Room Remote", "Living Room Remote", "Kitchen Remote",
