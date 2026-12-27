@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.62 (2026-12-26)
+
+- A remote that only reconnects after an add-on restart keeps the screens it had, so it is now told to reload when the
+  layout changed (before, the black remote kept old screens and Music's Library button led to the remote's own NEEO
+  screen).
+- Music: the last song's cover and title also show while the speaker is idle.
+
 ## 0.8.61 (2026-12-26)
 
 - Music: the cover of the song playing shows (Music Assistant players keep Home Assistant's copy of it in

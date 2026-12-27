@@ -28,7 +28,7 @@ import { liveUrl, liveKeep, liveIdleMs, liveSize } from './live.js';
 import { dockAttrs, dockKey } from './dock.js';
 import { feedFor } from './hasensors.js';
 
-export const GUI_LAYOUT = 272; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 273; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -400,7 +400,8 @@ def('zmusic', {
     // entity_picture_local the /api/media_player_proxy/ copy (seen 26 Dec on the Frame)
     const title = at(sp, 'media_title'), artist = at(sp, 'media_artist'), album = at(sp, 'media_album_name');
     const pic = [at(sp, 'entity_picture_local'), at(sp, 'entity_picture')].find((u) => typeof u === 'string' && u.startsWith('/api/media_player_proxy/'));
-    const playing = s === 'playing', has = title && ['playing', 'paused', 'buffering'].includes(s);
+    // idle with a title: Music Assistant keeps the last song (cover and all) after it ends: shown as well
+    const playing = s === 'playing', has = !!title && ['playing', 'paused', 'buffering', 'idle', 'on'].includes(s);
     const q = has ? musicQueue(sp, String(title)) : null;
     const ART = 300, ax = Math.round((W - ART) / 2); // 300 x 300: one of the remote's large picture slots
     if (has && pic) out.push(artPic(ax, 4, ART, ART, `hapic:${pic}`, title, TA('zzmu.tp.media_play_pause')));
@@ -1265,11 +1266,14 @@ function reloadIfBehind(S) {
   log(`remote ${w}: has layout ${have || 'unknown'}, current ${GUI_LAYOUT}: ReloadGUI() sent`);
   return `<pushAction actionID="${Date.now()}" callback="ReloadGUI()" />`;
 }
-export function uiReset() {
+export function uiReset(why = 'reload') {
   const S = R(); setCur(S, 'zhome'); S.sent.clear(); S.push = null; S.vars?.clear(); S.gaps = []; S.themeAsked = false;
   if (hasDock(who())) S.dockGot = dockKey(dockAttrs(true)); // what this gui_xml told it (brain.js builds it the same way)
   const w = who();
-  if (!/^default$/.test(w) && layouts[w] !== GUI_LAYOUT) { layouts[w] = GUI_LAYOUT; saveLayouts(); }
+  // Dec 26: only a real load (gui_xml?serial=…, a boot or a Reload) takes the new layout. A reconnect after our own
+  // restart fetches gui_xml without a query and keeps the screens it had (.103 kept layout 270 and its Library button
+  // led to a screen it did not have, the remote's own NEEO screen); its layout stays as it was, so it gets ReloadGUI.
+  if (why === 'reload' && !/^default$/.test(w) && layouts[w] !== GUI_LAYOUT) { layouts[w] = GUI_LAYOUT; saveLayouts(); }
 }
 // an answer that never reached its remote: send again (a closed connection may no longer know whose it was: all)
 export const uiLost = () => { const w = ctx.getStore()?.who; if (w && REMOTES.has(w)) REMOTES.get(w).sent.clear(); else for (const s of REMOTES.values()) s.sent.clear(); };
