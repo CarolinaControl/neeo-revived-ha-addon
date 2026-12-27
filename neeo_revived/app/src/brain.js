@@ -461,6 +461,7 @@ async function serveOurs(req, res, url) {
     if (!local(req) && !reload && fwSelf.takeReload(who)) { reload = `<pushAction actionID="${Date.now()}" callback="ReloadGUI()" />`; log(`firmware ${who}: ReloadGUI() after a failed install`); }
     // Dec 26 (fwself.js): tr2version = the version the remote runs, or once, on its dock, the target's (the trigger)
     if (!local(req) && fwPinned(String(who).replace(/^::ffff:/, ''))) { const tv = fwSelf.tr2version(who, fwTarget(who)); if (tv) brain = withTr2version(brain, tv); }
+    if (!local(req)) brain = withBrainHostname(brain);
     if (reload) { reloadFor.delete(who); log(`CRASH GUARD recovery: ReloadGUI() sent to remote ${who}`); }
     const body = Buffer.from(checkGuidata(brain.replace(PUSH_RE, reload ? '' : '$&').replace(/<\/update>\s*$/, reload + ours + '</update>')));
     // round 9: a screen's layout is sent once, so an answer that never left must not count as sent
@@ -659,6 +660,16 @@ async function serveFw(req, res, url, build, v = null) {
   });
   return true;
 }
+
+// Dec 26 (0.8.56): the brain's name in guidata. When a remote cannot reach its stored address (this add-on restarting
+// or updating), the firmware's TryRecoverConnection asks the brain's radio, then looks the brain's name up by mDNS
+// ("New brain IP found") and keeps the address it finds. With the real brain's NEEO-xxxxxxxx that is the real brain:
+// the remote falls to NEEO's own screens for good (10.0.1.106, 26 Dec, after a night in a drawer). Our guidata names
+// Home Assistant's host instead (NEEO_REMOTE_HOSTNAME, default homeassistant), so the lookup finds this machine or
+// nothing, and the remote tries its address again until the add-on is back. The firmware stores the name when it changes
+// ("New Brain hostname detected, will update the AppConfig": one write). Relay mode passes the brain's own name on.
+export const REMOTE_HOSTNAME = () => (/^[A-Za-z0-9-]{1,63}$/.test(process.env.NEEO_REMOTE_HOSTNAME ?? '') ? process.env.NEEO_REMOTE_HOSTNAME : 'homeassistant');
+export const withBrainHostname = (xml, name = REMOTE_HOSTNAME()) => xml.replace(/(<version\b[^>]*\bbrainHostname=")[^"]*(")/, `$1${name}$2`);
 
 async function handle(req, res) {
   // NEEO Revived (Dec 22, from upstream 747f07b): a request target such as `//[` made new URL() throw outside any try

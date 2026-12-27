@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.56 (2026-12-26)
+
+- A remote no longer falls to NEEO's own screens when it wakes while the add-on is restarting or updating. Before, it
+  looked the Brain up by name, found the real Brain and stayed with it until paired again. The add-on now gives the
+  remote Home Assistant's name (`homeassistant`) as its Brain's name, so the remote keeps trying the add-on until it is
+  back. The remote stores the new name once, the next time it checks in. In `relay` mode the Brain's own name is passed on.
+
 ## 0.8.55 (2026-12-26)
 
 - Self-install: the record of which build each remote runs is now saved (it was lost at every add-on restart, so a

@@ -428,6 +428,16 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
       console.log('UI extras: theme kept per remote until its reload, auto reloads once when the sun flips (45 s alone); POWER held opens the menu (rooms\' All Off, remote off)');
     } finally { Date.now = realNow3; process.env.NEEO_THEME = was ?? ''; if (sun) ha.states.set('sun.sun', sun); else ha.states.delete('sun.sun'); room.asRemote(B, () => { brain.buildOursGui(FAKE, B); room.uiReset(); }); }
   }
+  { // the brain's name in guidata: Home Assistant's host, so a remote that loses the add-on does not settle on the real brain
+    const g = '<update><version tr2version="0.53.8" projectId="p" brainHostname="NEEO-a3e5a2d7"></version><screenContent id="active"/></update>';
+    const out = brain.withBrainHostname(g);
+    if (!/brainHostname="homeassistant"/.test(out) || !/tr2version="0.53.8" projectId="p"/.test(out)) fail(`brain name: ${out}`);
+    const was = process.env.NEEO_REMOTE_HOSTNAME; process.env.NEEO_REMOTE_HOSTNAME = 'bad name!';
+    if (!/brainHostname="homeassistant"/.test(brain.withBrainHostname(g))) fail('brain name: a bad NEEO_REMOTE_HOSTNAME was used');
+    process.env.NEEO_REMOTE_HOSTNAME = was ?? '';
+    if (brain.withBrainHostname('<update></update>') !== '<update></update>') fail('brain name: changed a guidata without <version>');
+    console.log('brain name: guidata names homeassistant, not the real brain (a lost add-on does not send the remote to NEEO\'s screens)');
+  }
   // MQTT: discovery, states, the action trigger; only the named remote
   const hs = await import(pathToFileURL(join(tmp, 'src/hasensors.js')));
   const pubs = [];
