@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.57 (2026-12-26)
+
+- Rooms screen: the label says which remote it is ("Kevin's Room Remote", "Living Room Remote", "Kitchen Remote",
+  "Rooftop Remote").
+
 ## 0.8.56 (2026-12-26)
 
 - A remote no longer falls to NEEO's own screens when it wakes while the add-on is restarting or updating. Before, it

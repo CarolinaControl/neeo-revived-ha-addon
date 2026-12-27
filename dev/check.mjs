@@ -421,7 +421,7 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
       const pc = room.asRemote(B, () => room.screenContent('zpower'));
       if (!/Turn off the remote/.test(pc) || !/All Off/.test(pc)) fail('power menu: the menu lacks the rooms\' All Off or the remote\'s own off');
       const homeOf = (ip) => room.asRemote(ip, () => room.screenContent('zhome'));
-      if (!/text="Kevin&apos;s Room"|text="Kevin's Room"/.test(homeOf('10.0.1.103')) || !/text="Rooftop"[^>]*\/>[\s\S]*Partly cloudy/.test(homeOf('10.0.1.106'))) fail('rooms screen: a remote\'s own room is not on top beside the weather');
+      if (!/text="Kevin&apos;s Room Remote"|text="Kevin's Room Remote"/.test(homeOf('10.0.1.103')) || !/text="Rooftop Remote"[^>]*\/>[\s\S]*Partly cloudy/.test(homeOf('10.0.1.106'))) fail('rooms screen: a remote\'s own room is not on top beside the weather');
       const topLine = (ip) => (homeOf(ip).match(/<textView x="\d+" y="4" /g) ?? []).length;
       if (topLine('10.0.1.250') !== 1 || topLine('10.0.1.104') !== 2) fail('rooms screen: an unlisted remote shows a room name, or a listed one lacks it');
       console.log('Rooms screen: each listed remote shows its own room beside the weather (.103 Kevin\'s Room, .106 Rooftop)');

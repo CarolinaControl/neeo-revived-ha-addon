@@ -27,7 +27,7 @@ import { liveUrl, liveKeep, liveIdleMs, liveSize } from './live.js';
 import { dockAttrs, dockKey } from './dock.js';
 import { feedFor } from './hasensors.js';
 
-export const GUI_LAYOUT = 267; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 268; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -317,13 +317,16 @@ def('zhome', {
     // (add-on option home_weather false: none; weather: which entity, else the first weather.*)
     const wx = process.env.NEEO_HOME_WEATHER === 'off' ? null : weatherId(), wxOk = wx && st(wx) !== 'unavailable' && st(wx) !== 'unknown';
     // Dec 26: the remote's own room (room-config REMOTE_ROOM) on the left of that line, the weather then on the right
-    const mine = roomById[REMOTE_ROOM[addr(who())]]?.name;
+    const room0 = roomById[REMOTE_ROOM[addr(who())]]?.name, mine = room0 && `${room0} Remote`; // Dec 26: "Kevin's Room Remote"
     const top = wxOk || mine ? 40 : 0;
     if (mine) out.push(text(P, 4, W - 2 * P, 30, mine, { font: 'normal', color: c.ink0, align: 'Left' }));
     if (wxOk) {
       const tmp = at(wx, 'temperature'), u = String(at(wx, 'temperature_unit') ?? '').replace(/^°/, '');
       const words = `${tmp != null ? `${Math.round(Number(tmp))}${u ? ` ${u}` : ''}  ` : ''}${COND[st(wx)] ?? st(wx)}`;
-      out.push(mine ? text(P + 200, 4, W - 2 * P - 200, 30, words, { font: 'normal', color: c.ink1, align: 'Right' })
+      // beside "Kevin's Room Remote" the line holds about 40 letters: past that, the temperature alone
+      const short = tmp != null ? `${Math.round(Number(tmp))}${u ? ` ${u}` : ''}` : words;
+      const say = mine && mine.length + words.length > 40 ? short : words;
+      out.push(mine ? text(P + 200, 4, W - 2 * P - 200, 30, say, { font: 'normal', color: c.ink1, align: 'Right' })
         : text(P, 4, W - 2 * P, 30, words, { font: 'normal', color: c.ink1, align: 'Left' }));
     }
     const n = ROOMS.length + (CAMS.length ? 1 : 0), h = 76, extra = n > 7 ? 0 : 10;
