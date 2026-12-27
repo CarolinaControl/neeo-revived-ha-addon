@@ -424,9 +424,9 @@ def('zmusic', {
     out.push(iconTile(P + tw + 10, ty, tw, 72, 'library', 'Library', GO('zmusic_lib', 1)));
     out.push(iconTile(P + 2 * (tw + 10), ty, tw, 72, 'repeat', q?.repeat === 'one' ? 'Repeat 1' : 'Repeat', TA('zzmu.repeat'), { on: q?.repeat === 'all' || q?.repeat === 'one' }));
     const vol = at(sp, 'volume_level'), muted = at(sp, 'is_volume_muted');
-    const foot = q?.next?.name ? `Up next: ${q.next.name}${q.next.sub ? ` - ${q.next.sub}` : ''}` : `${asc(at(sp, 'friendly_name') ?? '', 30)}`;
-    out.push(text(P, 646, W - 2 * P, 22, asc(foot, 58), { color: c.ink1, align: 'Center' }));
-    out.push(text(P, 670, W - 2 * P, 22, `VOL ${vol != null ? Math.round(Number(vol) * 100) : '-'}${muted ? ' (muted)' : ''} - LEFT / RIGHT: song - OK: play / pause`, { color: c.ink2, align: 'Center' }));
+    if (q?.next?.name) out.push(text(P, 646, W - 2 * P, 22, asc(`Up next: ${q.next.name}${q.next.sub ? ` - ${q.next.sub}` : ''}`, 58), { color: c.ink1, align: 'Center' }));
+    // Dec 27 (Kevin): the speaker it plays on, where the key hints were
+    out.push(text(P, 670, W - 2 * P, 22, `Playing on ${asc(at(sp, 'friendly_name') ?? 'the speaker', 34)} - VOL ${vol != null ? Math.round(Number(vol) * 100) : '-'}${muted ? ' (muted)' : ''}`, { color: c.ink2, align: 'Center' }));
     return out.join('');
   }
 });

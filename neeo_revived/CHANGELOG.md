@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.63 (2026-12-27)
+
+- Music: the foot of Now playing names the speaker it plays on (with its volume) instead of the key hints.
+
 ## 0.8.62 (2026-12-26)
 
 - A remote that only reconnects after an add-on restart keeps the screens it had, so it is now told to reload when the

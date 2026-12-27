@@ -458,7 +458,7 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
           if (!/<button image="neeo\/c\//.test(np)) fail('music: no cover on now playing (entity_picture_local)');
           { const g2 = room.asRemote(B3, () => { brain.buildOursGui(FAKE, B3); return brain.buildOursGui(FAKE, B3); }); const scr = /<screen[^>]*id="zmusic"[\s\S]*?<\/screen>/.exec(g2)?.[0] ?? '';
             if (!/zzmu\.tp\.media_next_track/.test(scr) || !/zzmu\.tp\.media_play_pause/.test(scr)) fail('music: LEFT / RIGHT / OK keys missing on zmusic'); }
-          if (!/See Her On The Weekend/.test(np) || !/VOL 35/.test(np) || !/zmusic_lib/.test(np) || !/width="300" height="300"/.test(np) || !/placeholderText="(pause|play)"/.test(np)) fail(`music: now playing is wrong: ${np.slice(0, 300)}`);
+          if (!/See Her On The Weekend/.test(np) || !/Playing on Samsung The Frame 65 - VOL 35/.test(np) || !/zmusic_lib/.test(np) || !/width="300" height="300"/.test(np) || !/placeholderText="(pause|play)"/.test(np)) fail(`music: now playing is wrong: ${np.slice(0, 300)}`);
           const lib = room.asRemote(B3, () => room.screenContent('zmusic_lib'));
           if (!/zmusic_playlists/.test(lib) || !/zmusic_artists/.test(lib)) fail('music: the Library screen lacks its tiles');
           console.log('Music: Apps has Music; now playing on the speaker; library lists from Home Assistant (unnamed items left out, 7 a page); covers allowed');
