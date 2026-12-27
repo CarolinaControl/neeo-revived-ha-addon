@@ -19,7 +19,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { ha } from './ha.js';
 import { card, prewarm } from './cards.js';
-import { MUSIC_SPEAKER, MUSIC_CATS, musicList, musicPlay, setMusicLog } from './music.js';
+import { MUSIC_SPEAKER, MUSIC_CATS, musicList, musicPlay, musicQueue, setMusicLog } from './music.js';
 import { CAMERAS } from './config.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS, SECURITY, POWER_MENU, REMOTE_ROOM, REMOTE_LABEL } from './room-config.js';
@@ -28,7 +28,7 @@ import { liveUrl, liveKeep, liveIdleMs, liveSize } from './live.js';
 import { dockAttrs, dockKey } from './dock.js';
 import { feedFor } from './hasensors.js';
 
-export const GUI_LAYOUT = 271; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 272; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -97,7 +97,7 @@ const iconRow = (y, h, icon, name, click) => iconBtn(P, y, h, icon, click) + btn
 // firmware's own button cannot do (its icon always sits above its text). Lucide icons the upstream set lacks:
 const PIC_ICONS = { bed: 'bed-double', sofa: 'sofa', kitchen: 'cooking-pot', door: 'door-open', thermometer: 'thermometer', cctv: 'cctv', blinds: 'blinds',
   stairs: 'stairs-arrow-up-right', purifier: 'air-vent', laundry: 'washing-machine', printer: 'printer-3d', music: 'music', wled: 'sparkles', sun: 'sun',
-  warehouse: 'warehouse', bulb: 'lightbulb', apps: 'layout-grid' };
+  warehouse: 'warehouse', bulb: 'lightbulb', apps: 'layout-grid', prev: 'skip-back', next: 'skip-forward', pause: 'pause', play: 'play', shuffle: 'shuffle', repeat: 'repeat', library: 'library' };
 {
   const dir = path.join(path.dirname(createRequire(import.meta.url).resolve('lucide-static/package.json')), 'icons');
   for (const [ours, lucide] of Object.entries(PIC_ICONS)) {
@@ -373,9 +373,26 @@ function itemRow(x, y, w, h, it, click) {
   return `<button image="${url}" placeholderText="${esc(asc(it.name) || '.')}" placeholderTextColor="${A(c.ink2)}" onClick="${esc(click)}" x="${x}" y="${y}" width="${w}" height="${h}"`
     + ` backgroundColor="${A(c.surface)}" activeBackgroundColor="${A(c.lit)}" edgeRadius="14"/>`;
 }
+/** A round native button holding a picture of one icon (transparent around it, so the press colour shows). */
+function roundIcon(x, y, d, icon, click, { on = false } = {}) {
+  const z = Math.round(d * 0.42), url = card({ w: d, h: d, ops: [{ o: 'i', n: icon, x: Math.round((d - z) / 2), y: Math.round((d - z) / 2), z, c: on ? c.amberInk : c.ink0 }] });
+  return `<button image="${url}" placeholderText="${esc(icon)}" placeholderTextColor="${A(c.ink2)}" onClick="${esc(click)}" x="${x}" y="${y}" width="${d}" height="${d}"`
+    + ` backgroundColor="${A(on ? c.amber : c.surface)}" activeBackgroundColor="${A(on ? mix(c.amber, '#000000', 0.15) : c.lit)}" edgeRadius="${Math.floor(d / 2)}"/>`;
+}
+/** A tile with an icon above its label (upstream's Queue / Library / Speakers row). */
+function iconTile(x, y, w, h, icon, label, click, { on = false } = {}) {
+  const z = 26, fg = on ? c.amberInk : c.ink0, url = card({ w, h, ops: [
+    { o: 'i', n: icon, x: Math.round((w - z) / 2), y: 12, z, c: fg },
+    { o: 't', x: Math.round(w / 2), y: h - 14, w: w - 12, s: label, z: 18, wt: 600, c: fg, a: 'middle' }] });
+  return `<button image="${url}" placeholderText="${esc(asc(label) || '.')}" placeholderTextColor="${A(c.ink2)}" onClick="${esc(click)}" x="${x}" y="${y}" width="${w}" height="${h}"`
+    + ` backgroundColor="${A(on ? c.amber : c.surface)}" activeBackgroundColor="${A(on ? mix(c.amber, '#000000', 0.15) : c.lit)}" edgeRadius="14"/>`;
+}
+const mmss = (t) => (Number.isFinite(t) && t >= 0 ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}` : '');
+// Dec 26 (Kevin, after upstream's Now playing): a big cover in the middle, the title under it, a progress bar, round
+// previous / play-pause / next, then Shuffle / Library / Repeat and what comes next. LEFT / RIGHT change the song, OK
+// plays or pauses (the lists keep the D-pad for moving).
 def('zmusic', {
-  title: 'Music', parent: 'zapps', room: null,
-  // Dec 26: on this screen LEFT / RIGHT change the song and OK plays or pauses (the lists keep the D-pad for moving)
+  title: 'Now playing', parent: 'zapps', room: null,
   keys: { ...MU_KEYS(), LEFT: { p: TA('zzmu.tp.media_previous_track') }, RIGHT: { p: TA('zzmu.tp.media_next_track') }, OK: { p: TA('zzmu.tp.media_play_pause') } },
   body() {
     const sp = MUSIC_SPEAKER(), s = st(sp), out = [];
@@ -384,27 +401,60 @@ def('zmusic', {
     const title = at(sp, 'media_title'), artist = at(sp, 'media_artist'), album = at(sp, 'media_album_name');
     const pic = [at(sp, 'entity_picture_local'), at(sp, 'entity_picture')].find((u) => typeof u === 'string' && u.startsWith('/api/media_player_proxy/'));
     const playing = s === 'playing', has = title && ['playing', 'paused', 'buffering'].includes(s);
-    const A0 = 150, tx = P + A0 + 16, tw = W - P - tx;
-    if (has && pic) out.push(artPic(P, 8, A0, A0, `hapic:${pic}`, title, TA('zzmu.tp.media_play_pause')));
-    else out.push(btn(P, 8, A0, A0, '', TA('zzmu.tp.media_play_pause'), { dim: true }));
-    if (has) {
-      out.push(text(tx, 14, tw, 60, title, { font: 'normal', color: c.ink0 }));
-      out.push(text(tx, 78, tw, 30, artist ?? '', { color: c.ink1 }));
-      out.push(text(tx, 110, tw, 30, album ?? '', { color: c.ink2 }));
-    } else out.push(text(tx, 50, tw, 60, s === 'unavailable' ? 'The speaker is unavailable' : 'Nothing playing', { font: 'normal', color: c.ink1 }));
-    out.push(row(172, 64, [{ label: '<<', click: TA('zzmu.tp.media_previous_track') }, { label: playing ? 'Pause' : 'Play', click: TA('zzmu.tp.media_play_pause'), on: playing }, { label: '>>', click: TA('zzmu.tp.media_next_track') }]));
+    const q = has ? musicQueue(sp, String(title)) : null;
+    const ART = 300, ax = Math.round((W - ART) / 2); // 300 x 300: one of the remote's large picture slots
+    if (has && pic) out.push(artPic(ax, 4, ART, ART, `hapic:${pic}`, title, TA('zzmu.tp.media_play_pause')));
+    else out.push(btn(ax, 4, ART, ART, has ? '' : s === 'unavailable' ? 'Speaker unavailable' : 'Nothing playing', GO('zmusic_lib', 1), { dim: true }));
+    out.push(text(P, 318, W - 2 * P, 34, has ? title : asc(at(sp, 'friendly_name') ?? 'Speaker', 40), { font: 'normal', color: c.ink0, align: 'Center' }));
+    out.push(text(P, 354, W - 2 * P, 24, has ? asc([artist, album].filter(Boolean).join(' - '), 46) : 'Pick something in the Library', { color: c.ink1, align: 'Center' }));
+    // the progress from the player (its position as of media_position_updated_at), to the 5 s
+    const dur = Number(at(sp, 'media_duration')), pos0 = Number(at(sp, 'media_position')), upd = Date.parse(at(sp, 'media_position_updated_at') ?? '');
+    if (has && dur > 0 && Number.isFinite(pos0)) {
+      const pos = Math.min(dur, pos0 + (playing && Number.isFinite(upd) ? (Date.now() - upd) / 1000 : 0)), p5 = Math.floor(pos / 5) * 5;
+      out.push(`<progressBar progressBarColor="${A(c.amber)}" backgroundColor="${A(c.track)}" frameColor="${A(c.track)}" x="${P + 24}" y="392" height="6" width="${W - 2 * P - 48}" value="${Math.max(0, Math.min(100, Math.round((p5 / dur) * 100)))}"/>`);
+      out.push(text(P + 24, 404, 120, 22, mmss(p5), { color: c.ink2 }), text(W - P - 24 - 120, 404, 120, 22, mmss(dur), { color: c.ink2, align: 'Right' }));
+    }
+    const big = 104, sm = 72, cy = 438;
+    out.push(roundIcon(W / 2 - big / 2 - 32 - sm, cy + (big - sm) / 2, sm, 'prev', TA('zzmu.tp.media_previous_track')));
+    out.push(roundIcon(W / 2 - big / 2, cy, big, playing ? 'pause' : 'play', TA('zzmu.tp.media_play_pause'), { on: true }));
+    out.push(roundIcon(W / 2 + big / 2 + 32, cy + (big - sm) / 2, sm, 'next', TA('zzmu.tp.media_next_track')));
+    const tw = Math.floor((W - 2 * P - 2 * 10) / 3), ty = 562;
+    out.push(iconTile(P, ty, tw, 72, 'shuffle', 'Shuffle', TA('zzmu.shuffle'), { on: !!q?.shuffle }));
+    out.push(iconTile(P + tw + 10, ty, tw, 72, 'library', 'Library', GO('zmusic_lib', 1)));
+    out.push(iconTile(P + 2 * (tw + 10), ty, tw, 72, 'repeat', q?.repeat === 'one' ? 'Repeat 1' : 'Repeat', TA('zzmu.repeat'), { on: q?.repeat === 'all' || q?.repeat === 'one' }));
     const vol = at(sp, 'volume_level'), muted = at(sp, 'is_volume_muted');
-    out.push(text(P, 248, W - 2 * P, 28, `${asc(at(sp, 'friendly_name') ?? 'Speaker', 30)}${vol != null ? ` - volume ${Math.round(Number(vol) * 100)}%` : ''}${muted ? ' (muted)' : ''}`, { color: c.ink2 }));
-    out.push(text(P, 290, W - 2 * P, 30, 'Library', { font: 'normal', color: c.ink0 }));
-    const [g] = grid(326, 72, MUSIC_CATS.map((m) => ({ label: m.name, click: GO(`zmusic_${m.key}`, 1) })), 2, 10);
-    out.push(g);
-    out.push(text(P, H - 40, W - 2 * P, 24, 'LEFT / RIGHT: song - OK: play / pause - VOL / MUTE: the speaker', { color: c.ink2 }));
+    const foot = q?.next?.name ? `Up next: ${q.next.name}${q.next.sub ? ` - ${q.next.sub}` : ''}` : `${asc(at(sp, 'friendly_name') ?? '', 30)}`;
+    out.push(text(P, 646, W - 2 * P, 22, asc(foot, 58), { color: c.ink1, align: 'Center' }));
+    out.push(text(P, 670, W - 2 * P, 22, `VOL ${vol != null ? Math.round(Number(vol) * 100) : '-'}${muted ? ' (muted)' : ''} - LEFT / RIGHT: song - OK: play / pause`, { color: c.ink2, align: 'Center' }));
     return out.join('');
+  }
+});
+/** A library tile: up to four covers from the list as a square (one cover fills it), its name and count below. */
+function libTile(x, y, w, h, m, click) {
+  const L = musicList(m.key), imgs = L.items.map((it) => it.image).filter(Boolean).slice(0, 4), A1 = 86, ax = Math.round((w - A1) / 2);
+  const ops = [];
+  if (imgs.length >= 4) imgs.forEach((u, k) => ops.push({ o: 'im', u, x: ax + (k % 2) * (A1 / 2 + 2), y: 12 + Math.floor(k / 2) * (A1 / 2 + 2), w: A1 / 2 - 2, h: A1 / 2 - 2, r: 6 }));
+  else if (imgs.length) ops.push({ o: 'im', u: imgs[0], x: ax, y: 12, w: A1, h: A1, r: 10 });
+  else ops.push({ o: 'i', n: 'music', x: Math.round((w - 40) / 2), y: 34, z: 40, c: c.ink2 });
+  ops.push({ o: 't', x: Math.round(w / 2), y: 12 + A1 + 26, w: w - 12, s: m.name, z: 19, wt: 600, c: c.ink0, a: 'middle' });
+  const n = L.items.length;
+  ops.push({ o: 't', x: Math.round(w / 2), y: 12 + A1 + 48, w: w - 12, s: L.loading && !n ? 'Loading' : `${n >= 70 ? '70+' : n} items`, z: 15, wt: 400, c: c.ink2, a: 'middle' });
+  const url = card({ w, h, q: 'j', p: true, ops: [{ o: 'r', x: 0, y: 0, w, h, r: 14, c: c.surface }, ...ops] });
+  prewarm(url);
+  return `<button image="${url}" placeholderText="${esc(asc(m.name) || '.')}" placeholderTextColor="${A(c.ink2)}" onClick="${esc(click)}" x="${x}" y="${y}" width="${w}" height="${h}"`
+    + ` backgroundColor="${A(c.surface)}" activeBackgroundColor="${A(c.lit)}" edgeRadius="14"/>`;
+}
+def('zmusic_lib', {
+  title: 'Library', parent: 'zmusic', room: null, keys: MU_KEYS(),
+  body() {
+    const tw = Math.floor((W - 2 * P - 12) / 2), th = 168;
+    return MUSIC_CATS.map((m, i) => libTile(P + (i % 2) * (tw + 12), 8 + Math.floor(i / 2) * (th + 12), tw, th, m, GO(`zmusic_${m.key}`, 1))).join('')
+      + text(P, H - 40, W - 2 * P, 24, 'VOL / MUTE: the speaker', { color: c.ink2, align: 'Center' });
   }
 });
 for (const m of MUSIC_CATS) {
   def(`zmusic_${m.key}`, {
-    title: m.name, parent: 'zmusic', room: null, keys: MU_KEYS(),
+    title: m.name, parent: 'zmusic_lib', room: null, keys: MU_KEYS(),
     body() {
       const S = R(), L = musicList(m.key), n = L.items.length;
       const pages = Math.max(1, Math.ceil(n / MU_ROWS)), page = Math.min(S.mpage?.[m.key] ?? 0, pages - 1);
@@ -1434,6 +1484,8 @@ export function uiAction(id) {
         if (p[1] === 'tp' && ['media_previous_track', 'media_play_pause', 'media_next_track'].includes(p[2])) call('media_player', p[2], {}, ent(sp));
         else if (p[1] === 'vol') call('media_player', p[2] === 'up' ? 'volume_up' : 'volume_down', {}, ent(sp));
         else if (p[1] === 'mute') call('media_player', 'volume_mute', { is_volume_muted: !at(sp, 'is_volume_muted') }, ent(sp));
+        else if (p[1] === 'shuffle') call('media_player', 'shuffle_set', { shuffle: !musicQueue(sp, String(at(sp, 'media_title') ?? ''))?.shuffle }, ent(sp));
+        else if (p[1] === 'repeat') { const r0 = musicQueue(sp, String(at(sp, 'media_title') ?? ''))?.repeat ?? 'off'; call('media_player', 'repeat_set', { repeat: r0 === 'off' ? 'all' : r0 === 'all' ? 'one' : 'off' }, ent(sp)); }
         else if (p[1] === 'next' || p[1] === 'prev') { S.mpage ??= {}; S.mpage[p[2]] = Math.max(0, (S.mpage[p[2]] ?? 0) + (p[1] === 'next' ? 1 : -1)); }
         else if (p[1] === 'play') {
           const it = musicList(p[2]).items[Number(p[3])];

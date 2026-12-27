@@ -1221,7 +1221,7 @@
   }
  },
  "media_player.65_samsung_frame_kevin": {
-  "state": "playing",
+  "state": "paused",
   "attributes": {
    "friendly_name": "Samsung The Frame 65",
    "media_title": "See Her On The Weekend",
@@ -1231,7 +1231,10 @@
    "volume_level": 0.35,
    "is_volume_muted": false,
    "app_id": "music_assistant",
-   "entity_picture_local": "/api/media_player_proxy/media_player.65_samsung_frame_kevin?token=x&cache=1"
+   "entity_picture_local": "/api/media_player_proxy/media_player.65_samsung_frame_kevin?token=x&cache=1",
+   "media_duration": 181,
+   "media_position": 68,
+   "media_position_updated_at": "2026-12-26T00:00:00+00:00"
   }
  }
 }

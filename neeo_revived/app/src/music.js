@@ -56,10 +56,30 @@ async function fetchList(cat) {
   return items;
 }
 
+/** The speaker's queue as far as known (shuffle, repeat, what comes next); refreshed in the background when the
+ *  song changes or it is 20 s old. */
+const queues = new Map(); // speaker -> { at, key, q, loading }
+export function musicQueue(speaker = MUSIC_SPEAKER(), key = '', t = Date.now()) {
+  const hit = queues.get(speaker);
+  if (!hit?.loading && (!hit || hit.key !== key || t - hit.at > 20_000)) {
+    queues.set(speaker, { at: hit?.at ?? 0, key, q: hit?.q ?? null, loading: true });
+    ha.send({ type: 'call_service', domain: 'music_assistant', service: 'get_queue', target: { entity_id: speaker }, return_response: true })
+      .then((r) => {
+        const q = r?.response?.[speaker] ?? null, nx = q?.next_item?.media_item;
+        for (const u of [q?.current_item?.media_item?.image, nx?.image]) if (typeof u === 'string' && /^https?:\/\//.test(u)) musicImages.add(u);
+        queues.set(speaker, { at: Date.now(), key, loading: false, q: q && {
+          shuffle: !!q.shuffle_enabled, repeat: q.repeat_mode ?? 'off', count: q.items ?? 0,
+          image: q.current_item?.media_item?.image ?? null,
+          next: nx ? { name: String(nx.name ?? ''), sub: (nx.artists ?? []).map((x) => x?.name).filter(Boolean).join(', ') } : null } });
+      }, (e) => { log(`music queue: ${e.message}`); queues.set(speaker, { at: Date.now(), key, q: hit?.q ?? null, loading: false }); });
+  }
+  return queues.get(speaker)?.q ?? null;
+}
+
 /** Play one item on the speaker (replacing what plays). */
 export function musicPlay(item, speaker = MUSIC_SPEAKER()) {
   return ha.call('music_assistant', 'play_media', { media_id: item.uri, media_type: item.type, enqueue: 'replace' }, { entity_id: speaker });
 }
 
 /** For tests. */
-export function musicReset() { cache.clear(); entryId = null; musicImages.clear(); }
+export function musicReset() { cache.clear(); queues.clear(); entryId = null; musicImages.clear(); }

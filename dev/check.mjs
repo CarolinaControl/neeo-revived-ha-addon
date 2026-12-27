@@ -458,7 +458,9 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
           if (!/<button image="neeo\/c\//.test(np)) fail('music: no cover on now playing (entity_picture_local)');
           { const g2 = room.asRemote(B3, () => { brain.buildOursGui(FAKE, B3); return brain.buildOursGui(FAKE, B3); }); const scr = /<screen[^>]*id="zmusic"[\s\S]*?<\/screen>/.exec(g2)?.[0] ?? '';
             if (!/zzmu\.tp\.media_next_track/.test(scr) || !/zzmu\.tp\.media_play_pause/.test(scr)) fail('music: LEFT / RIGHT / OK keys missing on zmusic'); }
-          if (!/See Her On The Weekend/.test(np) || !/volume 35%/.test(np) || !/zmusic_albums/.test(np) || !/text="Pause"/.test(np)) fail(`music: now playing is wrong: ${np.slice(0, 300)}`);
+          if (!/See Her On The Weekend/.test(np) || !/VOL 35/.test(np) || !/zmusic_lib/.test(np) || !/width="300" height="300"/.test(np) || !/placeholderText="(pause|play)"/.test(np)) fail(`music: now playing is wrong: ${np.slice(0, 300)}`);
+          const lib = room.asRemote(B3, () => room.screenContent('zmusic_lib'));
+          if (!/zmusic_playlists/.test(lib) || !/zmusic_artists/.test(lib)) fail('music: the Library screen lacks its tiles');
           console.log('Music: Apps has Music; now playing on the speaker; library lists from Home Assistant (unnamed items left out, 7 a page); covers allowed');
         } finally { ha.send = realSend; }
       }
@@ -629,7 +631,7 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
 
 // the Rooms screen as the black remote sees it (its room on top), and a Music list as filled by the Music check
 contents.zhome = room.asRemote('10.0.1.103', () => room.screenContent('zhome'));
-room.asRemote('10.0.1.103', () => { room.uiAction('zzmu.prev.playlists'); contents.zmusic_playlists = room.screenContent('zmusic_playlists'); });
+room.asRemote('10.0.1.103', () => { room.uiAction('zzmu.prev.playlists'); contents.zmusic_playlists = room.screenContent('zmusic_playlists'); contents.zmusic_lib = room.screenContent('zmusic_lib'); contents.zmusic = room.screenContent('zmusic'); });
 // ── preview ──
 const cards = await import(pathToFileURL(join(tmp, 'src/cards.js')));
 const pics = {};

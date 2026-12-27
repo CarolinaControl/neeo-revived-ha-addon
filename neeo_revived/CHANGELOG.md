@@ -5,6 +5,9 @@
 - Music: the cover of the song playing shows (Music Assistant players keep Home Assistant's copy of it in
   `entity_picture_local`).
 - Music: on the Music screen, LEFT / RIGHT go to the previous / next song and OK plays or pauses.
+- Music redrawn after upstream's Now playing: a 300 x 300 cover in the middle, the title and artist under it, a
+  progress bar with the times, round previous / play-pause / next, Shuffle / Library / Repeat, and "Up next" from the
+  speaker's queue. The library has its own screen, with a tile of covers and a count for each list.
 
 ## 0.8.59 (2026-12-26)
 
