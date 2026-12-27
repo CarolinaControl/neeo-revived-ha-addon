@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.8.60 (2026-12-26)
+## 0.8.61 (2026-12-26)
 
 - Music: the cover of the song playing shows (Music Assistant players keep Home Assistant's copy of it in
   `entity_picture_local`).
