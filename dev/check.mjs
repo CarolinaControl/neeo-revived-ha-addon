@@ -430,6 +430,35 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
       if (!/onClick="ChangeScreen\(&apos;zapps&apos;|ChangeScreen\('zapps'/.test(homeOf('10.0.1.103')) || /zsecurity/.test(homeOf('10.0.1.103'))) fail('rooms screen: Security should be inside Apps, with an Apps row on Rooms');
       const apps = room.asRemote('10.0.1.103', () => room.screenContent('zapps'));
       if (!/zsecurity/.test(apps)) fail('apps screen: no Security row');
+      if (!/zmusic/.test(apps)) fail('apps screen: no Music row');
+      { // Music: the library through Home Assistant's music_assistant actions (faked here), one speaker
+        const mus = await import(pathToFileURL(join(tmp, 'src/music.js')));
+        const realSend = ha.send.bind(ha), asked = [];
+        ha.send = async (m) => {
+          if (m.type === 'config_entries/get') return [{ entry_id: 'E1', state: 'loaded', domain: 'music_assistant' }];
+          if (m.type === 'call_service' && m.service === 'get_library') { asked.push(m.service_data); return { response: { items: [
+            { media_type: 'playlist', uri: 'library://playlist/1', name: 'Road trip', image: 'https://i.scdn.co/image/a' },
+            { media_type: 'playlist', uri: 'library://playlist/2', name: '', image: null },
+            ...Array.from({ length: 9 }, (_, k) => ({ media_type: 'playlist', uri: `library://playlist/${10 + k}`, name: `List ${k}`, artists: [{ name: 'Someone' }], image: null }))] } }; }
+          return realSend(m);
+        };
+        try {
+          mus.musicReset();
+          const B3 = '10.0.1.103';
+          const first = room.asRemote(B3, () => room.screenContent('zmusic_playlists'));
+          if (!/Loading/.test(first)) fail('music: the first look at a list should say Loading');
+          await new Promise((r) => setTimeout(r, 20));
+          const list = room.asRemote(B3, () => room.screenContent('zmusic_playlists'));
+          if (asked[0]?.config_entry_id !== 'E1' || asked[0]?.media_type !== 'playlist') fail(`music: get_library asked ${JSON.stringify(asked[0])}`);
+          if (!/Road trip/.test(list) || /library:\/\/playlist\/2/.test(list) || !/zzmu\.play\.playlists\.0/.test(list) || !/1 \/ 2/.test(list)) fail(`music: the playlist page is wrong: ${list.slice(0, 300)}`);
+          if (!mus.musicImages.has('https://i.scdn.co/image/a')) fail('music: a library picture was not allowed');
+          room.asRemote(B3, () => room.uiAction('zzmu.next.playlists'));
+          if (!/2 \/ 2/.test(room.asRemote(B3, () => room.screenContent('zmusic_playlists')))) fail('music: Next did not page');
+          const np = room.asRemote(B3, () => room.screenContent('zmusic'));
+          if (!/See Her On The Weekend/.test(np) || !/volume 35%/.test(np) || !/zmusic_albums/.test(np) || !/text="Pause"/.test(np)) fail(`music: now playing is wrong: ${np.slice(0, 300)}`);
+          console.log('Music: Apps has Music; now playing on the speaker; library lists from Home Assistant (unnamed items left out, 7 a page); covers allowed');
+        } finally { ha.send = realSend; }
+      }
       console.log('Rooms screen: each listed remote shows its own room beside the weather (.103 Kevin\'s Room, .106 Rooftop)');
       console.log('UI extras: theme kept per remote until its reload, auto reloads once when the sun flips (45 s alone); POWER held opens the menu (rooms\' All Off, remote off)');
     } finally { Date.now = realNow3; process.env.NEEO_THEME = was ?? ''; if (sun) ha.states.set('sun.sun', sun); else ha.states.delete('sun.sun'); room.asRemote(B, () => { brain.buildOursGui(FAKE, B); room.uiReset(); }); }
@@ -595,6 +624,9 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
   console.log('frame 65 modes: select the option tapped');
 }
 
+// the Rooms screen as the black remote sees it (its room on top), and a Music list as filled by the Music check
+contents.zhome = room.asRemote('10.0.1.103', () => room.screenContent('zhome'));
+room.asRemote('10.0.1.103', () => { room.uiAction('zzmu.prev.playlists'); contents.zmusic_playlists = room.screenContent('zmusic_playlists'); });
 // ── preview ──
 const cards = await import(pathToFileURL(join(tmp, 'src/cards.js')));
 const pics = {};
@@ -632,7 +664,6 @@ function draw(x) {
     return `<div class="e b" title="${(a.onClick ?? '').replace(/"/g, '')}" style="${box}${fs}background:${col(a.backgroundColor) ?? 'transparent'};border-radius:${a.edgeRadius ?? 0}px;color:${col(a.textColor)};flex-direction:column;${a.alignment === 'Left' ? 'align-items:flex-start;padding-left:14px;white-space:pre' : ''}">${ico}<span>${t}</span></div>`;
   }).join('');
 }
-contents.zhome = room.asRemote('10.0.1.103', () => room.screenContent('zhome')); // the Rooms screen as the black remote sees it (its room on top)
 const PT = room.uiTheme(); // the page follows the theme (NEEO_THEME), as the gui_xml's gradient and header do
 const titles = Object.fromEntries([...gui.matchAll(/<screen type="Custom" id="(z\w+)"(?:(?!<screen type="Custom")[\s\S])*?<header height="70"><textView[^>]*text="([^"]*)"/g)].map((m) => [m[1], m[2].replace(/&apos;|&#39;/g, "'")]));
 const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Kevin's Room on the NEEO remote</title><style>

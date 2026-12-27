@@ -1,5 +1,5 @@
 {
- "_note": "Snapshot of the rooms' entities from Home Assistant, 2026-12-18 18:20 (used by dev/check.mjs only); Dec 22: laundry and 3D printer entities with example values (a washer and a printer busy); Dec 26: a weather entity (the Rooms screen's weather line, the docked screen)",
+ "_note": "Snapshot of the rooms' entities from Home Assistant, 2026-12-18 18:20 (used by dev/check.mjs only); Dec 22: laundry and 3D printer entities with example values (a washer and a printer busy); Dec 26: a weather entity (the Rooms screen's weather line, the docked screen); Dec 26: the Music Assistant speaker media_player.65_samsung_frame_kevin (Music under Apps)",
  "media_player.65_frame_tv": {
   "state": "on",
   "attributes": {
@@ -1218,6 +1218,19 @@
    "temperature": 72,
    "temperature_unit": "°F",
    "friendly_name": "Forecast Home"
+  }
+ },
+ "media_player.65_samsung_frame_kevin": {
+  "state": "playing",
+  "attributes": {
+   "friendly_name": "Samsung The Frame 65",
+   "media_title": "See Her On The Weekend",
+   "media_artist": "Andrew McMahon in the Wilderness",
+   "media_album_name": "Andrew McMahon In The Wilderness",
+   "entity_picture": "/api/media_player_proxy/media_player.65_samsung_frame_kevin?token=x&cache=1",
+   "volume_level": 0.35,
+   "is_volume_muted": false,
+   "app_id": "music_assistant"
   }
  }
 }

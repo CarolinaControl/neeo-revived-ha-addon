@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.59 (2026-12-26)
+
+- Apps > Music: what plays on the Samsung The Frame 65 (cover, track, artist, album), previous / play-pause / next,
+  and VOL / MUTE for that speaker. Library: Recently played, Playlists, Albums and Artists from Music Assistant, with
+  covers, 7 to a page; an item plays on the speaker. It goes through Home Assistant's Music Assistant integration, so
+  no Music Assistant token is needed. The speaker can be changed with `NEEO_MUSIC_SPEAKER` (one speaker for now).
+
 ## 0.8.58 (2026-12-26)
 
 - Rooms screen: the black remote's label is "Kevin's Remote" (`REMOTE_LABEL` in `room-config.js`; others stay

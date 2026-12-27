@@ -30,6 +30,7 @@ import { readFileSync, writeFile } from 'node:fs';
 import { ICONS } from './icons.js';
 import { ha } from './ha.js';
 import { maUrl } from './ma.js';
+import { musicImages } from './music.js';
 import { to4zl, toJpeg, ditherOn } from './fourzl.js';
 import { CAMERAS, DOORBELL, PORT, PUBLIC_HOST } from './config.js';
 
@@ -140,6 +141,7 @@ export function render(hash) {
 // ── picture sources ───────────────────────────────────────────────────
 function allowed(u) {
   if (maUrl && u.startsWith(maUrl + '/')) return true; // Music Assistant's image proxy
+  if (musicImages.has(u)) return true; // Dec 26: a picture Music Assistant's library named (music.js)
   if (u.startsWith(`http://${PUBLIC_HOST}:${PORT}/img/`)) return true; // our own image server (Apple TV artwork), already keyed
   try {
     const h = new URL(u);
@@ -172,6 +174,12 @@ function source(u) {
       const entity = u.slice(4).split('|')[0];
       if (!CAMERAS.some((c) => c.id === entity) && entity !== DOORBELL.camera) throw new Error('bad camera');
       return ha.fetchBuffer(`/api/camera_proxy/${entity}`);
+    }
+    // Dec 26: hapic:<path> = a media player's picture through Home Assistant (entity_picture, /api/media_player_proxy/…)
+    if (u.startsWith('hapic:')) {
+      const path = u.slice(6);
+      if (!path.startsWith('/api/media_player_proxy/')) throw new Error('bad picture path');
+      return ha.fetchBuffer(path);
     }
     if (!allowed(u)) throw new Error('source not allowed');
     const r = await fetch(u, { signal: AbortSignal.timeout(8000) });

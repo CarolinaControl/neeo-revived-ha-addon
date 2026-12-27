@@ -19,6 +19,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { ha } from './ha.js';
 import { card, prewarm } from './cards.js';
+import { MUSIC_SPEAKER, MUSIC_CATS, musicList, musicPlay, setMusicLog } from './music.js';
 import { CAMERAS } from './config.js';
 import { ICONS } from './icons.js';
 import { MATRIX, CLIMATES, ROOMS, SECURITY, POWER_MENU, REMOTE_ROOM, REMOTE_LABEL } from './room-config.js';
@@ -27,7 +28,7 @@ import { liveUrl, liveKeep, liveIdleMs, liveSize } from './live.js';
 import { dockAttrs, dockKey } from './dock.js';
 import { feedFor } from './hasensors.js';
 
-export const GUI_LAYOUT = 269; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 270; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -338,7 +339,8 @@ def('zhome', {
 });
 
 // Dec 26: Apps, below the rooms: what is not a room (Security now; music, movies and the like later), one row each
-const APPS = () => [CAMS.length && { pic: 'cctv', name: SECURITY.name, go: 'zsecurity' }].filter(Boolean);
+const APPS = () => [CAMS.length && { pic: 'cctv', name: SECURITY.name, go: 'zsecurity' },
+  ha.states.has(MUSIC_SPEAKER()) && { pic: 'music', name: 'Music', go: 'zmusic' }].filter(Boolean);
 def('zapps', {
   title: 'Apps', parent: 'zhome', room: null, keys: { ...SETTINGS },
   body() {
@@ -346,6 +348,69 @@ def('zapps', {
     return APPS().map((a, i) => picRow(P, 8 + i * (h + 14), W - 2 * P, h, a.pic, a.name, GO(a.go, 1))).join('');
   }
 });
+
+// ── Music (Dec 26, music.js): now playing on one speaker, and four lists from the Music Assistant library ──
+setMusicLog(log);
+const MU_KEYS = () => ({ ...SETTINGS, VOLUP: { p: TA('zzmu.vol.up'), lr: TA('zzmu.vol.up') }, VOLDOWN: { p: TA('zzmu.vol.down'), lr: TA('zzmu.vol.down') }, MUTE: { p: TA('zzmu.mute') } });
+const MU_ROWS = 7;
+/** A picture button: a cover (an outside picture), rounded. */
+function artPic(x, y, w, h, u, name, click) {
+  const url = card({ w, h, q: 'j', p: true, ops: [{ o: 'r', x: 0, y: 0, w, h, r: 14, c: c.surface }, { o: 'im', u, x: 0, y: 0, w, h, r: 14 }] });
+  prewarm(url);
+  return `<button image="${url}" placeholderText="${esc(asc(name) || '.')}" placeholderTextColor="${A(c.ink2)}" onClick="${esc(click)}" x="${x}" y="${y}" width="${w}" height="${h}"`
+    + ` backgroundColor="${A(c.surface)}" activeBackgroundColor="${A(c.lit)}" edgeRadius="14"/>`;
+}
+/** One library item: its cover on the left, the name and its artists beside it, as one picture. */
+function itemRow(x, y, w, h, it, click) {
+  const z = h - 12, tx = z + 22;
+  const ops = [{ o: 'r', x: 0, y: 0, w, h, r: 14, c: c.surface }];
+  if (it.image) ops.push({ o: 'im', u: it.image, x: 6, y: 6, w: z, h: z, r: 10 });
+  else ops.push({ o: 'i', n: 'music', x: 6 + Math.round((z - 30) / 2), y: Math.round((h - 30) / 2), z: 30, c: c.ink2 });
+  ops.push({ o: 't', x: tx, y: it.sub ? 30 : Math.round(h / 2 + 8), w: w - tx - 14, s: it.name, z: 22, wt: 600, c: c.ink0 });
+  if (it.sub) ops.push({ o: 't', x: tx, y: 55, w: w - tx - 14, s: it.sub, z: 17, wt: 400, c: c.ink1 });
+  const url = card({ w, h, q: 'j', p: true, ops });
+  prewarm(url);
+  return `<button image="${url}" placeholderText="${esc(asc(it.name) || '.')}" placeholderTextColor="${A(c.ink2)}" onClick="${esc(click)}" x="${x}" y="${y}" width="${w}" height="${h}"`
+    + ` backgroundColor="${A(c.surface)}" activeBackgroundColor="${A(c.lit)}" edgeRadius="14"/>`;
+}
+def('zmusic', {
+  title: 'Music', parent: 'zapps', room: null, keys: MU_KEYS(),
+  body() {
+    const sp = MUSIC_SPEAKER(), s = st(sp), out = [];
+    const title = at(sp, 'media_title'), artist = at(sp, 'media_artist'), album = at(sp, 'media_album_name'), pic = at(sp, 'entity_picture');
+    const playing = s === 'playing', has = title && ['playing', 'paused', 'buffering'].includes(s);
+    const A0 = 150, tx = P + A0 + 16, tw = W - P - tx;
+    if (has && typeof pic === 'string' && pic.startsWith('/api/media_player_proxy/')) out.push(artPic(P, 8, A0, A0, `hapic:${pic}`, title, TA('zzmu.tp.media_play_pause')));
+    else out.push(btn(P, 8, A0, A0, '', TA('zzmu.tp.media_play_pause'), { dim: true }));
+    if (has) {
+      out.push(text(tx, 14, tw, 60, title, { font: 'normal', color: c.ink0 }));
+      out.push(text(tx, 78, tw, 30, artist ?? '', { color: c.ink1 }));
+      out.push(text(tx, 110, tw, 30, album ?? '', { color: c.ink2 }));
+    } else out.push(text(tx, 50, tw, 60, s === 'unavailable' ? 'The speaker is unavailable' : 'Nothing playing', { font: 'normal', color: c.ink1 }));
+    out.push(row(172, 64, [{ label: '<<', click: TA('zzmu.tp.media_previous_track') }, { label: playing ? 'Pause' : 'Play', click: TA('zzmu.tp.media_play_pause'), on: playing }, { label: '>>', click: TA('zzmu.tp.media_next_track') }]));
+    const vol = at(sp, 'volume_level'), muted = at(sp, 'is_volume_muted');
+    out.push(text(P, 248, W - 2 * P, 28, `${asc(at(sp, 'friendly_name') ?? 'Speaker', 30)}${vol != null ? ` - volume ${Math.round(Number(vol) * 100)}%` : ''}${muted ? ' (muted)' : ''}`, { color: c.ink2 }));
+    out.push(text(P, 290, W - 2 * P, 30, 'Library', { font: 'normal', color: c.ink0 }));
+    const [g] = grid(326, 72, MUSIC_CATS.map((m) => ({ label: m.name, click: GO(`zmusic_${m.key}`, 1) })), 2, 10);
+    out.push(g);
+    out.push(text(P, H - 40, W - 2 * P, 24, 'VOL / MUTE: the speaker', { color: c.ink2 }));
+    return out.join('');
+  }
+});
+for (const m of MUSIC_CATS) {
+  def(`zmusic_${m.key}`, {
+    title: m.name, parent: 'zmusic', room: null, keys: MU_KEYS(),
+    body() {
+      const S = R(), L = musicList(m.key), n = L.items.length;
+      const pages = Math.max(1, Math.ceil(n / MU_ROWS)), page = Math.min(S.mpage?.[m.key] ?? 0, pages - 1);
+      if (!n) return text(P, 40, W - 2 * P, 60, L.loading ? 'Loading...' : L.err ? `Music Assistant did not answer (${L.err})` : 'Nothing here yet', { font: 'normal', color: c.ink1 });
+      const h = 68, gap = 8, out = [];
+      L.items.slice(page * MU_ROWS, page * MU_ROWS + MU_ROWS).forEach((it, j) => out.push(itemRow(P, 8 + j * (h + gap), W - 2 * P, h, it, TA(`zzmu.play.${m.key}.${page * MU_ROWS + j}`))));
+      if (pages > 1) out.push(row(8 + MU_ROWS * (h + gap), 52, [{ label: '< Prev', click: TA(`zzmu.prev.${m.key}`), dim: page === 0 }, { label: `${page + 1} / ${pages}`, click: TA('zzpoke'), dim: true }, { label: 'Next >', click: TA(`zzmu.next.${m.key}`), dim: page >= pages - 1 }]));
+      return out.join('');
+    }
+  });
+}
 
 def('zpower', {
   title: 'Power', parent: null, room: null,
@@ -1359,6 +1424,22 @@ export function uiAction(id) {
       case 'pm': { const m = (POWER_MENU ?? [])[Number(p[1])]; if (m) { const d = m.id.split('.')[0]; call(d, d === 'button' || d === 'input_button' ? 'press' : 'turn_on', {}, ent(m.id)); S.push = GO(S.beforePower ?? 'zhome', -1); } return; }
       case 'undock': if (S.cur === 'zdock') { S.push = GO(S.dockFrom && S.dockFrom !== 'zdock' ? S.dockFrom : 'zhome', -1); S.dockWokeAt = Date.now(); } return;
       case 'poke': return;
+      case 'mu': { // Music (music.js)
+        const sp = MUSIC_SPEAKER();
+        if (p[1] === 'tp' && ['media_previous_track', 'media_play_pause', 'media_next_track'].includes(p[2])) call('media_player', p[2], {}, ent(sp));
+        else if (p[1] === 'vol') call('media_player', p[2] === 'up' ? 'volume_up' : 'volume_down', {}, ent(sp));
+        else if (p[1] === 'mute') call('media_player', 'volume_mute', { is_volume_muted: !at(sp, 'is_volume_muted') }, ent(sp));
+        else if (p[1] === 'next' || p[1] === 'prev') { S.mpage ??= {}; S.mpage[p[2]] = Math.max(0, (S.mpage[p[2]] ?? 0) + (p[1] === 'next' ? 1 : -1)); }
+        else if (p[1] === 'play') {
+          const it = musicList(p[2]).items[Number(p[3])];
+          if (it) {
+            if (isDry()) log(`dryrun music_assistant.play_media ${it.uri} on ${sp}`);
+            else settle(musicPlay(it, sp).catch((e) => log(`music play ${it.uri} failed: ${e.message}`)));
+            S.push = GO('zmusic', -1);
+          }
+        }
+        return;
+      }
       case 'last': if (S.lastRoom && S.cur !== `z${S.lastRoom}`) S.push = GO(`z${S.lastRoom}`, 1); return;
       case 's': { const a = r?.activities?.[Number(p[2])]; if (a) call(a.id.split('.')[0], 'turn_on', {}, ent(a.id)); break; }
       case 'sc': { const s = r?.scenes?.[Number(p[2])]; if (s) call('scene', 'turn_on', {}, ent(s.id)); break; }
