@@ -29,7 +29,7 @@ import { dockAttrs, dockKey, dockHeld, dockHold, dockUnhold, dockHoldWhy } from 
 import { feedFor, runningFirmware } from './hasensors.js';
 import { buildVersion } from './fwpatch.js';
 
-export const GUI_LAYOUT = 279; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 281; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -112,7 +112,7 @@ const iconRow = (y, h, icon, name, click) => iconBtn(P, y, h, icon, click) + btn
 // Pictures (cards.js draws them, brain.js serves them at neeo/c/<hash>): icon and text in one button, which the
 // firmware's own button cannot do (its icon always sits above its text). Lucide icons the upstream set lacks:
 const PIC_ICONS = { bed: 'bed-double', sofa: 'sofa', kitchen: 'cooking-pot', door: 'door-open', thermometer: 'thermometer', cctv: 'cctv', blinds: 'blinds',
-  stairs: 'stairs-arrow-up-right', purifier: 'air-vent', laundry: 'washing-machine', printer: 'printer-3d', music: 'music', wled: 'sparkles', sun: 'sun',
+  stairs: 'stairs-arrow-up-right', purifier: 'air-vent', laundry: 'washing-machine', printer: 'printer-3d', music: 'music', speaker: 'speaker', wled: 'sparkles', sun: 'sun',
   warehouse: 'warehouse', bulb: 'lightbulb', apps: 'layout-grid', prev: 'skip-back', next: 'skip-forward', pause: 'pause', play: 'play', shuffle: 'shuffle', repeat: 'repeat', library: 'library', settings: 'settings', reload: 'refresh-cw', dockr: 'house', theme: 'sun-moon', cloud: 'cloud', fw: 'cpu', bell: 'bell-ring', info: 'info', chev: 'chevron-right', car: 'car', tlock: 'lock', tunlock: 'lock-open', fan: 'fan', shield: 'shield-check', zap: 'zap', frunk: 'package-open', tonneau: 'panel-top-open', plug: 'plug-zap', flash: 'flashlight', honk: 'megaphone', snow: 'snowflake', minus: 'minus', plus: 'plus', seat: 'armchair', flame: 'flame', sensors: 'activity', temps: 'thermometer', doors: 'door-closed', motion: 'footprints', occupancy: 'footprints', leaks: 'droplets', humidity: 'droplet', air: 'wind' };
 {
   const dir = path.join(path.dirname(createRequire(import.meta.url).resolve('lucide-static/package.json')), 'icons');
@@ -144,7 +144,7 @@ function picTile(x, y, w, h, icon, name, click, { on = false, hold = false } = {
   return `<button image="${url}" placeholderText="${esc(asc(name) || '.')}" placeholderTextColor="${A(on ? c.amberInk : c.ink2)}" ${hold ? 'onLongPress' : 'onClick'}="${esc(click)}" x="${x}" y="${y}" width="${w}" height="${h}"`
     + ` backgroundColor="${A(on ? c.amber : c.surface)}" activeBackgroundColor="${A(on ? mix(c.amber, '#000000', 0.15) : c.lit)}" edgeRadius="18"/>`;
 }
-const PIC_TILES = new Set(['blinds', 'purifier', 'laundry', 'printer', 'music', 'wled', 'warehouse', 'bulb']);
+const PIC_TILES = new Set(['blinds', 'purifier', 'laundry', 'printer', 'music', 'speaker', 'wled', 'warehouse', 'bulb']);
 /** A native button with a 58 px glyph and a label under it. */
 // hold: the tile acts on a long press only (a tap does nothing): the garage door
 function tile(x, y, w, h, icon, label, click, { on = false, hold = false } = {}) {
@@ -954,10 +954,23 @@ for (const r of ROOMS) {
     title: `${tv.name} ${m.name.toLowerCase()}`, parent: `z${r.key}_tv${i}`, room: r.key, body: () => modeBody(r, i, k),
     keys: { ...tvKeys(tvRef(r, i), tv), POWER: { r: TA(`zzt.${tvRef(r, i)}.off`), lp: POWER_LP } }
   })));
+  // Dec 27: a mode screen's zone (m.toggle.zone, the Denon's zone 2): its own screen, and its sound modes under it.
+  // VOL / MUTE there drive the zone.
+  (r.tvs ?? []).forEach((tv, i) => (tv.modes ?? []).forEach((m, k) => {
+    if (!m.toggle?.zone) return;
+    const ref = tvRef(r, i), zk = { ...tvKeys(ref, tv), VOLUP: { p: TA(`zzt.${ref}.zvol.${k}.up`), lr: TA(`zzt.${ref}.zvol.${k}.up`) },
+      VOLDOWN: { p: TA(`zzt.${ref}.zvol.${k}.dn`), lr: TA(`zzt.${ref}.zvol.${k}.dn`) }, MUTE: { p: TA(`zzt.${ref}.zmute.${k}`) }, POWER: { r: TA(`zzt.${ref}.off`), lp: POWER_LP } };
+    def(`z${r.key}_tv${i}_m${k}_z`, { title: m.toggle.name, parent: `z${r.key}_tv${i}_m${k}`, room: r.key, body: () => zoneBody(r, i, k), keys: zk });
+    def(`z${r.key}_tv${i}_m${k}_zs`, { title: `${m.toggle.name} sound mode`, parent: `z${r.key}_tv${i}_m${k}_z`, room: r.key, body: () => zoneSoundBody(r, i, k), keys: zk });
+  }));
   if (r.lights?.length) def(`z${r.key}_lights`, { title: `${r.name} lights`, parent: `z${r.key}`, room: r.key, keys: { ...roomKeys, ...tvAll }, body: () => lightsBody(r) });
   // every light (of the first four) gets its own screen; the Lights list links to it when the light has white tones or colour
   (r.lights ?? []).slice(0, MAX_LIGHTS).forEach((l, i) => def(`z${r.key}_light${i}`, { title: l.name, parent: `z${r.key}_lights`, room: r.key, keys: { ...roomKeys, ...tvAll }, body: () => lightBody(r, i) }));
-  (r.panels ?? []).forEach((pn, j) => def(`z${r.key}_p${j}`, { title: pn.name, parent: `z${r.key}`, room: r.key, keys: { ...roomKeys, ...tvAll }, body: () => panelBody(r, j) }));
+  (r.panels ?? []).forEach((pn, j) => def(`z${r.key}_p${j}`, {
+    title: pn.name, parent: `z${r.key}`, room: r.key, body: () => panelBody(r, j),
+    // a speakers panel: VOL / MUTE drive its speakers
+    keys: pn.speakers ? { ...roomKeys, ...tvAll, VOLUP: { p: TA(`zzspk.${r.key}.${j}.up`), lr: TA(`zzspk.${r.key}.${j}.up`) }, VOLDOWN: { p: TA(`zzspk.${r.key}.${j}.dn`), lr: TA(`zzspk.${r.key}.${j}.dn`) }, MUTE: { p: TA(`zzspk.${r.key}.${j}.mute`) } } : { ...roomKeys, ...tvAll }
+  }));
   // a links row's option lists (e.g. a WLED's presets): one screen each, the select's options as buttons
   (r.panels ?? []).forEach((pn, j) => (pn.rows ?? []).forEach((row, k) => (row.links ?? []).forEach((ln, q) => {
     if (ln.options) def(`z${r.key}_p${j}_o${k}${q}`, { title: `${pn.name} ${ln.label.toLowerCase()}`, parent: `z${r.key}_p${j}`, room: r.key, keys: { ...roomKeys, ...tvAll }, body: () => optionsBody(r, j * 10 + k, q) });
@@ -1162,10 +1175,11 @@ function modeBody(r, i, k) {
     out.push(slider(40, y + 20, W - 80, `k.sn.${r.key}.${n}`, TA(`zzsn.${r.key}.${n}`)));
     y += 70;
   });
-  if (m.toggle) { // e.g. the Denon's zone 2: On / Off
+  if (m.toggle) { // e.g. the Denon's zone 2: On / Off (with a zone: its name opens the zone's own screen)
     const id = m.toggle.id, on = isOn(id);
     y += 24;
-    out.push(text(P, y + 4, 130, 30, m.toggle.name, { font: 'normal', color: c.ink0 }));
+    if (m.toggle.zone) out.push(btn(P, y, 150, 40, `${m.toggle.name}  >`, GO(`z${r.key}_tv${i}_m${k}_z`, 1), { font: 'small' }));
+    else out.push(text(P, y + 4, 130, 30, m.toggle.name, { font: 'normal', color: c.ink0 }));
     // its volume as the Denon shows it (0 to 98: volume_level x 100), muted shown as such
     const vl = Number(at(id, 'volume_level')), vol = on && isFinite(vl) ? (at(id, 'is_volume_muted') ? 'muted' : `vol ${Math.round(vl * 100)}`) : null;
     out.push(text(P + 130, y + 4, 206, 30, st(id) === 'unavailable' ? 'offline' : on ? vol ?? 'on' : 'off', { font: 'normal', color: on ? c.amber : c.ink2, align: 'Right' }));
@@ -1173,6 +1187,36 @@ function modeBody(r, i, k) {
     y += 50;
   }
   if (m.sound && r.chVolume) out.push(text(P, Math.min(y + 4, H - 28), W - 2 * P, 24, 'VOL: zone 1 - CH + / -: zone 2 volume', { color: c.ink2 }));
+  return out.join('');
+}
+// a zone (m.toggle.zone): its sources as the zone lists them, renamed, minus hide; its sound modes (zone.sounds)
+const zoneSources = (z) => { const l = at(z.id, 'source_list'); return Array.isArray(l) ? l.filter((o) => !(z.zone.hide ?? []).includes(o)).slice(0, 15) : []; };
+const zoneSounds = (z) => { const all = at(z.id, 'sound_mode_list'); return Array.isArray(all) ? (z.zone.sounds ? z.zone.sounds.filter((o) => all.includes(o)) : all).slice(0, 12) : []; };
+const zoneName = (z, o) => z.zone.rename?.[o] ?? o;
+function zoneBody(r, i, k) {
+  const z = r.tvs[i].modes[k].toggle, id = z.id, on = isOn(id), ref = tvRef(r, i), out = [], cur = at(id, 'source'), muted = !!at(id, 'is_volume_muted');
+  const vl = Number(at(id, 'volume_level')), off = st(id) === 'unavailable';
+  let y = 6;
+  out.push(text(P, y, W - 2 * P, 30, off ? `${z.name} is offline` : on ? `${z.name}: ${cur ? zoneName(z, cur) : 'on'}` : `${z.name} is off`, { font: 'normal', color: on ? c.ink0 : c.ink2 }));
+  y += 40;
+  out.push(row(y, 56, [{ label: on ? 'On' : 'Off', click: TA(`zzt.${ref}.mtog.${k}`), on }, { label: muted ? 'Muted' : 'Mute', click: TA(`zzt.${ref}.zmute.${k}`), on: muted },
+    { label: 'Sound mode  >', click: GO(`z${r.key}_tv${i}_m${k}_zs`, 1), font: 'small' }], 10));
+  y += 70;
+  out.push(stepRow(y, 'Volume', on && isFinite(vl) ? String(Math.round(vl * 100)) : '-', TA(`zzt.${ref}.zvol.${k}.dn`), TA(`zzt.${ref}.zvol.${k}.up`)));
+  y += 80;
+  out.push(text(P, y, W - 2 * P, 30, 'Source', { font: 'normal', color: c.ink1 }));
+  y += 38;
+  const srcs = zoneSources(z);
+  if (srcs.length) { const [g] = grid(y, 56, srcs.map((o, j) => ({ label: zoneName(z, o), click: TA(`zzt.${ref}.zsrc.${k}.${j}`), on: on && o === cur, font: 'small' })), 3, 8); out.push(g); }
+  out.push(text(P, H - 40, W - 2 * P, 24, `VOL / MUTE: ${z.name}`, { color: c.ink2, align: 'Center' }));
+  return out.join('');
+}
+function zoneSoundBody(r, i, k) {
+  const z = r.tvs[i].modes[k].toggle, id = z.id, ref = tvRef(r, i), cur = at(id, 'sound_mode'), opts = zoneSounds(z), out = [];
+  out.push(text(P, 6, W - 2 * P, 30, isOn(id) && cur ? `Now: ${modeName(cur)}` : `${z.name} is off`, { font: 'normal', color: isOn(id) ? c.ink0 : c.ink2 }));
+  const [g] = grid(46, 64, opts.map((o, j) => ({ label: modeName(o), click: TA(`zzt.${ref}.zsm.${k}.${j}`), on: o === cur, font: modeName(o).length > 14 ? 'small' : 'normal' })), 2, 10);
+  out.push(g);
+  out.push(text(P, H - 40, W - 2 * P, 24, 'The Denon has one sound mode for both zones', { color: c.ink2, align: 'Center' }));
   return out.join('');
 }
 function lightsBody(r) {
@@ -1214,7 +1258,7 @@ const rowKnob = (row) => (row.number ? numKnob(row.number) : row.light ? levelOf
 // a panel's tile: lit while its state entity is on, or while any `active` entity is in one of its states
 const doorWord = (s) => ({ open: 'open', closed: 'closed', opening: 'opening', closing: 'closing', unavailable: 'offline' }[s] ?? '');
 const panelLit = (pn) => (pn.active ? pn.active.some(([id, sts]) => sts.includes(st(id))) : pn.state ? isOn(pn.state) : false);
-const panelLabel = (pn) => (pn.active ? (panelLit(pn) ? `${pn.name} ${pn.activeText ?? 'on'}` : pn.name) : pn.state ? `${pn.name} ${isOn(pn.state) ? 'on' : 'off'}` : pn.name);
+const panelLabel = (pn) => (pn.active ? (panelLit(pn) ? `${pn.name} ${pn.activeText ?? 'on'}`.trim() : pn.name) : pn.state ? `${pn.name} ${isOn(pn.state) ? 'on' : 'off'}` : pn.name);
 // ── status rows: a machine's state, progress and time left, read only (laundry, 3D printers) ─────────
 const STATE_WORDS = { run: 'Running', running: 'Printing', pause: 'Paused', stop: 'Stopped', idle: 'Idle', finish: 'Finished', failed: 'Failed', prepare: 'Preparing', slicing: 'Slicing', unavailable: 'Offline', unknown: '--', none: '--' };
 const words = (v) => STATE_WORDS[v] ?? String(v ?? '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').replace(/^\w/, (ch) => ch.toUpperCase());
@@ -1305,8 +1349,44 @@ function optionsBody(r, n, q) {
   out.push(g);
   return out.join('');
 }
+// a speakers panel (pn.speakers: the zone amp's two zones for one area): On / Off, Mute, Volume (the area's number),
+// the source for both zones, and each zone on its own
+const spkSources = (sp) => { const l = at(sp.zones[0], 'source_list'); return Array.isArray(l) ? l.slice(0, 9) : []; };
+const spkName = (sp, o) => sp.sources?.[o] ?? o;
+function speakersBody(r, j) {
+  const pn = r.panels[j], sp = pn.speakers, out = [], ons = sp.zones.map(isOn), any = ons.some(Boolean), off = sp.zones.every((z) => st(z) === 'unavailable');
+  const muted = isOn(sp.mute), v = Number(st(sp.volume)), cur = at(sp.zones.find(isOn) ?? sp.zones[0], 'source');
+  let y = 6;
+  out.push(text(P, y, W - 2 * P, 30, off ? 'The amp is offline' : any ? `On: ${cur ? spkName(sp, cur) : '--'}` : 'Off', { font: 'normal', color: any ? c.ink0 : c.ink2 }));
+  y += 40;
+  out.push(row(y, 56, [{ label: 'On', click: TA(`zzspk.${r.key}.${j}.on`), on: ons.every(Boolean) }, { label: 'Off', click: TA(`zzspk.${r.key}.${j}.off`), on: !any },
+    { label: muted ? 'Muted' : 'Mute', click: TA(`zzspk.${r.key}.${j}.mute`), on: muted }], 10));
+  y += 70;
+  out.push(stepRow(y, 'Volume', isFinite(v) ? String(Math.round(v)) : '-', TA(`zzspk.${r.key}.${j}.dn`), TA(`zzspk.${r.key}.${j}.up`)));
+  y += 80;
+  out.push(text(P, y, W - 2 * P, 30, 'Source', { font: 'normal', color: c.ink1 }));
+  y += 38;
+  const srcs = spkSources(sp);
+  if (srcs.length) { const [g, ny] = grid(y, 56, srcs.map((o, k) => ({ label: spkName(sp, o), click: TA(`zzspk.${r.key}.${j}.src.${k}`), on: any && sp.zones.every((z) => !isOn(z) || at(z, 'source') === o), font: 'small' })), 3, 8); out.push(g); y = ny + 14; }
+  out.push(text(P, y, W - 2 * P, 30, 'Zones', { font: 'normal', color: c.ink1 }));
+  y += 38;
+  out.push(row(y, 56, sp.zones.map((z, k) => { const vl = Number(at(z, 'volume_level')); return { label: `Zone ${k + 1}: ${ons[k] ? (isFinite(vl) ? Math.round(vl * 100) : 'on') : 'off'}`, click: TA(`zzspk.${r.key}.${j}.z.${k}`), on: ons[k], font: 'small' }; }), 10));
+  out.push(text(P, H - 40, W - 2 * P, 24, 'VOL / MUTE: these speakers', { color: c.ink2, align: 'Center' }));
+  return out.join('');
+}
+function speakersAction(r, p) {
+  const sp = r?.panels?.[Number(p[2])]?.speakers;
+  if (!sp) return;
+  const op = p[3];
+  if (op === 'on' || op === 'off') { if (throttle(`spk.${sp.volume}.pw`, 800)) call('media_player', op === 'on' ? 'turn_on' : 'turn_off', {}, ent(sp.zones)); }
+  else if (op === 'mute') { if (throttle(`spk.${sp.mute}`, 500)) call('switch', isOn(sp.mute) ? 'turn_off' : 'turn_on', {}, ent(sp.mute)); }
+  else if (op === 'up' || op === 'dn') { const v = Number(st(sp.volume)); if (isFinite(v) && throttle(`spk.${sp.volume}`, 150)) call('number', 'set_value', { value: Math.max(0, Math.min(100, v + (op === 'up' ? 1 : -1) * (sp.step ?? 3))) }, ent(sp.volume)); }
+  else if (op === 'src') { const o = spkSources(sp)[Number(p[4])]; if (o && throttle(`spk.${sp.volume}.src`, 600)) call('media_player', 'select_source', { source: o }, ent(sp.zones)); }
+  else if (op === 'z') { const z = sp.zones[Number(p[4])]; if (z && throttle(`spk.${z}`, 800)) call('media_player', isOn(z) ? 'turn_off' : 'turn_on', {}, ent(z)); }
+}
 function panelBody(r, j) {
   const pn = r.panels[j], out = [];
+  if (pn.speakers) return speakersBody(r, j);
   let y = 6;
   (pn.rows ?? []).slice(0, 6).forEach((row, k) => {
     const n = j * 10 + k, id = row.switch ?? row.light ?? row.number ?? row.fan ?? row.cycle, off = st(id) === 'unavailable';
@@ -1869,6 +1949,7 @@ export function uiAction(id) {
       case 'k': keyAction(p[1], p[2]); return; // keys change nothing on screen
       case 'cam': { const i = Number(p[1]); if (CAMS[i] && throttle(`cam${i}`, 1000)) camBump.set(i, Date.now()); break; }
       case 'sl': case 'sh': case 'st': case 'sn': sliderRaw(ctx.getStore()?.raw && /zzs[lhtn]/.test(ctx.getStore().raw) ? ctx.getStore().raw : id, 'http'); return;
+      case 'spk': speakersAction(r, p); break; // a speakers panel (the zone amp)
       case 'pt': {
         const row = panelRow(r, Number(p[2])), id = row?.switch ?? row?.light ?? row?.fan;
         if (!id || !throttle(`pt.${id}`, 400)) break;
@@ -1968,6 +2049,15 @@ function tvAction(ref, p) {
   if (p[0] === 'mnum') { // a mode screen's number preset
     const nm = tv.modes?.[Number(p[1])]?.numbers?.[Number(p[2])], pv = nm?.presets?.[Number(p[3])];
     if (nm && pv != null && throttle(`mnum.${nm.id}`, 400)) call('number', 'set_value', { value: presetValue(nm.id, pv) }, ent(nm.id));
+    return;
+  }
+  if (['zvol', 'zmute', 'zsrc', 'zsm'].includes(p[0])) { // a zone's screen (m.toggle.zone)
+    const z = tv.modes?.[Number(p[1])]?.toggle;
+    if (!z?.zone) return;
+    if (p[0] === 'zvol' && throttle(`zvol.${z.id}`, 150)) { const v = Number(at(z.id, 'volume_level')); if (isFinite(v)) call('media_player', 'volume_set', { volume_level: Math.max(0, Math.min(1, Math.round((v + (p[2] === 'up' ? 1 : -1) * (z.zone.step ?? 0.02)) * 100) / 100)) }, ent(z.id)); }
+    else if (p[0] === 'zmute' && throttle(`zmute.${z.id}`, 500)) call('media_player', 'volume_mute', { is_volume_muted: !at(z.id, 'is_volume_muted') }, ent(z.id));
+    else if (p[0] === 'zsrc') { const o = zoneSources(z)[Number(p[2])]; if (o && throttle(`zsrc.${z.id}`, 600)) { checkSource(z.id, o); call('media_player', 'select_source', { source: o }, ent(z.id)); } }
+    else if (p[0] === 'zsm') { const o = zoneSounds(z)[Number(p[2])]; if (o && throttle(`zsm.${z.id}`, 500)) call('media_player', 'select_sound_mode', { sound_mode: o }, ent(z.id)); }
     return;
   }
   if (p[0] === 'mtog') { // a mode screen's toggle (e.g. zone 2)
@@ -2070,7 +2160,7 @@ export const WATCH = [...new Set([
   ...ROOMS.flatMap((r) => [
     ...(r.activities ?? []).map((a) => a.id), ...(r.lights ?? []).flatMap((l) => [].concat(l.id)), ...(r.allOff ?? []), ...(r.scenes ?? []).map((s) => s.id),
     ...(r.blinds ?? []).map((b) => b.id), ...(r.toggles ?? []).flatMap((t) => [t.id ?? t.press, t.state].filter(Boolean)),
-    ...(r.panels ?? []).flatMap((pn) => [pn.state, ...(pn.rows ?? []).map((x) => x.switch ?? x.number ?? x.light)].filter(Boolean)),
+    ...(r.panels ?? []).flatMap((pn) => [pn.state, ...(pn.rows ?? []).map((x) => x.switch ?? x.number ?? x.light), ...(pn.speakers ? [...pn.speakers.zones, pn.speakers.volume, pn.speakers.mute] : [])].filter(Boolean)),
     ...(r.tvs ?? []).flatMap((t) => [t.media, ...(t.power ?? []), ...(t.keys === 'matrix' ? Object.values(MATRIX.keys ?? {}).map((k) => k.remote) : [t.keys?.remote]), t.volume?.media, t.inputsOn, t.art, t.matrix?.sensor, ...(t.modes ?? []).flatMap((m) => [m.id, m.sound, m.category, m.toggle?.id, ...modeNums(m).map((x) => x.id)])].filter(Boolean))
   ]),
   ...CLIMATES.flatMap((x) => [x.id, x.humidity].filter(Boolean))

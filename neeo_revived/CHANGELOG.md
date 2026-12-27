@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.73
+
+- Zone 2 screen for the Denon: open it from Zone 2 on the Living Room sound mode screen or the Kitchen TV sound output screen. It has On / Off, Mute, Volume, the zone's sources ("Source" shows as Same as Zone 1) and a Sound mode list. VOL and MUTE on the remote drive zone 2 there.
+- Zone amp speakers: Backyard and Garage speakers under Garage, Speakers (in place of the Music placeholder) under Rooftop. Each has On / Off, Mute, Volume, the source for both zones, and each zone on its own. VOL and MUTE drive those speakers there.
+
 ## 0.8.72 (2026-12-27)
 
 - The car screen is called CyberTruck again on the remote (the README's screenshots show it as Model S).

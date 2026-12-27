@@ -236,6 +236,24 @@ const wled = (name, k, light, audio) => ({
   ]
 });
 
+// Dec 27: the Denon's zone 2 (the kitchen's speakers) as its own screen, opened from a mode screen's Zone 2 row:
+// On / Off, mute, volume, its source, and sound modes. rename: how a source shows; sounds: the modes offered (up to 12).
+// Dec 27: the zone amp (Monoprice 6-zone, ids media_player.zone_11-16): each speaker area is two zones, with a group
+// volume (number.<area>_speakers_volume) and mute switch from HA. A panel each: its tile opens On / Off, Mute, Volume,
+// source and the two zones. sources: names for the amp's Source 1-6 (unnamed: "Source N").
+const AMP_SOURCES = {};
+const speakers = (name, area, zones) => ({
+  name, icon: 'speaker', activeText: '', active: zones.map((z) => [z, ['on']]),
+  speakers: { zones, volume: `number.${area}_speakers_volume`, mute: `switch.${area}_speakers_mute`, sources: AMP_SOURCES, step: 3 }
+});
+
+const ZONE2 = {
+  rename: { Source: 'Same as Zone 1', 'Living Room TV': 'Google TV', Videocore: 'Matrix', 'TV Audio': 'XLR Input', 'HEOS Music': 'HEOS' },
+  hide: [],
+  sounds: ['AUTO', 'STEREO', 'ALL ZONE STEREO', 'MCH STEREO', 'MUSIC', 'MOVIE', 'GAME', 'DIRECT', 'PURE DIRECT', 'DOLBY DIGITAL', 'DTS SURROUND', 'VIRTUAL'],
+  step: 0.02
+};
+
 export const ROOMS = [
   {
     key: 'living', name: 'Living Room', icon: 'sofa',
@@ -272,7 +290,7 @@ export const ROOMS = [
             // modes the receiver offers for it and this input, the sub's level, and zone 2
             name: 'Sound mode', sound: 'media_player.living_room_denon_avr_s970h', category: 'select.living_room_denon_avr_s970h_sound_category',
             number: { id: 'number.living_room_denon_avr_s970h_subwoofer_volume', name: 'Sub' },
-            toggle: { name: 'Zone 2', id: 'media_player.living_room_denon_avr_s970h_2' } // On / Off under the list
+            toggle: { name: 'Zone 2', id: 'media_player.living_room_denon_avr_s970h_2', zone: ZONE2 } // On / Off under the list; its name opens Zone 2
           },
           {
             name: 'Picture mode', id: 'select.living_room_85_samsung_qled_picture_mode',
@@ -335,7 +353,8 @@ export const ROOMS = [
         matrix: { output: 2, sensor: 'select.orei_hdmi_matrix_output_2', input: 'HDMI 1' },
         powerOnSteps: [{ wait: 4000 }, { source: 'HDMI 1' }, { route: 1 }],
         modes: [
-          { name: 'Sound output', id: 'select.frame_tvs_32_frame_tv_speaker_select' }, // no soundbar: TV speakers or optical to the Denon
+          { name: 'Sound output', id: 'select.frame_tvs_32_frame_tv_speaker_select', // no soundbar: TV speakers or optical to the Denon
+            toggle: { name: 'Zone 2', id: 'media_player.living_room_denon_avr_s970h_2', zone: ZONE2 } }, // the Denon's zone 2 plays in the kitchen
           {
             name: 'Picture mode', id: 'select.frame_tvs_32_frame_tv_picture_mode', hide: ['eco', 'entertainment'],
             number: { id: 'number.frame_tvs_32_frame_tv_backlight', name: 'Backlight' }
@@ -480,7 +499,7 @@ export const ROOMS = [
   },
   {
     // Dec 22: the roof. The TV and its Google TV are not set up yet (placeholder screen; matrix output 7 works);
-    // Music will be the Harman Kardon or the Monoprice zone amp (to be decided)
+    // Dec 27: Speakers is the zone amp's zones 5 and 6
     key: 'rooftop', name: 'Rooftop', icon: 'sun',
     activities: [],
     tvs: [
@@ -496,11 +515,11 @@ export const ROOMS = [
       { id: 'light.rooftop_wled_rooftop_outside', name: 'WLED outside' }
     ],
     lightsTile: false,
-    climateLast: true, // tiles: TV, Music, WLED inside, WLED outside, Climate (the AC: its air handler is on the roof)
+    climateLast: true, // tiles: TV, Speakers, WLED inside, WLED outside, Climate (the AC: its air handler is on the roof)
     allOff: ['light.rooftop_wled_rooftop', 'light.rooftop_wled_rooftop_outside'],
     scenes: [],
     panels: [
-      { name: 'Music', icon: 'music', rows: [], note: 'Not set up yet: the Harman Kardon or the zone amp' },
+      speakers('Speakers', 'rooftop', ['media_player.zone_15', 'media_player.zone_16']), // the zone amp's zones 5 and 6
       wled('WLED inside', 'rooftop_wled_rooftop', 0, 'switch.rooftop_wled_rooftop_inside_audio_reactive'),
       wled('WLED outside', 'rooftop_wled_rooftop_outside', 1, 'switch.rooftop_wled_rooftop_outside_audio_reactive')
     ]
@@ -522,7 +541,9 @@ export const ROOMS = [
           { name: 'Under stairs', switch: 'switch.outlet_under_stairs_light' },
           { name: 'Garage door light', switch: 'light.ratgdo1_light' }
         ]
-      }
+      },
+      speakers('Backyard speakers', 'backyard', ['media_player.zone_11', 'media_player.zone_12']), // the zone amp's zones 1 and 2
+      speakers('Garage speakers', 'garage', ['media_player.zone_13', 'media_player.zone_14']) // zones 3 and 4
     ],
     allOff: ['switch.scene_controller_front_door', 'switch.scene_controller_backyard', 'switch.outlet_under_stairs_light', 'light.ratgdo1_light']
   }

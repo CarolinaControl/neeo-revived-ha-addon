@@ -450,6 +450,21 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
       if (!/zmusic/.test(apps)) fail('apps screen: no Music row');
       if (!/zsensors/.test(apps)) fail('apps screen: no Sensors row');
       if (!/zsettings/.test(apps)) fail('apps screen: no Settings row');
+      { const zs = room.asRemote('10.0.1.104', () => room.screenContent('zliving_tv0_m0'));
+        if (!/zliving_tv0_m0_z/.test(zs)) fail('zone 2: the Living Room sound mode screen does not open Zone 2');
+        if (!/zkitchen_tv0_m0_z/.test(room.asRemote('10.0.1.105', () => room.screenContent('zkitchen_tv0_m0')))) fail('zone 2: the Kitchen TV sound output screen does not open Zone 2');
+        const z2 = room.asRemote('10.0.1.104', () => room.screenContent('zliving_tv0_m0_z'));
+        if (!/Same as Zone 1/.test(z2) || !/text="Matrix"|Matrix/.test(z2) || !/zzt\.living-0\.zsrc\.0\.0/.test(z2) || !/text="38"/.test(z2) || !/zliving_tv0_m0_zs/.test(z2)) fail(`zone 2: its screen is wrong: ${z2.slice(0, 300)}`);
+        const z2s = room.asRemote('10.0.1.104', () => room.screenContent('zliving_tv0_m0_zs'));
+        if (!/All Zone Stereo/.test(z2s) || !/zzt\.living-0\.zsm\.0\.0/.test(z2s)) fail('zone 2: its sound modes are wrong');
+        console.log('Zone 2: opened from Living Room sound mode and Kitchen TV sound output; On / Off, mute, volume, 13 sources, 12 sound modes'); }
+      { const gar = room.screenContent('zgarage'), roof = room.screenContent('zrooftop');
+        if (!/zgarage_p1/.test(gar) || !/zgarage_p2/.test(gar) || !/zrooftop_p0/.test(roof)) fail('speakers: Garage needs Backyard and Garage speaker tiles, Rooftop a Speakers tile');
+        const by = room.screenContent('zgarage_p1'), rf = room.screenContent('zrooftop_p0'), gs = room.screenContent('zgarage_p2');
+        if (!/zzspk\.garage\.1\.src\.5/.test(by) || !/text="37"/.test(by) || !/Zone 1: 37/.test(by)) fail(`speakers: the Backyard screen is wrong: ${by.slice(0, 300)}`);
+        if (!/On: Source 2/.test(rf) || !/text="53"/.test(rf)) fail('speakers: the Rooftop screen is wrong');
+        if (!/>?Off|text="Off"/.test(gs) || !/Zone 2: off/.test(gs)) fail('speakers: the Garage screen should show off');
+        console.log('Speakers: Backyard and Garage under Garage, Rooftop under Rooftop; On / Off, Mute, Volume, 6 sources, 2 zones each'); }
       if (!(apps.indexOf('ztesla') > 0 && apps.indexOf('ztesla') < apps.indexOf('zsettings'))) fail('apps screen: Tesla should be just above Settings');
       { const BT = '10.0.9.22', tz = () => room.asRemote(BT, () => room.screenContent('ztesla'));
         room.asRemote(BT, () => { brain.buildOursGui(FAKE, BT); room.uiReset(); });
@@ -688,7 +703,7 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
 
 // the Rooms screen as the black remote sees it (its room on top), and a Music list as filled by the Music check
 contents.zhome = room.asRemote('10.0.1.103', () => room.screenContent('zhome'));
-contents.zsettings = room.asRemote('10.0.1.103', () => room.screenContent('zsettings')); contents.zabout = room.asRemote('10.0.1.103', () => room.screenContent('zabout')); contents.zapps = room.asRemote('10.0.1.103', () => room.screenContent('zapps')); for (const n of ['ztesla', 'ztesla_charge', 'ztesla_climate']) contents[n] = room.asRemote('10.0.1.103', () => room.screenContent(n));
+contents.zsettings = room.asRemote('10.0.1.103', () => room.screenContent('zsettings')); contents.zabout = room.asRemote('10.0.1.103', () => room.screenContent('zabout')); contents.zapps = room.asRemote('10.0.1.103', () => room.screenContent('zapps')); for (const n of ['ztesla', 'ztesla_charge', 'ztesla_climate', 'zliving_tv0_m0', 'zliving_tv0_m0_z', 'zliving_tv0_m0_zs', 'zkitchen_tv0_m0', 'zgarage', 'zgarage_p1', 'zgarage_p2', 'zrooftop', 'zrooftop_p0']) contents[n] = room.asRemote('10.0.1.103', () => room.screenContent(n));
 room.asRemote('10.0.1.103', () => { room.uiAction('zzmu.prev.playlists'); contents.zmusic_playlists = room.screenContent('zmusic_playlists'); contents.zmusic_lib = room.screenContent('zmusic_lib'); contents.zmusic = room.screenContent('zmusic'); });
 // ── preview ──
 const cards = await import(pathToFileURL(join(tmp, 'src/cards.js')));
