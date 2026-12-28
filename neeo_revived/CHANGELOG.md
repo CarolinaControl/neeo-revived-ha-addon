@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.75
+
+- Firmware: kc1 and kc2 both report 0.53.8, so a remote installed from kc1 to kc2 by hand kept showing "kc2 ready". A start offered kc2 that is not followed by a new app download within 3 minutes now records kc2 (then kc3 can install itself).
+
 ## 0.8.74
 
 - Light theme: the remote's own top bar (Wi-Fi, battery) stays on a dark strip, so its white icons show.

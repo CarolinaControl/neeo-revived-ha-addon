@@ -366,6 +366,22 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
     if (!remotesMod.hasDock(B)) fail('kc2 stall: the docked screen did not come back after the hold was removed');
     console.log('kc2 stall: keys without polls seen and ended by a poll; a hold gives that remote the stock dark dock until removed');
   }
+  // Dec 28: kc1 -> kc2 by hand: both say 0.53.8; recorded kc2 once a start brings no new app fetch for 3 minutes
+  {
+    const fs2 = await import(pathToFileURL(join(tmp, 'src/fwself.js')));
+    let T = 5_000_000; const f = fs2.createFwSelf({ now: () => T });
+    const ip = '10.0.1.104', SN = '63360201173100113';
+    f.start(ip, '0.53.8', SN, 'kc1');
+    if (f.running(ip) !== 'kc1') fail(`kc2 by hand: not recorded as kc1 first: ${f.running(ip)}`);
+    f.start(ip, '0.53.8', SN, 'kc2'); T += 5_000; f.appFetched(ip); // the start that downloads kc2 (still kc1)
+    T += 4 * 60_000; f.poll(ip);
+    if (f.running(ip) !== 'kc1') fail('kc2 by hand: a start that fetched the image was taken for an install');
+    f.start(ip, '0.53.8', SN, 'kc2'); T += 60_000; f.poll(ip); // after POWER + MUTE, OK: no fetch
+    if (f.running(ip) !== 'kc1') fail('kc2 by hand: settled before 3 minutes');
+    T += 2.5 * 60_000; f.poll(ip);
+    if (f.running(ip) !== 'kc2') fail(`kc2 by hand: not recorded as kc2 after a start without a fetch: ${f.running(ip)}`);
+    console.log('kc2 by hand: a 0.53.8 start offered kc2 counts as kc2 once 3 minutes pass without an app fetch; a fetch keeps kc1');
+  }
   // firmware that installs itself on the dock (fwself.js), on a moving clock
   {
     const fs2 = await import(pathToFileURL(join(tmp, 'src/fwself.js')));

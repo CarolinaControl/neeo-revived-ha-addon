@@ -25,6 +25,7 @@ import { fileURLToPath } from 'node:url';
 import { FW_VERSIONS, buildVersion, goodVersion } from './fwpatch.js';
 
 export const DOCK_SPAN = 120_000, DOCK_GAP = 45_000, QUIET = 150_000, BUSY_MS = 60_000;
+export const SETTLE = 3 * 60_000; // Dec 28: a 0.53.8 start without a new app fetch for this long: it runs its entry's build
 export const WINDOW = 10 * 60_000, GRACE = 20 * 60_000, RETRY = 30 * 60_000, PER_DAY = 3, FAIL_HOLD = 24 * 3600_000;
 const STOCK_V = '0.53.8';
 /** Builds whose running copy can take a whole-image update (upstream's v14: P29-P31). */
@@ -88,6 +89,10 @@ export function createFwSelf({ file = null, now = () => Date.now(), log = () => 
     poll(ip, t = now()) {
       ip = norm(ip); const l = L(ip); l.polls.push(t); while (l.polls.length && t - l.polls[0] > 10 * 60_000) l.polls.shift();
       const r = st[ip]; if (r?.armed && t - r.armed.at > WINDOW + GRACE) fail(ip, `no start with ${r.armed.v} within ${(WINDOW + GRACE) / 60_000} minutes`, t);
+      if (r?.pending && t - r.pending.at >= SETTLE) {
+        const was = r.running; r.running = r.pending.build; r.pending = null; save();
+        log(`firmware ${ip}: runs ${r.running} (started with 0.53.8 and did not fetch ${r.running}'s app image again; was ${was})`);
+      }
     },
     action(ip, t = now()) { L(norm(ip)).lastAction = t; },
     heavy(ip, t = now()) { L(norm(ip)).heavyAt = t; },
@@ -104,7 +109,15 @@ export function createFwSelf({ file = null, now = () => Date.now(), log = () => 
       if (r.armed && v === r.armed.v) {
         finished = r.armed.build; r.running = finished; r.done = { build: finished, v, at: t }; r.armed = null;
         log(`firmware ${ip}: INSTALLED ${finished} by itself (the remote starts with ${v})`);
-      } else if (r.running && buildVersion(r.running) === v) { /* as recorded */ }
+      } else if (r.running && buildVersion(r.running) === v) {
+        // Dec 28: kc1 and kc2 both say 0.53.8. A start while its entry names another 0.53.8 build may follow a hand
+        // install: if the remote then does not fetch the app image again (its start-up check would, on the old build),
+        // it runs the entry's build (settled in poll())
+        if (offered && offered !== r.running && v === STOCK_V && buildVersion(offered) === STOCK_V) {
+          r.pending = { build: offered, at: t };
+          log(`firmware ${ip}: starts with ${v}, recorded ${r.running}, offered ${offered}: ${offered} if it does not fetch the app image in ${SETTLE / 60_000} minutes`);
+        }
+      }
       else if (offered && buildVersion(offered) === v) { r.running = offered; }
       else if (v === STOCK_V && r.running && buildVersion(r.running) !== STOCK_V) r.running = null; // back on a 0.53.8 build we cannot tell
       else if (!r.running || buildVersion(r.running) !== v) r.running = Object.keys(FW_VERSIONS).find((b) => FW_VERSIONS[b] === v) ?? null;
@@ -138,6 +151,7 @@ export function createFwSelf({ file = null, now = () => Date.now(), log = () => 
     /** The whole app image went to `ip`; a second one in a window means the first did not install. */
     appFetched(ip, t = now()) {
       ip = norm(ip); const r = st[ip];
+      if (r?.pending) { log(`firmware ${ip}: fetched the app image again: still ${r.running} (${r.pending.build} not installed yet)`); r.pending = null; save(); }
       if (!r || !armed(r, t)) return;
       r.armed.appGets++; save();
       if (r.armed.appGets >= 2) fail(ip, `the app image was fetched ${r.armed.appGets} times in one window (the first did not install)`, t);
