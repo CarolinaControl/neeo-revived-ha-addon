@@ -22,14 +22,14 @@ import { card, prewarm } from './cards.js';
 import { MUSIC_SPEAKER, MUSIC_CATS, musicList, musicPlay, musicQueue, setMusicLog } from './music.js';
 import { CAMERAS } from './config.js';
 import { ICONS } from './icons.js';
-import { MATRIX, CLIMATES, ROOMS, SECURITY, POWER_MENU, REMOTE_ROOM, REMOTE_LABEL, SENSORS, TESLA } from './room-config.js';
+import { MATRIX, CLIMATES, ROOMS, SECURITY, POWER_MENU, REMOTE_ROOM, REMOTE_LABEL, SENSORS, TESLA, SERVERS } from './room-config.js';
 import { hasDock, hasLive, buildOf, buildFeatures, fwEntries } from './remotes.js';
 import { liveUrl, liveKeep, liveIdleMs, liveSize } from './live.js';
 import { dockAttrs, dockKey, dockHeld, dockHold, dockUnhold, dockHoldWhy } from './dock.js';
 import { feedFor, runningFirmware } from './hasensors.js';
 import { buildVersion } from './fwpatch.js';
 
-export const GUI_LAYOUT = 281; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 283; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -115,7 +115,7 @@ const iconRow = (y, h, icon, name, click) => iconBtn(P, y, h, icon, click) + btn
 // firmware's own button cannot do (its icon always sits above its text). Lucide icons the upstream set lacks:
 const PIC_ICONS = { bed: 'bed-double', sofa: 'sofa', kitchen: 'cooking-pot', door: 'door-open', thermometer: 'thermometer', cctv: 'cctv', blinds: 'blinds',
   stairs: 'stairs-arrow-up-right', purifier: 'air-vent', laundry: 'washing-machine', printer: 'printer-3d', music: 'music', speaker: 'speaker', wled: 'sparkles', sun: 'sun',
-  warehouse: 'warehouse', bulb: 'lightbulb', apps: 'layout-grid', prev: 'skip-back', next: 'skip-forward', pause: 'pause', play: 'play', shuffle: 'shuffle', repeat: 'repeat', library: 'library', settings: 'settings', reload: 'refresh-cw', dockr: 'house', theme: 'sun-moon', cloud: 'cloud', fw: 'cpu', bell: 'bell-ring', info: 'info', chev: 'chevron-right', car: 'car', tlock: 'lock', tunlock: 'lock-open', fan: 'fan', shield: 'shield-check', zap: 'zap', frunk: 'package-open', tonneau: 'panel-top-open', plug: 'plug-zap', flash: 'flashlight', honk: 'megaphone', snow: 'snowflake', minus: 'minus', plus: 'plus', seat: 'armchair', flame: 'flame', sensors: 'activity', temps: 'thermometer', doors: 'door-closed', motion: 'footprints', occupancy: 'footprints', leaks: 'droplets', humidity: 'droplet', air: 'wind' };
+  warehouse: 'warehouse', bulb: 'lightbulb', apps: 'layout-grid', prev: 'skip-back', next: 'skip-forward', pause: 'pause', play: 'play', shuffle: 'shuffle', repeat: 'repeat', library: 'library', settings: 'settings', reload: 'refresh-cw', dockr: 'house', theme: 'sun-moon', cloud: 'cloud', fw: 'cpu', bell: 'bell-ring', info: 'info', chev: 'chevron-right', car: 'car', tlock: 'lock', tunlock: 'lock-open', fan: 'fan', shield: 'shield-check', zap: 'zap', frunk: 'package-open', tonneau: 'panel-top-open', plug: 'plug-zap', flash: 'flashlight', honk: 'megaphone', snow: 'snowflake', minus: 'minus', plus: 'plus', seat: 'armchair', flame: 'flame', sensors: 'activity', temps: 'thermometer', doors: 'door-closed', motion: 'footprints', occupancy: 'footprints', leaks: 'droplets', humidity: 'droplet', air: 'wind', server: 'server', nas: 'hard-drive', closet: 'thermometer' };
 {
   const dir = path.join(path.dirname(createRequire(import.meta.url).resolve('lucide-static/package.json')), 'icons');
   for (const [ours, lucide] of Object.entries(PIC_ICONS)) {
@@ -361,9 +361,10 @@ const APPS = () => [CAMS.length && { pic: 'cctv', name: SECURITY.name, go: 'zsec
   ha.states.has(MUSIC_SPEAKER()) && { pic: 'music', name: 'Music Assistant', go: 'zmusic' },
   SEN_GROUPS().length && { pic: 'sensors', name: SENSORS?.name ?? 'Sensors', go: 'zsensors' },
   TESLA?.ids?.battery && ha.states.has(TESLA.ids.battery) && { pic: 'car', name: 'Tesla', go: 'ztesla' },
-  { pic: 'settings', name: 'Settings', go: 'zsettings' }].filter(Boolean);
+  SRV_HOSTS().length && { pic: 'server', name: SERVERS?.name ?? 'Servers', go: 'zservers' }].filter(Boolean);
+// Dec 28: Settings is the gear at the top right of Apps (d.gear), not a row; Rooms has none
 def('zapps', {
-  title: 'Apps / Settings', parent: 'zhome', room: null, keys: { ...SETTINGS },
+  title: 'Apps / Settings', parent: 'zhome', room: null, keys: { ...SETTINGS }, gear: 'zsettings',
   body() {
     const h = 76;
     return APPS().map((a, i) => picRow(P, 8 + i * (h + 14), W - 2 * P, h, a.pic, a.name, GO(a.go, 1))).join('');
@@ -481,6 +482,110 @@ for (const g of SENSORS?.groups ?? []) {
     }
   });
 }
+
+// ── Servers (Dec 28): room-config SERVERS. A row per machine with a one-line summary, and the server closets; each
+// opens a screen of its stats (a bar under each percentage).
+const sNum = (id) => { if (!id || !ha.states.has(id)) return null; const v = Number(st(id)); return Number.isFinite(v) ? v : null; };
+const SRV_HOSTS = () => (SERVERS?.hosts ?? []).filter((h) => h.rows.some((r) => [r.id, ...(r.ids ?? [])].some((e) => e && ha.states.has(e))));
+const SRV_CLOSETS = () => (SERVERS?.closets ?? []).filter((x) => ha.states.has(x.temp));
+const sinceWords = (iso) => {
+  const t = Date.parse(iso ?? ''); if (!Number.isFinite(t)) return null;
+  const m = (Date.now() - t) / 60_000;
+  return m < 60 ? `${Math.max(1, Math.round(m))} min` : m < 48 * 60 ? `${Math.round(m / 60)} hours` : `${Math.floor(m / 1440)} days`;
+};
+const durWords = (sec) => (sec == null ? null : sec >= 2 * 86400 ? `${(sec / 86400).toFixed(1)} days` : sec >= 3600 ? `${Math.round(sec / 3600)} hours` : `${Math.round(sec / 60)} min`);
+const rateWords = (kb) => (kb == null ? '-' : kb >= 1000 ? `${(kb / 1000).toFixed(1)} MB/s` : `${Math.round(kb)} kB/s`);
+const sizeWords = (id) => { const v = sNum(id), u = at(id, 'unit_of_measurement'); return v == null ? null : `${v >= 100 ? Math.round(v) : v.toFixed(1)} ${u ?? ''}`.trim(); };
+/** One stat in words: { v, tone, pct (for a bar), detail }. */
+function srvValue(r) {
+  const off = { v: 'Offline', tone: 'off' };
+  if (r.kind === 'drives') {
+    const have = r.ids.filter((e) => ha.states.has(e)); if (!have.length || have.every(dead)) return off;
+    const ok = have.filter((e) => (e.startsWith('binary_sensor.') ? st(e) === 'off' : String(st(e)).toLowerCase() === 'normal')).length;
+    const ts = (r.temps ?? []).map(sNum).filter((t) => t != null), hot = ts.length ? Math.max(...ts) : null;
+    return { v: ok === have.length ? `${ok} OK` : `${have.length - ok} of ${have.length} bad`, tone: ok === have.length ? '' : 'bad', detail: hot != null ? `Hottest ${Math.round(hot)} F` : '' };
+  }
+  if (!ha.states.has(r.id) || dead(r.id)) return off;
+  if (r.kind === 'since') { const w = sinceWords(st(r.id)); return w ? { v: w, tone: '' } : off; }
+  if (r.kind === 'text') return { v: words(st(r.id)), tone: '' };
+  const n = sNum(r.id); if (n == null) return { v: words(st(r.id)), tone: '' };
+  if (r.kind === 'pct') {
+    const tone = n >= (r.bad ?? 90) ? 'bad' : n >= (r.warn ?? 80) ? 'warn' : '';
+    const status = r.status && ha.states.has(r.status) ? words(st(r.status)) : null;
+    const used = r.size ? sizeWords(r.size) : null, free = r.free ? sizeWords(r.free) : null;
+    return { v: `${Math.round(n)}%`, tone, pct: n, detail: [used && `${used} used`, free && `${free} free`, status].filter(Boolean).join(' - ') };
+  }
+  if (r.kind === 'temp') return { v: `${Math.round(n)} F`, tone: n >= (r.bad ?? 999) ? 'bad' : n >= (r.warn ?? 999) ? 'warn' : '' };
+  if (r.kind === 'rate') return { v: rateWords(n), tone: '', detail: r.up ? `Down ${rateWords(n)} - up ${rateWords(sNum(r.up))}` : '' };
+  if (r.kind === 'dur') return { v: durWords(n) ?? '-', tone: '', detail: 'of recordings it can keep' };
+  return { v: n >= 10 ? String(Math.round(n)) : n.toFixed(2), tone: '' };
+}
+const closetTone = (x) => { const t = sNum(x.temp), h = sNum(x.humidity); return t == null ? 'off' : t >= (x.bad ?? 95) ? 'bad' : t >= (x.warn ?? 85) || (h != null && h > 60) ? 'warn' : ''; };
+/** A machine's summary line: its percentages, worst first in tone. */
+function srvSummary(h) {
+  const vals = h.rows.map((r) => ({ r, ...srvValue(r) })), live = vals.filter((x) => x.tone !== 'off');
+  if (!live.length) return { s: 'Offline', tone: 'off' };
+  const s = live.filter((x) => x.r.kind === 'pct' || x.r.kind === 'drives').slice(0, 3).map((x) => `${x.r.name} ${x.v}`).join(' - ');
+  return { s, tone: vals.some((x) => x.tone === 'bad') ? 'bad' : vals.some((x) => x.tone === 'warn') ? 'warn' : '' };
+}
+function srvRow(x, y, w, h, icon, name, sm, click) {
+  const z = 36, url = card({ w, h, ops: [
+    { o: 'i', n: icon in PIC_ICONS || ICONS[icon] ? icon : 'server', x: 24, y: Math.round((h - z) / 2), z, c: c.ink0 },
+    { o: 't', x: 24 + z + 20, y: 32, w: w - (24 + z + 20) - 16, s: name, z: 25, wt: 600, c: c.ink0 },
+    { o: 't', x: 24 + z + 20, y: 58, w: w - (24 + z + 20) - 16, s: sm.s, z: 17, wt: 500, c: toneColor(sm.tone) }] });
+  return `<button image="${url}" placeholderText="${esc(asc(name) || '.')}" placeholderTextColor="${A(c.ink2)}" onClick="${esc(click)}" x="${x}" y="${y}" width="${w}" height="${h}"`
+    + ` backgroundColor="${A(c.surface)}" activeBackgroundColor="${A(c.lit)}" edgeRadius="18"/>`;
+}
+def('zservers', {
+  title: SERVERS?.name ?? 'Servers', parent: 'zapps', room: null, keys: { ...SETTINGS },
+  body() {
+    const h = 76, gap = 14, out = [], hosts = SRV_HOSTS();
+    hosts.forEach((m, i) => out.push(srvRow(P, 8 + i * (h + gap), W - 2 * P, h, m.icon ?? 'server', m.name, srvSummary(m), GO(`zservers_${m.key}`, 1))));
+    const cl = SRV_CLOSETS();
+    if (cl.length) {
+      const hot = cl.filter((x) => ['warn', 'bad'].includes(closetTone(x)));
+      // the ones to look at first (hot, warm, damp), else the range
+      const word = (x) => { const t = sNum(x.temp); return closetTone(x) === 'bad' ? `${x.name} hot (${Math.round(t)} F)` : t >= (x.warn ?? 85) ? `${x.name} warm (${Math.round(t)} F)` : `${x.name} damp`; };
+      const ts = cl.filter((x) => !x.note).map((x) => sNum(x.temp)).filter((t) => t != null);
+      const sm = { s: hot.length ? hot.map(word).join(' - ') : `All fine: ${Math.round(Math.min(...ts))} - ${Math.round(Math.max(...ts))} F`, tone: hot.some((x) => closetTone(x) === 'bad') ? 'bad' : hot.length ? 'warn' : '' };
+      out.push(srvRow(P, 8 + hosts.length * (h + gap), W - 2 * P, h, 'closet', 'Server closets', sm, GO('zservers_closets', 1)));
+    }
+    return out.join('');
+  }
+});
+for (const m of SERVERS?.hosts ?? []) {
+  def(`zservers_${m.key}`, {
+    title: m.name, parent: 'zservers', room: null, keys: { ...SETTINGS },
+    body() {
+      const out = [], rh = 80;
+      if (m.sub) out.push(text(P, 0, W - 2 * P, 24, m.sub, { color: c.ink2 }));
+      const y0 = m.sub ? 30 : 8;
+      m.rows.slice(0, 8).forEach((r, i) => {
+        const y = y0 + i * rh, v = srvValue(r);
+        out.push(text(P, y + 4, W - 2 * P - 190, 32, r.name, { font: 'normal', color: c.ink0 }));
+        out.push(text(W - P - 190, y + 4, 190, 32, v.v, { font: 'normal', color: v.tone ? toneColor(v.tone) : c.ink1, align: 'Right' }));
+        if (v.pct != null) out.push(bar(P, y + 42, W - 2 * P, 6, v.pct));
+        if (v.detail) out.push(text(P, y + (v.pct != null ? 50 : 38), W - 2 * P, 22, v.detail, { color: c.ink2 }));
+        if (v.pct == null) out.push(bar(P, y + rh - 8, W - 2 * P, 1, 0));
+      });
+      return out.join('');
+    }
+  });
+}
+def('zservers_closets', {
+  title: 'Server closets', parent: 'zservers', room: null, keys: { ...SETTINGS },
+  body() {
+    const out = [], rh = 100;
+    SRV_CLOSETS().forEach((x, i) => {
+      const y = 8 + i * rh, t = sNum(x.temp), h = sNum(x.humidity), b = sNum(x.battery), tone = closetTone(x);
+      out.push(text(P, y + 4, W - 2 * P - 150, 32, x.name, { font: 'normal', color: c.ink0 }));
+      out.push(text(W - P - 150, y + 4, 150, 32, t == null ? 'Offline' : `${Math.round(t)} F`, { font: 'normal', color: tone ? toneColor(tone) : c.ink1, align: 'Right' }));
+      out.push(text(P, y + 40, W - 2 * P, 24, [x.note, h != null ? `Humidity ${Math.round(h)}%` : null, b != null ? `Battery ${Math.round(b)}%` : null, tone === 'bad' ? 'Hot' : tone === 'warn' ? (t >= (x.warn ?? 85) ? 'Warm' : 'Damp') : null].filter(Boolean).join(' - '), { color: tone && tone !== 'off' ? toneColor(tone) : c.ink2 }));
+      out.push(bar(P, y + rh - 14, W - 2 * P, 1, 0));
+    });
+    return out.join('');
+  }
+});
 
 // ── Tesla (Dec 27): room-config TESLA, one car. The main screen: battery and charging, the state in two lines, nine
 // controls, then Charging and Climate. Unlock, frunk, tonneau, charge port and vents need a second press within 6 s.
@@ -1558,6 +1663,8 @@ export function uiGuiXml() {
     const head = d.bare ? '' : '<header height="70">'
       + `<textView x="100" y="0" height="70" width="280" alignment="Center" font="normal" textColor="${A(c.ink0)}" text="${esc(asc(d.title))}"/>`
       + (back ? `<button x="0" y="0" height="70" width="100" onClick="${esc(back)}" frameColor="#00000000" icoFont="smallsymbol" icoChar="#e034" icoColor="${A(c.ink0)}" activeIcoColor="${A(c.ink2)}" />` : '')
+      // d.gear: a screen to open from a gear at the top right (the stock smallsymbol cog #e06d)
+      + (d.gear ? `<button x="${W - 100}" y="0" height="70" width="100" onClick="${esc(GO(d.gear, 1))}" frameColor="#00000000" icoFont="smallsymbol" icoChar="#e06d" icoColor="${A(c.ink0)}" activeIcoColor="${A(c.ink2)}" />` : '')
       + '</header>';
     out.push(`<screen type="Custom" id="${id}" onLoad="${TA(`zzon.${id}`)}">\n${Object.entries(keys).map(([i, v]) => keyXml(i, v)).join('\n')}\n${head}`
       + `<screen id="${id}_live" type="Custom" x="0" y="0" width="${W}" height="${H}" layer="1"></screen></screen>\n`);

@@ -465,7 +465,11 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
       if (!/zsecurity/.test(apps)) fail('apps screen: no Security row');
       if (!/zmusic/.test(apps)) fail('apps screen: no Music row');
       if (!/zsensors/.test(apps)) fail('apps screen: no Sensors row');
-      if (!/zsettings/.test(apps)) fail('apps screen: no Settings row');
+      if (/zsettings/.test(apps)) fail('apps screen: Settings should be the header gear, not a row');
+      { const gx = room.uiGuiXml(), ap = gx.slice(gx.indexOf('id="zapps"'), gx.indexOf('id="zapps_live"')), hm = gx.slice(gx.indexOf('id="zhome"'), gx.indexOf('id="zhome_live"'));
+        if (!/icoChar="#e06d"/.test(ap) || !/ChangeScreen\('zsettings'/.test(ap)) fail('apps screen: no gear to Settings in its header');
+        if (/#e06d/.test(hm)) fail('rooms screen: should have no gear');
+        console.log('Apps: Settings is the gear at the top right; Rooms has none'); }
       { const zs = room.asRemote('10.0.1.104', () => room.screenContent('zliving_tv0_m0'));
         if (!/zliving_tv0_m0_z/.test(zs)) fail('zone 2: the Living Room sound mode screen does not open Zone 2');
         if (!/zkitchen_tv0_m0_z/.test(room.asRemote('10.0.1.105', () => room.screenContent('zkitchen_tv0_m0')))) fail('zone 2: the Kitchen TV sound output screen does not open Zone 2');
@@ -481,7 +485,15 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
         if (!/On: Source 2/.test(rf) || !/text="53"/.test(rf)) fail('speakers: the Rooftop screen is wrong');
         if (!/>?Off|text="Off"/.test(gs) || !/Zone 2: off/.test(gs)) fail('speakers: the Garage screen should show off');
         console.log('Speakers: Backyard and Garage under Garage, Rooftop under Rooftop; On / Off, Mute, Volume, 6 sources, 2 zones each'); }
-      if (!(apps.indexOf('ztesla') > 0 && apps.indexOf('ztesla') < apps.indexOf('zsettings'))) fail('apps screen: Tesla should be just above Settings');
+      { const sv = room.screenContent('zservers'), ap = room.screenContent('zapps');
+        if (!/zservers'/.test(ap)) fail('servers: no Servers row on Apps');
+        for (const k of ['ha', 'nas', 'nvr', 'closets']) if (!new RegExp(`zservers_${k}'`).test(sv)) fail(`servers: no ${k} row`);
+        const nas = room.screenContent('zservers_nas'), cl = room.screenContent('zservers_closets'), hum = room.screenContent('zsensors_humidity');
+        if (!/text="63%"/.test(nas) || !/8 OK/.test(nas) || !/Hottest 117 F/.test(nas) || !/61\.6 TB used/.test(nas)) fail(`servers: the Synology screen is wrong: ${nas.slice(0, 400)}`);
+        if (!/text="97 F"/.test(cl) || !/Hot/.test(cl) || !/Damp/.test(cl)) fail('servers: the closets screen is wrong');
+        if (/Server Closet/.test(hum)) fail('servers: the closets are still in Humidity');
+        console.log('Servers: on Apps; Home Assistant, Synology, UniFi NVR and the server closets (hot attic, damp garage); closets gone from Humidity'); }
+      if (!(apps.indexOf('ztesla') > 0 && apps.indexOf('ztesla') < apps.indexOf('zservers'))) fail('apps screen: Tesla should be just above Servers');
       { const BT = '10.0.9.22', tz = () => room.asRemote(BT, () => room.screenContent('ztesla'));
         room.asRemote(BT, () => { brain.buildOursGui(FAKE, BT); room.uiReset(); });
         const t0 = tz();
@@ -514,7 +526,7 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
         if (!/text="Living Room"/.test(occ) || !/text="Occupied"/.test(occ) || !/text="Empty"/.test(occ) || !/2 sensors/.test(occ) || !/text="Driveway"/.test(occ)) fail(`sensors: the occupancy page is wrong: ${occ.slice(0, 300)}`);
         if (room.roomOccupied('living') !== true || room.roomOccupied('kevin') !== false || room.roomOccupied('garage') !== null) fail('sensors: roomOccupied is wrong');
         const hum = room.asRemote('10.0.1.103', () => room.screenContent('zsensors_humidity'));
-        if (!/text="Garage Server Closet"/.test(hum) || !/text="60%"/.test(hum)) fail(`sensors: the humidity page is wrong: ${hum.slice(0, 300)}`);
+        if (!/text="Living Room"/.test(hum) || /Server Closet/.test(hum)) fail(`sensors: the humidity page is wrong: ${hum.slice(0, 300)}`);
         if (!/25 - 60%/.test(JSON.stringify(room.asRemote('10.0.1.103', () => room.screenContent('zsensors'))))) { /* the summary is inside a picture: checked through the card list below */ }
         const air = room.asRemote('10.0.1.103', () => room.screenContent('zsensors_air'));
         if (!/text="Upstairs"/.test(air) || !/text="Moderate"/.test(air) || !/CO2 1051 ppm/.test(air) || !/text="Good"/.test(air)) fail(`sensors: the air quality page is wrong: ${air.slice(0, 400)}`);
@@ -719,7 +731,7 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
 
 // the Rooms screen as the black remote sees it (its room on top), and a Music list as filled by the Music check
 contents.zhome = room.asRemote('10.0.1.103', () => room.screenContent('zhome'));
-contents.zsettings = room.asRemote('10.0.1.103', () => room.screenContent('zsettings')); contents.zabout = room.asRemote('10.0.1.103', () => room.screenContent('zabout')); contents.zapps = room.asRemote('10.0.1.103', () => room.screenContent('zapps')); for (const n of ['ztesla', 'ztesla_charge', 'ztesla_climate', 'zliving_tv0_m0', 'zliving_tv0_m0_z', 'zliving_tv0_m0_zs', 'zkitchen_tv0_m0', 'zgarage', 'zgarage_p1', 'zgarage_p2', 'zrooftop', 'zrooftop_p0']) contents[n] = room.asRemote('10.0.1.103', () => room.screenContent(n));
+contents.zsettings = room.asRemote('10.0.1.103', () => room.screenContent('zsettings')); contents.zabout = room.asRemote('10.0.1.103', () => room.screenContent('zabout')); contents.zapps = room.asRemote('10.0.1.103', () => room.screenContent('zapps')); for (const n of ['ztesla', 'ztesla_charge', 'ztesla_climate', 'zliving_tv0_m0', 'zliving_tv0_m0_z', 'zliving_tv0_m0_zs', 'zkitchen_tv0_m0', 'zgarage', 'zgarage_p1', 'zgarage_p2', 'zrooftop', 'zrooftop_p0', 'zservers', 'zservers_ha', 'zservers_nas', 'zservers_nvr', 'zservers_closets']) contents[n] = room.asRemote('10.0.1.103', () => room.screenContent(n));
 room.asRemote('10.0.1.103', () => { room.uiAction('zzmu.prev.playlists'); contents.zmusic_playlists = room.screenContent('zmusic_playlists'); contents.zmusic_lib = room.screenContent('zmusic_lib'); contents.zmusic = room.screenContent('zmusic'); });
 // ── preview ──
 const cards = await import(pathToFileURL(join(tmp, 'src/cards.js')));
@@ -730,7 +742,7 @@ for (const x of Object.values(contents)) for (const m of x.matchAll(/image="neeo
 }
 const fontPx = { small: 16, normal: 23, normallight: 23, large: 32, largelight: 32, xlargelight: 54, symbol: 58, smallsymbol: 30 };
 const col = (v) => (v && v.length === 9 ? '#' + v.slice(3) : v);
-const ICON = { e00d: 'TV', e071: 'LIGHT', e032: 'TEMP', e08a: 'OPEN', e069: 'FAN', e034: '<', e016: 'BED', e04e: 'SOFA', e059: 'KITCHEN', e088: 'HOUSE', e05e: 'TREE', e073: 'LAMP', e057: 'ROOM' };
+const ICON = { e00d: 'TV', e071: 'LIGHT', e032: 'TEMP', e08a: 'OPEN', e069: 'FAN', e034: '<', e06d: '\u2699', e016: 'BED', e04e: 'SOFA', e059: 'KITCHEN', e088: 'HOUSE', e05e: 'TREE', e073: 'LAMP', e057: 'ROOM' };
 // stand-ins for the remote's own icon font in the preview: the nearest Lucide icon
 const LUCIDE = { e00d: 'tv', e071: 'lightbulb', e032: 'thermometer', e08a: 'blinds', e069: 'fan', e016: 'bed-double', e04e: 'sofa', e059: 'cooking-pot', e088: 'house', e05e: 'tree-pine', e028: 'power', e073: 'lamp', e057: 'house' };
 const lucideSvg = (code, color) => {
@@ -763,13 +775,13 @@ const titles = Object.fromEntries([...gui.matchAll(/<screen type="Custom" id="(z
 const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Kevin's Room on the NEEO remote</title><style>
 body{background:#111;color:#ddd;font-family:system-ui,sans-serif;margin:24px}h1{font-weight:500;font-size:20px}p{color:#999;max-width:900px}
 .wrap{display:flex;flex-wrap:wrap;gap:28px}.rem{width:480px;height:800px;position:relative;border-radius:28px;overflow:hidden;background:linear-gradient(${PT.gradTop},${PT.gradBottom});box-shadow:0 0 0 10px #333}
-.sb{height:30px;background:${PT.gradTop}}.hd{height:70px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:23px;color:${PT.ink0};position:relative}.hd .bk{position:absolute;left:30px;font-size:26px}
+.sb{height:30px;background:${PT.gradTop}}.hd{height:70px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:23px;color:${PT.ink0};position:relative}.hd .bk{position:absolute;left:30px;font-size:26px}.hd .gr{position:absolute;right:34px;font-size:28px}
 .live{position:absolute;top:100px;left:0;width:480px;height:700px}.e{position:absolute;box-sizing:border-box;overflow:visible}.t{white-space:nowrap;line-height:1.1}
 .b{display:flex;align-items:center;justify-content:center;text-align:center}.ico{font-size:13px;letter-spacing:1px;opacity:.85;margin-bottom:4px;font-weight:700}
 .cap{font-size:13px;color:#888;margin-top:14px;text-align:center}</style></head><body>
 <h1>The remote's screens, rendered from the add-on's own output</h1>
 <p>Each panel is 480x800, the remote's screen. Fonts and icons are stand-ins for the remote's built-in ones; the room buttons on Rooms are the add-on's own pictures. Live state is a Home Assistant snapshot from 18 Dec, 17:50.</p>
-<div class="wrap">${room.screenNames().map((n) => `<div><div class="rem"><div class="sb"></div><div class="hd">${n === 'zdock' ? '' : n === 'zhome' || n === 'zpower' ? titles[n] ?? n : `<span class="bk">&lsaquo;</span>${titles[n] ?? n}`}</div><div class="live">${(cur = n, draw(contents[n]))}</div></div><div class="cap">${n}</div></div>`).join('')}</div></body></html>`;
+<div class="wrap">${room.screenNames().map((n) => `<div><div class="rem"><div class="sb"></div><div class="hd">${n === 'zdock' ? '' : n === 'zhome' || n === 'zpower' ? titles[n] ?? n : `<span class="bk">&lsaquo;</span>${titles[n] ?? n}${new RegExp(`id="${n}"[^]*?icoChar="#e06d"[^]*?</header>`).test(gui.slice(gui.indexOf(`id="${n}"`), gui.indexOf(`id="${n}_live"`))) ? '<span class="gr">&#9881;</span>' : ''}`}</div><div class="live">${(cur = n, draw(contents[n]))}</div></div><div class="cap">${n}</div></div>`).join('')}</div></body></html>`;
 writeFileSync(join(here, 'preview.html'), html);
 
 console.log(`gui_xml ${gui.length} B; screens ${room.screenNames().join(', ')}; content sizes ${Object.entries(contents).map(([n, x]) => `${n} ${x.length}`).join(', ')}`);

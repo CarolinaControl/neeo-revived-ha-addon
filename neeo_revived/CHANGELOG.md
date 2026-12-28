@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.76
+
+- Apps > Servers: Home Assistant (CPU, memory, disk, CPU temperature, load, uptime), the Synology (CPU, memory, volume, temperature, network, drives, cache SSDs), the UniFi NVR (CPU, memory, temperature, storage, recording time, drives, uptime) and the server closets (temperature, humidity, battery; hot, warm and damp marked). The server closets left Humidity.
+- Apps / Settings: Settings is a gear at the top right of the Apps screen instead of a row (Rooms has none).
+
 ## 0.8.75
 
 - Firmware: kc1 and kc2 both report 0.53.8, so a remote installed from kc1 to kc2 by hand kept showing "kc2 ready". A start offered kc2 that is not followed by a new app download within 3 minutes now records kc2 (then kc3 can install itself).

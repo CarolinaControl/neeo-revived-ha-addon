@@ -108,10 +108,7 @@ export const SENSORS = { name: 'Sensors', groups: [
     { id: 'sensor.kitchen_presence_multi_sensor_kitchen_humidity', name: 'Kitchen' },
     { id: 'sensor.temp_sensor_kevin_shower_humidity', name: "Kevin's Bathroom" },
     { id: 'sensor.up_air_quality_humidity', name: 'Upstairs' },
-    { id: 'sensor.up_air_quality_humidity_2', name: 'Downstairs' },
-    { id: 'sensor.temp_sensor_downstairs_server_rack_humidity', name: 'Downstairs Server Closet' },
-    { id: 'sensor.temp_sensor_attic_server_rack_humidity', name: 'Attic Server Closet' },
-    { id: 'sensor.temp_sensor_garage_server_rack_humidity', name: 'Garage Server Closet' }] },
+    { id: 'sensor.up_air_quality_humidity_2', name: 'Downstairs' }] }, // Dec 28: the server closets moved to SERVERS
   { key: 'air', name: 'Air Quality', kind: 'air', items: [
     { name: 'Upstairs', pm25: 'sensor.up_air_quality_pm2_5', co2: 'sensor.up_air_quality_carbon_dioxide', voc: 'sensor.up_air_quality_voc_index' },
     { name: 'Downstairs', pm25: 'sensor.up_air_quality_pm2_5_2', co2: 'sensor.up_air_quality_carbon_dioxide_2', voc: 'sensor.up_air_quality_voc_index_2' },
@@ -140,6 +137,42 @@ export const SENSORS = { name: 'Sensors', groups: [
     { id: 'binary_sensor.leak_sensor_kitchen_sink_iaszone', name: 'Kitchen Sink' },
     { id: 'binary_sensor.leak_sensor_kevin_toilet_iaszone', name: "Kevin's Toilet" },
     { id: 'binary_sensor.leak_sensor_kevin_sink_iaszone', name: "Kevin's Sink" }] }
+] };
+
+// Dec 28: Apps > Servers. One screen per machine (rows: a stat each; kind pct shows a bar, warn / bad at 80 / 90 % unless
+// given), and the server closets (temperature, humidity, battery; warm / hot at 85 / 95 F, damp above 60 %).
+// Row kinds: pct, temp (F), num, since (an uptime / last boot timestamp), rate (kB/s), dur (seconds), drives (status
+// sensors 'normal' or problem binary sensors 'off' are fine; temps: their temperatures), text. The Dream Machine and
+// UNAS wait for HA's UniFi Network integration (Kevin, Dec 28).
+export const SERVERS = { name: 'Servers', hosts: [
+  { key: 'ha', name: 'Home Assistant', icon: 'home', rows: [
+    { name: 'CPU', kind: 'pct', id: 'sensor.system_monitor_processor_use' },
+    { name: 'Memory', kind: 'pct', id: 'sensor.system_monitor_memory_usage' },
+    { name: 'Disk', kind: 'pct', id: 'sensor.system_monitor_disk_usage', size: 'sensor.system_monitor_disk_use', free: 'sensor.system_monitor_disk_free' },
+    { name: 'CPU temperature', kind: 'temp', id: 'sensor.system_monitor_processor_temperature', warn: 158, bad: 176 },
+    { name: 'Load (5 min)', kind: 'num', id: 'sensor.system_monitor_load_5_min' },
+    { name: 'Up', kind: 'since', id: 'sensor.system_monitor_last_boot' }] },
+  { key: 'nas', name: 'Synology', sub: 'Xserve, DS1821+', icon: 'nas', rows: [
+    { name: 'CPU', kind: 'pct', id: 'sensor.xserve_cpu_utilization_total' },
+    { name: 'Memory', kind: 'pct', id: 'sensor.xserve_memory_usage_real' },
+    { name: 'Volume 1', kind: 'pct', id: 'sensor.xserve_volume_1_volume_used', size: 'sensor.xserve_volume_1_used_space', status: 'sensor.xserve_volume_1_status' },
+    { name: 'Temperature', kind: 'temp', id: 'sensor.xserve_temperature', warn: 150, bad: 165 },
+    { name: 'Network', kind: 'rate', id: 'sensor.xserve_network_down', up: 'sensor.xserve_network_up' },
+    { name: 'Drives', kind: 'drives', ids: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `sensor.xserve_drive_${n}_status`), temps: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `sensor.xserve_drive_${n}_temperature`) },
+    { name: 'Cache SSDs', kind: 'drives', ids: ['sensor.xserve_cache_device_1_status', 'sensor.xserve_cache_device_2_status'], temps: ['sensor.xserve_cache_device_1_temperature', 'sensor.xserve_cache_device_2_temperature'] }] },
+  { key: 'nvr', name: 'UniFi NVR', sub: 'UNVR', icon: 'cctv', rows: [
+    { name: 'CPU', kind: 'pct', id: 'sensor.network_video_recorder_cpu_utilization' },
+    { name: 'Memory', kind: 'pct', id: 'sensor.network_video_recorder_memory_utilization' },
+    { name: 'Temperature', kind: 'temp', id: 'sensor.network_video_recorder_cpu_temperature', warn: 176, bad: 194 },
+    { name: 'Storage', kind: 'pct', id: 'sensor.network_video_recorder_storage_utilization', warn: 101, bad: 101 }, // a recorder runs full by design
+    { name: 'Recording', kind: 'dur', id: 'sensor.network_video_recorder_recording_capacity' },
+    { name: 'Drives', kind: 'drives', ids: [1, 2, 3, 4].map((n) => `binary_sensor.network_video_recorder_hdd_${n}`) },
+    { name: 'Up', kind: 'since', id: 'sensor.network_video_recorder_uptime' }] }
+], closets: [
+  { name: 'Downstairs', temp: 'sensor.temp_sensor_downstairs_server_rack_temperature', humidity: 'sensor.temp_sensor_downstairs_server_rack_humidity', battery: 'sensor.temp_sensor_downstairs_server_rack_battery' },
+  { name: 'Attic', temp: 'sensor.temp_sensor_attic_server_rack_temperature', humidity: 'sensor.temp_sensor_attic_server_rack_humidity', battery: 'sensor.temp_sensor_attic_server_rack_battery' },
+  { name: 'Garage', temp: 'sensor.temp_sensor_garage_server_rack_temperature', humidity: 'sensor.temp_sensor_garage_server_rack_humidity', battery: 'sensor.temp_sensor_garage_server_rack_battery' },
+  { name: 'Homepage kiosk', temp: 'sensor.server_closet_homepage_kiosk_cpu_temperature', note: 'CPU', warn: 150, bad: 170 }
 ] };
 
 // Each remote's own room (by its reserved address): its name on top of the Rooms screen, beside the weather.

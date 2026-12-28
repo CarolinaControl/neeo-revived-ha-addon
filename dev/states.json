@@ -1436,25 +1436,22 @@
   "last_changed": "2026-12-27T05:00:00+00:00"
  },
  "sensor.temp_sensor_downstairs_server_rack_humidity": {
-  "state": "32.4",
+  "state": "34.2",
   "attributes": {
    "unit_of_measurement": "%"
-  },
-  "last_changed": "2026-12-27T05:00:00+00:00"
+  }
  },
  "sensor.temp_sensor_attic_server_rack_humidity": {
-  "state": "25.0",
+  "state": "21.3",
   "attributes": {
    "unit_of_measurement": "%"
-  },
-  "last_changed": "2026-12-27T05:00:00+00:00"
+  }
  },
  "sensor.temp_sensor_garage_server_rack_humidity": {
-  "state": "59.9",
+  "state": "69.0",
   "attributes": {
    "unit_of_measurement": "%"
-  },
-  "last_changed": "2026-12-27T05:00:00+00:00"
+  }
  },
  "sensor.up_air_quality_temperature": {
   "state": "78.2",
@@ -1890,5 +1887,287 @@
  "switch.rooftop_speakers_mute": {
   "state": "off",
   "attributes": {}
+ },
+ "sensor.system_monitor_processor_use": {
+  "state": "44",
+  "attributes": {
+   "unit_of_measurement": "%"
+  }
+ },
+ "sensor.system_monitor_memory_usage": {
+  "state": "33.5",
+  "attributes": {
+   "unit_of_measurement": "%"
+  }
+ },
+ "sensor.system_monitor_disk_usage": {
+  "state": "41.2",
+  "attributes": {
+   "unit_of_measurement": "%"
+  }
+ },
+ "sensor.system_monitor_disk_use": {
+  "state": "95.3",
+  "attributes": {
+   "unit_of_measurement": "GiB"
+  }
+ },
+ "sensor.system_monitor_disk_free": {
+  "state": "135.6",
+  "attributes": {
+   "unit_of_measurement": "GiB"
+  }
+ },
+ "sensor.system_monitor_processor_temperature": {
+  "state": "131",
+  "attributes": {
+   "unit_of_measurement": "°F"
+  }
+ },
+ "sensor.system_monitor_load_5_min": {
+  "state": "1.42",
+  "attributes": {}
+ },
+ "sensor.system_monitor_last_boot": {
+  "state": "2026-12-14T09:12:00+00:00",
+  "attributes": {}
+ },
+ "sensor.xserve_cpu_utilization_total": {
+  "state": "3",
+  "attributes": {
+   "unit_of_measurement": "%"
+  }
+ },
+ "sensor.xserve_memory_usage_real": {
+  "state": "32",
+  "attributes": {
+   "unit_of_measurement": "%"
+  }
+ },
+ "sensor.xserve_volume_1_volume_used": {
+  "state": "63.1",
+  "attributes": {
+   "unit_of_measurement": "%"
+  }
+ },
+ "sensor.xserve_volume_1_used_space": {
+  "state": "61.58",
+  "attributes": {
+   "unit_of_measurement": "TB"
+  }
+ },
+ "sensor.xserve_volume_1_status": {
+  "state": "normal",
+  "attributes": {}
+ },
+ "sensor.xserve_temperature": {
+  "state": "134.6",
+  "attributes": {
+   "unit_of_measurement": "°F"
+  }
+ },
+ "sensor.xserve_network_down": {
+  "state": "16.9",
+  "attributes": {
+   "unit_of_measurement": "kB/s"
+  }
+ },
+ "sensor.xserve_network_up": {
+  "state": "5.4",
+  "attributes": {
+   "unit_of_measurement": "kB/s"
+  }
+ },
+ "sensor.xserve_drive_1_status": {
+  "state": "normal",
+  "attributes": {}
+ },
+ "sensor.xserve_drive_1_temperature": {
+  "state": "111.2",
+  "attributes": {
+   "unit_of_measurement": "°F"
+  }
+ },
+ "sensor.xserve_drive_2_status": {
+  "state": "normal",
+  "attributes": {}
+ },
+ "sensor.xserve_drive_2_temperature": {
+  "state": "111.2",
+  "attributes": {
+   "unit_of_measurement": "°F"
+  }
+ },
+ "sensor.xserve_drive_3_status": {
+  "state": "normal",
+  "attributes": {}
+ },
+ "sensor.xserve_drive_3_temperature": {
+  "state": "111.2",
+  "attributes": {
+   "unit_of_measurement": "°F"
+  }
+ },
+ "sensor.xserve_drive_4_status": {
+  "state": "normal",
+  "attributes": {}
+ },
+ "sensor.xserve_drive_4_temperature": {
+  "state": "111.2",
+  "attributes": {
+   "unit_of_measurement": "°F"
+  }
+ },
+ "sensor.xserve_drive_5_status": {
+  "state": "normal",
+  "attributes": {}
+ },
+ "sensor.xserve_drive_5_temperature": {
+  "state": "111.2",
+  "attributes": {
+   "unit_of_measurement": "°F"
+  }
+ },
+ "sensor.xserve_drive_6_status": {
+  "state": "normal",
+  "attributes": {}
+ },
+ "sensor.xserve_drive_6_temperature": {
+  "state": "111.2",
+  "attributes": {
+   "unit_of_measurement": "°F"
+  }
+ },
+ "sensor.xserve_drive_7_status": {
+  "state": "normal",
+  "attributes": {}
+ },
+ "sensor.xserve_drive_7_temperature": {
+  "state": "116.6",
+  "attributes": {
+   "unit_of_measurement": "°F"
+  }
+ },
+ "sensor.xserve_drive_8_status": {
+  "state": "normal",
+  "attributes": {}
+ },
+ "sensor.xserve_drive_8_temperature": {
+  "state": "116.6",
+  "attributes": {
+   "unit_of_measurement": "°F"
+  }
+ },
+ "sensor.xserve_cache_device_1_status": {
+  "state": "normal",
+  "attributes": {}
+ },
+ "sensor.xserve_cache_device_1_temperature": {
+  "state": "104",
+  "attributes": {
+   "unit_of_measurement": "°F"
+  }
+ },
+ "sensor.xserve_cache_device_2_status": {
+  "state": "normal",
+  "attributes": {}
+ },
+ "sensor.xserve_cache_device_2_temperature": {
+  "state": "104",
+  "attributes": {
+   "unit_of_measurement": "°F"
+  }
+ },
+ "sensor.network_video_recorder_cpu_utilization": {
+  "state": "22",
+  "attributes": {
+   "unit_of_measurement": "%"
+  }
+ },
+ "sensor.network_video_recorder_memory_utilization": {
+  "state": "58",
+  "attributes": {
+   "unit_of_measurement": "%"
+  }
+ },
+ "sensor.network_video_recorder_cpu_temperature": {
+  "state": "140",
+  "attributes": {
+   "unit_of_measurement": "°F"
+  }
+ },
+ "sensor.network_video_recorder_storage_utilization": {
+  "state": "95.71",
+  "attributes": {
+   "unit_of_measurement": "%"
+  }
+ },
+ "sensor.network_video_recorder_recording_capacity": {
+  "state": "677830",
+  "attributes": {
+   "unit_of_measurement": "s"
+  }
+ },
+ "sensor.network_video_recorder_uptime": {
+  "state": "2026-12-22T02:04:00+00:00",
+  "attributes": {}
+ },
+ "binary_sensor.network_video_recorder_hdd_1": {
+  "state": "off",
+  "attributes": {}
+ },
+ "binary_sensor.network_video_recorder_hdd_2": {
+  "state": "off",
+  "attributes": {}
+ },
+ "binary_sensor.network_video_recorder_hdd_3": {
+  "state": "off",
+  "attributes": {}
+ },
+ "binary_sensor.network_video_recorder_hdd_4": {
+  "state": "off",
+  "attributes": {}
+ },
+ "sensor.temp_sensor_downstairs_server_rack_temperature": {
+  "state": "77.9",
+  "attributes": {
+   "unit_of_measurement": "°F"
+  }
+ },
+ "sensor.temp_sensor_downstairs_server_rack_battery": {
+  "state": "100",
+  "attributes": {
+   "unit_of_measurement": "%"
+  }
+ },
+ "sensor.temp_sensor_attic_server_rack_temperature": {
+  "state": "97.4",
+  "attributes": {
+   "unit_of_measurement": "°F"
+  }
+ },
+ "sensor.temp_sensor_attic_server_rack_battery": {
+  "state": "100",
+  "attributes": {
+   "unit_of_measurement": "%"
+  }
+ },
+ "sensor.temp_sensor_garage_server_rack_temperature": {
+  "state": "48.7",
+  "attributes": {
+   "unit_of_measurement": "°F"
+  }
+ },
+ "sensor.temp_sensor_garage_server_rack_battery": {
+  "state": "100",
+  "attributes": {
+   "unit_of_measurement": "%"
+  }
+ },
+ "sensor.server_closet_homepage_kiosk_cpu_temperature": {
+  "state": "114.1",
+  "attributes": {
+   "unit_of_measurement": "°F"
+  }
  }
 }
