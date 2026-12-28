@@ -266,7 +266,7 @@ export function buildOursGui(brainXml, ip = null) {
     // kc2 (Dec 23): the docked screen's settings for a remote fw_remote lists; dockLcdOff "1" (the stock dark dock) for
     // the others it lists, so a remote taken back from kc2 also gets key 11 back before it leaves (dock.js)
     if (it.name === 'appConfig' && ip && fwEntries().some((e) => e.ip === String(ip).replace(/^::ffff:/, ''))) x = withDockAttrs(x, dockAttrs(hasDock(ip)));
-    if (it.name === 'header') x = x.replace(/^<header ([^>]*?)backgroundColor="[^"]*"/, `<header $1backgroundColor="${argb(t.gradTop)}"`);
+    if (it.name === 'header') x = x.replace(/^<header ([^>]*?)backgroundColor="[^"]*"/, `<header $1backgroundColor="${argb(t.head ?? t.gradTop)}"`); // the top bar (t.head: the light theme's dark strip)
     if (it.name === 'screen' && it.id === 'settings') {
       // Settings is reached from Home's gear: its back goes there, not to the brain's Welcome screen. It tells us
       // when it opens, so nothing of ours is sent while the remote sits in the brain's own screens.

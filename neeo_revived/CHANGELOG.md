@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.74
+
+- Light theme: the remote's own top bar (Wi-Fi, battery) stays on a dark strip, so its white icons show.
+- Sensors: the kitchen's Aqara presence sensor in Occupancy (Kitchen room) and Humidity.
+
 ## 0.8.73
 
 - Zone 2 screen for the Denon: open it from Zone 2 on the Living Room sound mode screen or the Kitchen TV sound output screen. It has On / Off, Mute, Volume, the zone's sources ("Source" shows as Same as Zone 1) and a Sound mode list. VOL and MUTE on the remote drive zone 2 there.

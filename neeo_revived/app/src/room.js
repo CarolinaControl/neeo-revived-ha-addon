@@ -55,6 +55,8 @@ const THEMES = {
   },
   light: {
     name: 'day', gradTop: '#f4f4f6', gradBottom: '#dcdce2',
+    // Dec 28: the remote's own top bar (Wi-Fi, battery) draws white pictures, so its strip stays dark in the light theme
+    head: '#2b2b2e',
     surface: '#ffffff', surface2: '#ffffff', lit: '#d4d4da', line: '#c9c9cf', track: '#c9c9cf',
     ink0: '#111114', ink1: '#3a3a40', ink2: '#6e6e76', amber: '#e08f00', amberInk: '#1a1405', bad: '#d93025'
   }

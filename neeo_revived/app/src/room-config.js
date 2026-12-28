@@ -105,6 +105,7 @@ export const SENSORS = { name: 'Sensors', groups: [
     { id: 'sensor.universal_electronics_inc_urc4460bc0_x_r_temperature_2', name: "Kevin's Bathroom" }] },
   { key: 'humidity', name: 'Humidity', kind: 'humidity', items: [
     { id: 'sensor.living_room_presence_multi_sensor_fp300_humidity', name: 'Living Room' },
+    { id: 'sensor.kitchen_presence_multi_sensor_kitchen_humidity', name: 'Kitchen' },
     { id: 'sensor.temp_sensor_kevin_shower_humidity', name: "Kevin's Bathroom" },
     { id: 'sensor.up_air_quality_humidity', name: 'Upstairs' },
     { id: 'sensor.up_air_quality_humidity_2', name: 'Downstairs' },
@@ -128,6 +129,7 @@ export const SENSORS = { name: 'Sensors', groups: [
     { id: 'binary_sensor.universal_electronics_inc_urc4460bc0_x_r_iaszone', name: "Kevin's Bathroom" }] },
   { key: 'occupancy', name: 'Occupancy', kind: 'occupancy', items: [
     { name: 'Living Room', room: 'living', ids: ['binary_sensor.living_room_presence_multi_sensor_fp300_occupancy'] },
+    { name: 'Kitchen', room: 'kitchen', ids: ['binary_sensor.kitchen_presence_multi_sensor_kitchen_occupancy'] }, // Dec 28: Aqara FP300 (Matter)
     { name: "Kevin's Room", room: 'kevin', ids: ['binary_sensor.switch_kevinclosetlight_motion_detection', 'binary_sensor.in_wall_motion_dimmer_500s_motion_detection'] },
     { name: 'Half Bath', ids: ['binary_sensor.switch_half_bath_fan_motion_detection'] },
     { name: 'Driveway', ids: ['binary_sensor.hue_outdoor_motion_sensor_1_motion'] }] },
