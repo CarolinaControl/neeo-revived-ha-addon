@@ -29,7 +29,7 @@ import { dockAttrs, dockKey, dockHeld, dockHold, dockUnhold, dockHoldWhy } from 
 import { feedFor, runningFirmware } from './hasensors.js';
 import { buildVersion } from './fwpatch.js';
 
-export const GUI_LAYOUT = 283; // a different number marks a new layout for brain.js
+export const GUI_LAYOUT = 285; // a different number marks a new layout for brain.js
 export const DOOR_SCREEN = '9001'; // only used by brain.js's doorbell radio jump, which this interface never triggers
 
 const W = 480, H = 700, P = 16, G = 16;
@@ -262,6 +262,7 @@ const tvGroupOn = (tv) => [tv.media, ...(tv.power ?? [])].some(awake);
 const offIds = (tv) => [tv.media, ...(tv.power ?? []), ...(tv.offAlso ?? [])];
 // TVs being woken from here: media -> { at, label } (shown as "Turning on" until Home Assistant reports it on)
 const waking = new Map();
+const wakingNow = (tv) => Date.now() - (waking.get(tv.media)?.at ?? 0) < 30_000; // woken from here in the last 30 s
 function tvSummary(tv) {
   const s = st(tv.media), w = waking.get(tv.media);
   if (w && s !== 'on' && Date.now() - w.at < (tv.slowWake ? 45_000 : 25_000)) return w.label;
@@ -283,6 +284,8 @@ const shadeText = (id) => {
 // logical key -> the command each remote style takes
 const KEYMAP = {
   samsung: { up: 'KEY_UP', down: 'KEY_DOWN', left: 'KEY_LEFT', right: 'KEY_RIGHT', ok: 'KEY_ENTER', back: 'KEY_RETURN', home: 'KEY_HOME', chup: 'KEY_CHUP', chdown: 'KEY_CHDOWN', volup: 'KEY_VOLUP', voldown: 'KEY_VOLDOWN', mute: 'KEY_MUTE' },
+  // the Denon's on-screen menu, through denon_marantz_avr.get_command (MENU opens its setup menu)
+  denon: { up: 'MNCUP', down: 'MNCDN', left: 'MNCLT', right: 'MNCRT', ok: 'MNENT', back: 'MNRTN', home: 'MNMEN ON' },
   androidtv: { up: 'DPAD_UP', down: 'DPAD_DOWN', left: 'DPAD_LEFT', right: 'DPAD_RIGHT', ok: 'DPAD_CENTER', back: 'BACK', home: 'HOME', chup: 'CHANNEL_UP', chdown: 'CHANNEL_DOWN', volup: 'VOLUME_UP', voldown: 'VOLUME_DOWN', mute: 'MUTE' }
 };
 const K = (ref, k) => TA(`zzk.${ref}.${k}`);
@@ -298,6 +301,15 @@ const tvKeys = (ref, tv) => ({
     OK: { p: K(ref, 'ok') }, BACK: { p: K(ref, 'back') }, MENU: { p: K(ref, 'home') }
   } : {})
 });
+// a TV's device screen (tv.subs): arrows, OK, BACK, MENU go to that device; VOL / MUTE as on the TV screen
+const KS = (ref, sub, k) => TA(`zzk.${ref}.${sub}.${k}`);
+const subKeys = (ref, tv, sub) => ({
+  ...volKeys(ref, tv),
+  UP: { p: KS(ref, sub, 'up'), lr: KS(ref, sub, 'up') }, DOWN: { p: KS(ref, sub, 'down'), lr: KS(ref, sub, 'down') },
+  LEFT: { p: KS(ref, sub, 'left'), lr: KS(ref, sub, 'left') }, RIGHT: { p: KS(ref, sub, 'right'), lr: KS(ref, sub, 'right') },
+  OK: { p: KS(ref, sub, 'ok') }, BACK: { p: KS(ref, sub, 'back') }, MENU: { p: KS(ref, sub, 'home') }
+});
+const subOfMode = (tv, k) => (tv.subs ?? []).findIndex((s) => (s.modes ?? []).includes(k));
 const SETTINGS = { MENU: { lp: GO('settings', 1) } }; // while developing: the remote's own Settings (Reload)
 
 // ── POWER held: a menu (Dec 26, after upstream's configurable POWER-hold menu, 23 Dec) ──
@@ -1052,14 +1064,19 @@ for (const r of ROOMS) {
     }
   });
   (r.tvs ?? []).forEach((tv, i) => def(`z${r.key}_tv${i}`, {
-    title: tv.name, parent: `z${r.key}`, room: r.key, body: () => (tv.layout === 'big' ? tvBigBody(r, i) : tv.layout === 'av' ? tvAvBody(r, i) : tvBody(r, i)),
+    title: tv.name, parent: `z${r.key}`, room: r.key, body: () => (tv.layout === 'big' ? tvBigBody(r, i) : tv.layout === 'av' ? (tv.subs?.length ? tvAvSubsBody(r, i) : tvAvBody(r, i)) : tvBody(r, i)),
     // a 'big' TV screen has no power button: POWER on the remote turns this TV off
     keys: { ...tvKeys(tvRef(r, i), tv), ...(tv.layout === 'big' ? { POWER: { r: TA(`zzt.${tvRef(r, i)}.off`), lp: POWER_LP } } : tv.layout === 'av' ? { POWER: { r: TA(`zzt.${tvRef(r, i)}.power`), lp: POWER_LP } } : {}) }
   }));
   // a TV's mode lists (sound mode, picture mode): one screen each, reached from the TV screen
   (r.tvs ?? []).forEach((tv, i) => (tv.modes ?? []).forEach((m, k) => def(`z${r.key}_tv${i}_m${k}`, {
-    title: `${tv.name} ${m.name.toLowerCase()}`, parent: `z${r.key}_tv${i}`, room: r.key, body: () => modeBody(r, i, k),
+    title: `${tv.name} ${m.name.toLowerCase()}`, parent: subOfMode(tv, k) >= 0 ? `z${r.key}_tv${i}_s${subOfMode(tv, k)}` : `z${r.key}_tv${i}`, room: r.key, body: () => modeBody(r, i, k),
     keys: { ...tvKeys(tvRef(r, i), tv), POWER: { r: TA(`zzt.${tvRef(r, i)}.off`), lp: POWER_LP } }
+  })));
+  // Dec 30: a TV's device screens (tv.subs): the Samsung, the Denon; the keys work that device
+  (r.tvs ?? []).forEach((tv, i) => (tv.subs ?? []).forEach((sb, j) => def(`z${r.key}_tv${i}_s${j}`, {
+    title: sb.label ?? sb.name, parent: `z${r.key}_tv${i}`, room: r.key, body: () => subBody(r, i, j),
+    keys: { ...subKeys(tvRef(r, i), tv, sb.key), POWER: { r: TA(`zzt.${tvRef(r, i)}.power`), lp: POWER_LP } }
   })));
   // Dec 27: a mode screen's zone (m.toggle.zone, the Denon's zone 2): its own screen, and its sound modes under it.
   // VOL / MUTE there drive the zone.
@@ -1130,6 +1147,65 @@ function tvBody(r, i) {
 }
 /** The big TV screen: status, the inputs and Art as large buttons (two a row), then the matrix sources. */
 // ── the 'av' layout (Living Room): the TV (On, Off, its input), the receiver's inputs, Sound / Picture mode, the matrix ─
+// Dec 30 (Kevin): with device screens (tv.subs): the matrix sources first, then Sound mode (zones 1 and 2 inside),
+// then a row for each device's own screen
+function tvAvSubsBody(r, i) {
+  const tv = r.tvs[i], ref = tvRef(r, i), on = st(tv.media) === 'on', out = [];
+  let y = 6;
+  out.push(text(P, y, W - 2 * P, 26, tvSummary(tv), { font: 'normal', color: on ? c.ink0 : c.ink2 })); y += 34;
+  if (tv.matrix) {
+    out.push(label(y, 'Sources')); y += 26;
+    const list = Object.entries(MATRIX.sources).filter(([n]) => !(tv.matrix.hide ?? []).includes(Number(n)));
+    const [m, ny] = grid(y, 64, list.map(([n, name]) => ({ label: name, click: TA(`zzm.${ref}.${n}`), on: srcLit(tv, n), font: 'normal' })), 2, 8);
+    out.push(m); y = ny + 12;
+  }
+  const main = (tv.modes ?? []).map((m, k) => [m, k]).filter(([, k]) => subOfMode(tv, k) < 0)
+    .sort(([, a], [, b]) => (tv.modesOrder ?? []).indexOf(a) - (tv.modesOrder ?? []).indexOf(b)); // modesOrder: their order on the TV screen
+  if (main.length) { out.push(row(y, 60, main.map(([m, k]) => ({ label: `${m.name}  >`, click: GO(`z${r.key}_tv${i}_m${k}`, 1), font: 'normal' })), G)); y += 70; }
+  // the device screens side by side (Kevin, Dec 30), then Zone 1 (tap: mute) and Zone 2 (tap: on / off) with their volumes
+  if (tv.subs?.length) {
+    out.push(row(y, 60, tv.subs.map((sb, j) => ({ label: `${sb.name}  >`, click: GO(`z${r.key}_tv${i}_s${j}`, 1), font: 'normal' })), G)); y += 70;
+  }
+  if (tv.volume?.media || tv.buttons?.length) {
+    const vol = (id) => { const v = Number(at(id, 'volume_level')); return isOn(id) && isFinite(v) ? `  ${mutedNow(id) ? 'muted' : `vol ${Math.round(v * 100)}`}` : '  off'; };
+    const z1 = tv.volume?.media;
+    out.push(row(y, 56, [
+      ...(z1 ? [{ label: `${tv.volume.name ?? 'Zone 1'}${vol(z1)}`, click: TA(`zzt.${ref}.vmute`), on: isOn(z1) && !mutedNow(z1), font: 'normal' }] : []),
+      ...(tv.buttons ?? []).map((b, j) => ({ label: `${b.label}${/toggle$/.test(b.service) ? vol(b.id) : ''}`, click: TA(`zzt.${ref}.b.${j}`), on: lit(b), font: 'normal' }))
+    ], G)); y += 64;
+  }
+  out.push(text(P, Math.min(y, H - 26), W - 2 * P, 24, `VOL: zone 1 - CH: zone 2${tv.muteKey === 'all' ? ' - MUTE: all' : ''} - keys: ${onMatrix(tv) ? 'matrix' : 'Google TV'}`, { color: c.ink2 }));
+  return out.join('');
+}
+// a device screen: its power, its inputs or the TV's input, its modes (Picture mode), its commands; the keys are its
+const subSources = (sb) => { const l = at(sb.media, 'source_list'); return Array.isArray(l) ? l.filter((o) => !(sb.sources?.hide ?? []).includes(o)).slice(0, 18) : []; };
+function subBody(r, i, j) {
+  const tv = r.tvs[i], sb = tv.subs[j], ref = tvRef(r, i), s = st(sb.media), on = s === 'on', out = [];
+  let y = 6;
+  const src = at(sb.media, 'source'), srcName = sb.sources?.rename?.[src] ?? ((sb.inputs && tv.inputs?.find(([k]) => k === src)?.[1]) || src);
+  out.push(text(P, y, W - 2 * P, 26, s === 'unavailable' ? `${sb.name} is offline` : on ? `${sb.name} on${srcName ? ` - ${srcName}` : ''}` : `${sb.name} is off`, { font: 'normal', color: on ? c.ink0 : c.ink2 })); y += 40;
+  out.push(row(y, 60, [
+    { label: 'On', click: TA(`zzt.${ref}.spw.${j}.on`), on, font: 'normal' },
+    { label: 'Off', click: TA(`zzt.${ref}.spw.${j}.off`), on: !on && s !== 'unavailable', font: 'normal' },
+    ...(sb.tvInput && tv.tvInput ? [{ label: tv.tvInput[1], click: TA(`zzt.${ref}.tvin`), on: on && src === tv.tvInput[0], font: 'normal' }] : [])
+  ], G)); y += 70;
+  if (sb.sources) { // every input it lists, three a row
+    const list = subSources(sb);
+    out.push(label(y, 'Inputs')); y += 26;
+    const [g, ny] = grid(y, 56, list.map((o, q) => ({ label: sb.sources.rename?.[o] ?? o, click: TA(`zzt.${ref}.ssrc.${j}.${q}`), on: on && src === o, font: 'small' })), 3, 8);
+    out.push(g); y = ny + 10;
+  }
+  if (sb.inputs && tv.inputs?.length) {
+    out.push(label(y, 'Input')); y += 26;
+    out.push(row(y, 60, tv.inputs.map(([k, name], q) => ({ label: name, click: TA(`zzt.${ref}.in.${q}`), on: on && src === k, font: 'normal' })), G)); y += 70;
+  }
+  (sb.modes ?? []).forEach((k) => { const m = tv.modes?.[k]; if (m) { out.push(row(y, 60, [{ label: `${m.name}  >`, click: GO(`z${r.key}_tv${i}_m${k}`, 1), font: 'normal' }], G)); y += 70; } });
+  if (sb.commands?.length) { out.push(row(y, 60, sb.commands.map((cm, q) => ({ label: cm.label, click: TA(`zzt.${ref}.scmd.${j}.${q}`), font: 'small' })), 10)); y += 70; }
+  const hy = Math.min(y + 6, H - 52);
+  out.push(text(P, hy, W - 2 * P, 24, `Arrows, OK, BACK, MENU: the ${sb.name}${sb.keys?.style === 'denon' ? `'s on-screen menu` : ''}`, { color: c.ink2 }));
+  out.push(text(P, hy + 26, W - 2 * P, 24, 'VOL: zone 1 - POWER: everything', { color: c.ink2 }));
+  return out.join('');
+}
 function tvAvBody(r, i) {
   const tv = r.tvs[i], ref = tvRef(r, i), on = st(tv.media) === 'on', rx = tv.inputsOn ?? tv.media, src = at(rx, 'source');
   const out = [];
@@ -1247,7 +1323,7 @@ function modeBody(r, i, k) {
   const listless = !m.id && !m.sound; // only numbers (a display's backlight, colour temperature)
   const off = listless ? st(tv.media) !== 'on' : !opts.length || ['unavailable', 'unknown'].includes(cur) || (!m.sound && st(tv.media) !== 'on');
   out.push(text(P, y, W - 2 * P, 26, off ? `${m.sound ? fname(m.sound) : tv.name} is off` : listless ? tv.name : `Now: ${modeName(cur)}`, { font: 'normal', color: off ? c.ink2 : c.ink0 })); y += 40;
-  const numH = (m.number ? 120 : 0) + (m.toggle ? 96 : 0) + (m.sound && roomById[r.key]?.chVolume ? 30 : 0); // the slider's and the toggle's room at the bottom
+  const numH = (m.number ? 120 : 0) + (m.toggle ? 96 : 0) + (m.zone1 ? 50 : 0) + (m.sound && roomById[r.key]?.chVolume ? 30 : 0); // the slider's and the toggle's room at the bottom
   const cats = catOptions(m);
   if (cats.length) { // the category first (Movie / Music / Game / Pure): picking one changes the modes under it
     const cur = st(m.category);
@@ -1282,6 +1358,14 @@ function modeBody(r, i, k) {
     out.push(slider(40, y + 20, W - 80, `k.sn.${r.key}.${n}`, TA(`zzsn.${r.key}.${n}`)));
     y += 70;
   });
+  if (m.zone1 && tv.volume?.media) { // Dec 30: Zone 1 (the TV screen's old Zone 1 button): its volume, Mute
+    const z = tv.volume.media, zon = isOn(z), muted = mutedNow(z), vl = Number(at(z, 'volume_level'));
+    y += 24;
+    out.push(text(P, y + 4, 130, 30, 'Zone 1', { font: 'normal', color: c.ink0 }));
+    out.push(text(P + 130, y + 4, 206, 30, st(z) === 'unavailable' ? 'offline' : zon ? (muted ? 'muted' : isFinite(vl) ? `vol ${Math.round(vl * 100)}` : 'on') : 'off', { font: 'normal', color: zon && !muted ? c.amber : c.ink2, align: 'Right' }));
+    out.push(btn(W - P - 100, y, 100, 40, muted ? 'Muted' : 'Mute', TA(`zzt.${ref}.vmute`), { on: muted, font: 'small' }));
+    y += 26;
+  }
   if (m.toggle) { // e.g. the Denon's zone 2: On / Off (with a zone: its name opens the zone's own screen)
     const id = m.toggle.id, on = isOn(id);
     y += 24;
@@ -1873,6 +1957,26 @@ const wait = (ms) => new Promise((r) => setTimeout(r, isDry() ? 0 : ms));
 // waking Samsung on) until it is reported on, 3 tries in all; true once it is on.
 // a press while a Wi-Fi TV is still being woken (and retried) does nothing
 const stillWaking = (tv) => !!tv.slowWake && Date.now() - (waking.get(tv.media)?.at ?? 0) < 40_000;
+// Dec 30: tv.wakeBy: what wakes the TV over HDMI-CEC (the Living Room's Google TV), in place of the TV's own
+// turn_on (the Samsung's would at times turn it back off as CEC woke it). Not on 25 s later: the TV's own, once.
+// the group on with the TV woken through tv.wakeBy: the rest first (the Denon), then the Google TV, which wakes the TV
+function groupOn(tv) {
+  const rest = [tv.media, ...(tv.power ?? [])].filter((e) => e !== tv.media && !tv.wakeBy.includes(e) && !isOn(e));
+  if (rest.length) call('media_player', 'turn_on', {}, ent(rest));
+  return wakeTv(tv);
+}
+async function wakeTv(tv) {
+  if (!tv.wakeBy?.length) return call('media_player', 'turn_on', {}, ent(tv.media));
+  // already awake (no turn_on to send): HOME on it asks the TV over CEC to switch to it, which wakes it too
+  if (tv.wakeBy.every(isOn) && tv.keys?.remote) await call('remote', 'send_command', { command: 'HOME' }, ent(tv.keys.remote));
+  else await call('media_player', 'turn_on', {}, ent(tv.wakeBy));
+  (async () => {
+    for (let t = 0; t < 50 && st(tv.media) !== 'on' && !isDry(); t++) await wait(500);
+    if (st(tv.media) === 'on' || isDry()) { waking.delete(tv.media); return; } // on (or a dry run): no longer "turning on"
+    log(`${tv.name} not on 25 s after waking it by ${tv.wakeBy.join(', ')}: its own turn_on`);
+    await call('media_player', 'turn_on', {}, ent(tv.media));
+  })().catch((e) => log(`wake of ${tv.name} failed: ${e.message}`));
+}
 async function wakeRetry(tv, label) {
   for (let n = 1; ; n++) {
     for (let t = 0; t < 24 && st(tv.media) !== 'on' && !isDry(); t++) await wait(500);
@@ -2049,13 +2153,28 @@ export function uiAction(id) {
         if (!tv?.matrix || !MATRIX.sources[n]) break;
         const sel = tv.inputsOn ?? tv.media, self = tv.matrix.self?.[n];
         checkSource(sel, self ?? tv.matrix.input);
+        // Dec 30: a source picked while the TV is off (wakeBy): everything on first (the Google TV wakes the TV), then the
+        // receiver's input once it is on. A plain select_source only woke the Denon.
+        if (tv.wakeBy?.length && st(tv.media) !== 'on' && !wakingNow(tv)) {
+          if (!throttle(`power.${p[1]}`, 3000)) break;
+          waking.set(tv.media, { at: Date.now(), label: 'Turning on...' });
+          groupOn(tv);
+          if (!self) call(MATRIX.service[0], MATRIX.service[1], { input_id: n, output_id: tv.matrix.output });
+          const want = self ?? tv.matrix.input;
+          (async () => {
+            for (let t = 0; t < 30 && st(sel) !== 'on' && !isDry(); t++) await wait(500);
+            if (!isDry()) await wait(2000);
+            if (at(sel, 'source') !== want) await call('media_player', 'select_source', { source: want }, ent(sel));
+          })().catch((e) => log(`source after waking ${tv.name} failed: ${e.message}`));
+          break;
+        }
         if (self) { call('media_player', 'select_source', { source: self }, ent(sel)); break; } // never route it: it would loop
         call(MATRIX.service[0], MATRIX.service[1], { input_id: n, output_id: tv.matrix.output });
         // the TV (or its receiver) may be on another input: switch it to the one the matrix feeds
         if ((st(tv.media) === 'on' || tv.inputsOn) && at(sel, 'source') !== tv.matrix.input) call('media_player', 'select_source', { source: tv.matrix.input }, ent(sel));
         break;
       }
-      case 'k': keyAction(p[1], p[2]); return; // keys change nothing on screen
+      case 'k': if (p.length > 3) keyAction(p[1], p[3], p[2]); else keyAction(p[1], p[2]); return; // keys change nothing on screen (zzk.<ref>.<sub>.<key>: a device screen's)
       case 'cam': { const i = Number(p[1]); if (CAMS[i] && throttle(`cam${i}`, 1000)) camBump.set(i, Date.now()); break; }
       case 'sl': case 'sh': case 'st': case 'sn': sliderRaw(ctx.getStore()?.raw && /zzs[lhtn]/.test(ctx.getStore().raw) ? ctx.getStore().raw : id, 'http'); return;
       case 'spk': speakersAction(r, p); break; // a speakers panel (the zone amp)
@@ -2102,7 +2221,7 @@ export function uiAction(id) {
 const muteMem = new Map();
 const mutedNow = (e) => { const m = muteMem.get(e); return m && Date.now() - m.at < 10_000 ? m.v : at(e, 'is_volume_muted') === true; };
 const setMuted = (e, v) => muteMem.set(e, { v, at: Date.now() });
-function keyAction(ref, key) {
+function keyAction(ref, key, sub = null) {
   const tv = tvOf(ref);
   if (!tv || !/^[a-z]+$/.test(key ?? '')) return;
   if (tv.volume && ['volup', 'voldown', 'mute'].includes(key)) {
@@ -2123,7 +2242,12 @@ function keyAction(ref, key) {
     if (cmd && throttle(`k.${ref}`, 120)) call('remote', 'send_command', { command: cmd }, ent(tv.keys.remote));
     return;
   }
-  const k = keysNow(tv);
+  const k = sub ? (tv.subs ?? []).find((s) => s.key === sub)?.keys : keysNow(tv);
+  if (k?.style === 'denon') { // the Denon's menu keys: HTTP commands
+    const cmd = KEYMAP.denon[key];
+    if (cmd && throttle(`k.${ref}`, 150)) call('denon_marantz_avr', 'get_command', { command: `/goform/formiPhoneAppDirect.xml?${cmd.replace(/ /g, '%20')}` }, ent(k.media));
+    return;
+  }
   if (k?.press) { // e.g. Magic Mirror: UP / OK restart it
     const id = k.press[key];
     if (!id || !throttle(`press.${id}`, 2000)) return; // one press of each button per 2 s
@@ -2169,6 +2293,31 @@ function tvAction(ref, p) {
     else if (p[0] === 'zsm') { const o = zoneSounds(z)[Number(p[2])]; if (o && throttle(`zsm.${z.id}`, 500)) call('media_player', 'select_sound_mode', { sound_mode: o }, ent(z.id)); }
     return;
   }
+  if (p[0] === 'spw') { // a device screen's On / Off: that device alone (the Samsung's On wakes it the CEC way, wakeTv)
+    const sb = tv.subs?.[Number(p[1])];
+    if (!sb || !throttle(`spw.${sb.media}`, 2000)) return;
+    if (p[2] === 'on') { if (sb.media === tv.media) wakeTv(tv); else call('media_player', 'turn_on', {}, ent(sb.media)); }
+    else call('media_player', 'turn_off', {}, ent(sb.media));
+    return;
+  }
+  if (p[0] === 'ssrc') { // a device screen's input: woken first when off (the Samsung the CEC way)
+    const sb = tv.subs?.[Number(p[1])], o = sb && subSources(sb)[Number(p[2])];
+    if (!o || !throttle(`ssrc.${sb.media}`, 800)) return;
+    const pick = () => call('media_player', 'select_source', { source: o }, ent(sb.media));
+    if (st(sb.media) === 'on') { pick(); return; }
+    (async () => {
+      if (sb.media === tv.media) await wakeTv(tv); else await call('media_player', 'turn_on', {}, ent(sb.media));
+      for (let t = 0; t < 40 && st(sb.media) !== 'on' && !isDry(); t++) await wait(500);
+      if (!isDry()) await wait(1500);
+      await pick();
+    })().catch((e) => log(`input for ${sb.name} failed: ${e.message}`));
+    return;
+  }
+  if (p[0] === 'scmd') { // a device screen's command button (the Denon: Setup menu, Option, Info)
+    const sb = tv.subs?.[Number(p[1])], cm = sb?.commands?.[Number(p[2])];
+    if (cm && sb.keys?.style === 'denon' && throttle(`scmd.${sb.media}`, 400)) call('denon_marantz_avr', 'get_command', { command: `/goform/formiPhoneAppDirect.xml?${cm.cmd.replace(/ /g, '%20')}` }, ent(sb.keys.media));
+    return;
+  }
   if (p[0] === 'mtog') { // a mode screen's toggle (e.g. zone 2)
     const m = tv.modes?.[Number(p[1])];
     if (m?.toggle && throttle(`mtog.${m.toggle.id}`, 1000)) call('media_player', isOn(m.toggle.id) ? 'turn_off' : 'turn_on', {}, ent(m.toggle.id));
@@ -2180,7 +2329,7 @@ function tvAction(ref, p) {
     if (!throttle(`wake.${ref}`, 8000) || stillWaking(tv)) return;
     waking.set(tv.media, { at: Date.now(), label: `Turning on, then ${tv.tvInput[1]}...` });
     (async () => {
-      await call('media_player', 'turn_on', {}, ent(tv.media));
+      await wakeTv(tv);
       if (tv.slowWake) await wakeRetry(tv, `Turning on, then ${tv.tvInput[1]}...`);
       else for (let t = 0; t < 50 && st(tv.media) !== 'on' && !isDry(); t++) await wait(500);
       if (!isDry()) await wait(1000);
@@ -2192,8 +2341,11 @@ function tvAction(ref, p) {
     if (p[0] === 'on' && st(tv.media) === 'on') return;
     if (!throttle(`power.${ref}`, 3000)) return;
     const ids = [tv.media, ...(tv.power ?? [])];
-    if (p[0] === 'power' && tvGroupOn(tv)) { waking.delete(tv.media); call('media_player', 'turn_off', {}, ent(offIds(tv))); return; }
-    call('media_player', 'turn_on', {}, ent(ids));
+    // Dec 30: with wakeBy, POWER goes by the TV itself: only the Denon awake (an input picked while all was off) is
+    // still "off", so POWER turns the rest on rather than everything off
+    const isOnNow = tv.wakeBy?.length ? st(tv.media) === 'on' || wakingNow(tv) : tvGroupOn(tv);
+    if (p[0] === 'power' && isOnNow) { waking.delete(tv.media); call('media_player', 'turn_off', {}, ent(offIds(tv))); return; }
+    if (tv.wakeBy?.length) groupOn(tv); else call('media_player', 'turn_on', {}, ent(ids));
     waking.set(tv.media, { at: Date.now(), label: 'Turning on...' });
     if (tv.powerOnSteps?.length || tv.slowWake) (async () => {
       if (tv.slowWake && !(await wakeRetry(tv, 'Turning on...'))) return;
@@ -2229,7 +2381,7 @@ function tvAction(ref, p) {
     waking.set(tv.media, { at: Date.now(), label: `Turning on, then ${i[1]}...` });
     (async () => {
       const t0 = Date.now();
-      await call('media_player', 'turn_on', {}, ent(tv.media));
+      await wakeTv(tv);
       if (tv.slowWake) { // a Wi-Fi TV: wake it (again if it missed it), then 2 s once it is reported on
         await wakeRetry(tv, `Turning on, then ${i[1]}...`);
         if (!isDry()) await wait(2000);

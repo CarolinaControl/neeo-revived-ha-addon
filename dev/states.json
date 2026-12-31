@@ -184,7 +184,24 @@
  "media_player.85_qled_tv": {
   "state": "on",
   "attributes": {
-   "source": "External device with AVR-S970H"
+   "source": "External device with AVR-S970H",
+   "source_list": [
+    "TV",
+    "HDMI",
+    "External device with AVR-S970H",
+    "SmartThings",
+    "Netflix",
+    "Prime Video",
+    "Disney+",
+    "Hulu",
+    "Apple TV",
+    "Peacock TV",
+    "Sling TV",
+    "YouTube",
+    "Bixby",
+    "Browser",
+    "Amazon Alexa"
+   ]
   }
  },
  "media_player.living_room_denon_avr_s970h": {

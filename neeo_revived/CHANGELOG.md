@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.8.80
+
+- Living Room TV screen: Samsung and Denon side by side, and Zone 1 (tap: mute) and Zone 2 (tap: on / off) back at the bottom with their volumes.
+
+## 0.8.79
+
+- Living Room: a source picked while the TV is off (Google TV 1 included) now turns everything on first, the Google TV waking the Samsung over HDMI-CEC, then picks the Denon input; before, it only woke the Denon. POWER goes by the TV itself: with only the Denon awake it turns the rest on instead of everything off.
+
+## 0.8.78
+
+- Kevin's Room: a Closet light (the closet's Hue can) on the Lights screen, with its own dimmer; All lights off no longer switches the closet's wall switch off (it powers that Hue bulb).
+- Living Room TV screen: the sources first (Google TV 1 and Wall Plate 3 added; Google TV 1 picks the Denon's Google TV input and leaves the matrix alone, the rest route the matrix and pick the Denon's matrix input), then Picture mode and Sound mode (Zone 1 and Zone 2 now inside it), then the Samsung's and the Denon's own screens (option `subs`). Each lists every input its device has. On those, the arrows, OK, BACK and MENU work that device: the Samsung's remote keys, or the Denon's on-screen menu (with Setup menu, Option and Info buttons).
+
+## 0.8.77
+
+- Living Room TV: turned on through the Google TV (HDMI-CEC) instead of the Samsung's own turn_on, which at times turned it back off (option `wakeBy`). If the Google TV is already awake it gets HOME; if the TV is still off 25 s later, the Samsung's own turn_on is sent once.
+
 ## 0.8.76
 
 - Apps > Servers: Home Assistant (CPU, memory, disk, CPU temperature, load, uptime), the Synology (CPU, memory, volume, temperature, network, drives, cache SSDs), the UniFi NVR (CPU, memory, temperature, storage, recording time, drives, uptime) and the server closets (temperature, humidity, battery; hot, warm and damp marked). The server closets left Humidity.

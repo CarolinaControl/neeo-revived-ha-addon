@@ -309,6 +309,8 @@ export const ROOMS = [
         tvLabel: '85 Samsung QLED', tvInput: ['External device with AVR-S970H', 'HDMI 1'], // the Denon's eARC port
         avrLabel: 'Denon AVR',
         power: ['media_player.living_room_denon_avr_s970h', 'media_player.living_room_google_stream'],
+        // Dec 30 (Kevin): the Samsung's own turn_on is unreliable; the Google TV's wakes it over HDMI-CEC every time
+        wakeBy: ['media_player.living_room_google_stream'],
         keys: { style: 'androidtv', remote: 'remote.living_room_google_stream' }, keysMatrix: true, // on Media Player: the matrix source's keys
         volume: { media: 'media_player.living_room_denon_avr_s970h' },
         muteAll: ['media_player.living_room_denon_avr_s970h', 'media_player.living_room_denon_avr_s970h_2'], // zones 1 and 2
@@ -317,14 +319,29 @@ export const ROOMS = [
         inputs: [['Living Room TV', 'Google TV'], ['Videocore', 'Matrix'], ['TV Audio', 'XLR Input']], // the Denon's Media Player input, renamed Videocore (Dec 22); TV Audio = the XLR input
         // the Denon's second HDMI out feeds matrix input 1 (Google TV 1): routing 1 to output 1 would loop, so the
         // Google TV 1 button picks the Denon's own Google TV input instead (`self`)
-        matrix: { output: 1, sensor: 'select.orei_hdmi_matrix_output_1', input: 'Videocore', self: { 1: 'Living Room TV' }, hide: [1, 8] }, // no Google TV 1 (the Google TV button), no Wall Plate 3
-        buttons: [{ label: 'Zone 2', service: 'media_player.toggle', id: 'media_player.living_room_denon_avr_s970h_2' }], // beside Mute All, lit while on
+        // Dec 30 (Kevin): every source, Google TV 1 and Wall Plate 3 too; Google TV 1 only picks the Denon's Google TV input
+        matrix: { output: 1, sensor: 'select.orei_hdmi_matrix_output_1', input: 'Videocore', self: { 1: 'Living Room TV' } },
+        // Dec 30: the Samsung and the Denon each on a screen of its own, where the remote's arrows, OK, BACK and MENU
+        // work that device (the Denon's through its on-screen menu); VOL stays on zone 1
+        modesOrder: [1, 0], // Picture mode, then Sound mode (Kevin, Dec 30)
+        buttons: [{ label: 'Zone 2', service: 'media_player.toggle', id: 'media_player.living_room_denon_avr_s970h_2' }], // at the bottom beside Zone 1, lit while on
+        subs: [
+          // sources: every input the device lists (Kevin, Dec 30), renamed; Picture mode stays on the TV screen
+          { key: 'samsung', name: 'Samsung', label: '85 Samsung QLED', media: 'media_player.85_qled_tv',
+            sources: { rename: { 'External device with AVR-S970H': 'Denon (HDMI 1)', 'Amazon Alexa': 'Alexa', 'Peacock TV': 'Peacock' } },
+            keys: { style: 'samsung', remote: 'remote.85_qled_tv' } },
+          { key: 'denon', name: 'Denon', label: 'Denon AVR', media: 'media_player.living_room_denon_avr_s970h',
+            sources: { rename: { 'Living Room TV': 'Google TV', Videocore: 'Matrix', 'TV Audio': 'XLR Input', 'HEOS Music': 'HEOS' }, hide: ['Source'] },
+            keys: { style: 'denon', media: 'media_player.living_room_denon_avr_s970h' },
+            commands: [{ label: 'Setup menu', cmd: 'MNMEN ON' }, { label: 'Option', cmd: 'MNOPT' }, { label: 'Info', cmd: 'MNINF' }] }
+        ],
         modes: [
           {
             // Dec 23: the Denon & Marantz AVR integration. The category (Movie / Music / Game / Pure) first, then the
             // modes the receiver offers for it and this input, the sub's level, and zone 2
             name: 'Sound mode', sound: 'media_player.living_room_denon_avr_s970h', category: 'select.living_room_denon_avr_s970h_sound_category',
             number: { id: 'number.living_room_denon_avr_s970h_subwoofer_volume', name: 'Sub' },
+            zone1: true, // Dec 30: Zone 1 (its volume; Mute) above Zone 2, both off the TV screen
             toggle: { name: 'Zone 2', id: 'media_player.living_room_denon_avr_s970h_2', zone: ZONE2 } // On / Off under the list; its name opens Zone 2
           },
           {
@@ -511,9 +528,10 @@ export const ROOMS = [
     lights: [
       { id: 'light.kevin_bedroom', name: 'Bedroom' },
       { id: 'light.hue_color_lamp_1', name: 'Bedside lamp' },
+      { id: 'light.hue_color_downlight_1_8', name: 'Closet' }, // Dec 30 (Kevin): the closet's Hue can, dimmed here; its wall switch stays on
       { id: 'light.kevin_bathroom', name: 'Kevin Bathroom' } // the Kevin Bathroom group: shower and bathroom lights
     ],
-    allOff: ['light.kevin_bedroom', 'light.hue_color_lamp_1', 'light.hue_color_downlight_1_8', 'light.kevin_bathroom', 'light.switch_kevinclosetlight'],
+    allOff: ['light.kevin_bedroom', 'light.hue_color_lamp_1', 'light.hue_color_downlight_1_8', 'light.kevin_bathroom'], // not the closet's wall switch: it powers the Hue can
     scenes: [
       { id: 'scene.kevin_bedroom_energize', name: 'Energize' },
       { id: 'scene.kevin_bedroom_concentrate', name: 'Focus' },

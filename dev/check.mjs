@@ -181,7 +181,7 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
   await send('127.0.0.2', 'zzsh.front.4?value=33.6');
   await send('127.0.0.2', 'zzst.kevin.0?value=100');
   await new Promise((r) => setTimeout(r, 30));
-  for (const want of ['brightness_pct":42,"entity_id":"light.hue_color_lamp_1', 'percentage":7,"entity_id":"fan.kevin_ceiling_fan', 'brightness_pct":63,"entity_id":"light.kevin_bathroom', 'position":66,"entity_id":"cover.shade_driveway_cover', 'color_temp_kelvin":6535,"entity_id":"light.kevin_bedroom'])
+  for (const want of ['brightness_pct":42,"entity_id":"light.hue_color_lamp_1', 'percentage":7,"entity_id":"fan.kevin_ceiling_fan', 'brightness_pct":63,"entity_id":"light.hue_color_downlight_1_8', 'position":66,"entity_id":"cover.shade_driveway_cover', 'color_temp_kelvin":6535,"entity_id":"light.kevin_bedroom'])
     if (!logs.some((l) => l.includes(want))) fail(`slider: no call with ${want}`);
   // a remote whose layout is behind gets ReloadGUI() once; after it fetches gui_xml (uiReset), no more
   room.uiStale(true);
@@ -624,19 +624,49 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
   console.log('front keys: follow the matrix source; volume the Samsung');
 }
 
-// ── Living Room POWER: off turns off the TV, the Denon and the Google TV when any of them is on ──
+// ── Living Room POWER (Dec 30): goes by the TV. TV on: everything off. TV off (even with the Denon on): the Denon and
+// the Google TV on (the Google TV wakes the Samsung over CEC), never the Samsung's own turn_on. A source picked with the
+// TV off wakes everything too ──
 {
   const pause = (ms) => new Promise((r) => setTimeout(r, ms));
   const put = (id, state) => ha.states.set(id, { ...(ha.states.get(id) ?? { entity_id: id, attributes: {} }), state });
-  put('media_player.85_qled_tv', 'off'); put('media_player.living_room_denon_avr_s970h', 'on'); put('media_player.living_room_google_stream', 'off');
+  const tvOn = () => put('media_player.85_qled_tv', 'on');
+  put('media_player.85_qled_tv', 'on'); put('media_player.living_room_denon_avr_s970h', 'on'); put('media_player.living_room_google_stream', 'on');
   await pause(3100); // past the power throttle from the dry run
   logs.length = 0; room.uiAction('zzt.living-0.power'); await pause(100);
   const off = logs.find((l) => l.includes('media_player.turn_off'));
-  if (!off || !off.includes('85_qled_tv') || !off.includes('living_room_denon_avr_s970h"') || !off.includes('living_room_google_stream')) fail(`living power with only the Denon on: ${logs.join(' | ') || 'nothing'}`);
-  put('media_player.living_room_denon_avr_s970h', 'off');
+  if (!off || !off.includes('85_qled_tv') || !off.includes('living_room_denon_avr_s970h"') || !off.includes('living_room_google_stream')) fail(`living power with the TV on: everything off: ${logs.join(' | ') || 'nothing'}`);
+  put('media_player.85_qled_tv', 'off'); put('media_player.living_room_google_stream', 'off'); put('media_player.living_room_denon_avr_s970h', 'off');
   await pause(3100); logs.length = 0; room.uiAction('zzt.living-0.power'); await pause(100);
-  if (!logs.some((l) => l.includes('media_player.turn_on'))) fail(`living power with all off: ${logs.join(' | ') || 'nothing'}`);
-  console.log('living power: any on turns all off; all off turns on');
+  const ons = logs.filter((l) => l.includes('media_player.turn_on'));
+  if (!ons.some((l) => l.includes('living_room_google_stream')) || !ons.some((l) => l.includes('living_room_denon_avr_s970h"')) || ons.some((l) => l.includes('85_qled_tv'))) fail(`living power with all off: the Google TV and the Denon, not the Samsung: ${logs.join(' | ') || 'nothing'}`);
+  tvOn(); room.screenContent('zliving_tv0'); put('media_player.85_qled_tv', 'off'); put('media_player.living_room_denon_avr_s970h', 'on');
+  await pause(3100); logs.length = 0; room.uiAction('zzt.living-0.power'); await pause(100);
+  if (logs.some((l) => l.includes('media_player.turn_off')) || !logs.some((l) => l.includes('turn_on') && l.includes('living_room_google_stream'))) fail(`living power with only the Denon on: should turn the rest on: ${logs.join(' | ') || 'nothing'}`);
+  tvOn(); room.screenContent('zliving_tv0'); put('media_player.85_qled_tv', 'off'); put('media_player.living_room_denon_avr_s970h', 'off');
+  await pause(3100); logs.length = 0; room.uiAction('zzm.living-0.1'); await pause(100);
+  if (!logs.some((l) => l.includes('turn_on') && l.includes('living_room_google_stream')) || logs.some((l) => l.includes('set_route'))) fail(`Google TV 1 with all off: should wake everything, no route: ${logs.join(' | ') || 'nothing'}`);
+  console.log('living power: by the TV (on: all off; off, even with the Denon on: the Denon and the Google TV on); a source with all off wakes everything');
+  tvOn(); room.screenContent('zliving_tv0'); put('media_player.living_room_denon_avr_s970h', 'on');
+  { // Dec 30: sources first (Google TV 1 and Wall Plate 3 too), Sound mode, the Samsung's and the Denon's screens
+    const tvs = room.screenContent('zliving_tv0'), sm = room.screenContent('zliving_tv0_m0');
+    if (!/Google TV 1/.test(tvs) || !/Wall Plate 3/.test(tvs) || !/zliving_tv0_s0/.test(tvs) || !/zliving_tv0_s1/.test(tvs) || !/zliving_tv0_m0/.test(tvs) || !/zliving_tv0_m1/.test(tvs)) fail(`living TV screen: ${tvs.slice(0, 300)}`);
+    if (!(tvs.indexOf('zliving_tv0_m1') < tvs.indexOf('zliving_tv0_m0'))) fail('living TV screen: Picture mode should come before Sound mode');
+    if (!/zzt\.living-0\.vmute/.test(tvs) || !/zzt\.living-0\.b\.0/.test(tvs) || !(tvs.indexOf('zliving_tv0_s1') < tvs.indexOf('zzt.living-0.vmute'))) fail('living TV screen: Zone 1 and Zone 2 buttons should be at the bottom');
+    if (!/text="Zone 1"/.test(sm) || !/zzt\.living-0\.vmute/.test(sm)) fail('living sound mode: no Zone 1 row');
+    const sam = room.screenContent('zliving_tv0_s0'), den = room.screenContent('zliving_tv0_s1');
+    if (!/Denon \(HDMI 1\)/.test(sam) || !/Netflix/.test(sam)) fail('living Samsung screen: not every input');
+    if (!/XLR Input/.test(den) || !/Blu-ray/.test(den) || /text="Source"/.test(den)) fail('living Denon screen: not every input (or Source shown)');
+    await pause(400); logs.length = 0; room.uiAction('zzk.living-0.denon.up'); await pause(50);
+    if (!logs.some((l) => l.includes('denon_marantz_avr.get_command') && l.includes('MNCUP'))) fail(`denon screen UP: ${logs.join(' | ') || 'nothing'}`);
+    await pause(200); logs.length = 0; room.uiAction('zzk.living-0.samsung.ok'); await pause(50);
+    if (!logs.some((l) => l.includes('remote.send_command') && l.includes('KEY_ENTER') && l.includes('remote.85_qled_tv'))) fail(`samsung screen OK: ${logs.join(' | ') || 'nothing'}`);
+    await pause(3100); logs.length = 0; room.uiAction('zzm.living-0.1'); await pause(50);
+    if (logs.some((l) => l.includes('set_route')) || !logs.some((l) => l.includes('select_source') && l.includes('Living Room TV'))) fail(`Google TV 1 should pick the Denon's input, not route: ${logs.join(' | ')}`);
+    logs.length = 0; room.uiAction('zzm.living-0.8'); await pause(50);
+    if (!logs.some((l) => l.includes('set_route') && l.includes('"input_id":8'))) fail(`Wall Plate 3 should route the matrix: ${logs.join(' | ')}`);
+    console.log('living TV: sources first (Google TV 1 picks the Denon input, the rest route the matrix), Sound mode with zones 1 and 2, Samsung and Denon screens with every input and their own keys');
+  }
 }
 
 // ── Frames 65 and 43: on their matrix input (HDMI 1) the keys follow the matrix; VOL stays on the TV ──
@@ -731,7 +761,7 @@ if (!/<pushAction [^>]*ChangeScreen\('zkevin',1\)/.test(room.uiGuidata())) fail(
 
 // the Rooms screen as the black remote sees it (its room on top), and a Music list as filled by the Music check
 contents.zhome = room.asRemote('10.0.1.103', () => room.screenContent('zhome'));
-contents.zsettings = room.asRemote('10.0.1.103', () => room.screenContent('zsettings')); contents.zabout = room.asRemote('10.0.1.103', () => room.screenContent('zabout')); contents.zapps = room.asRemote('10.0.1.103', () => room.screenContent('zapps')); for (const n of ['ztesla', 'ztesla_charge', 'ztesla_climate', 'zliving_tv0_m0', 'zliving_tv0_m0_z', 'zliving_tv0_m0_zs', 'zkitchen_tv0_m0', 'zgarage', 'zgarage_p1', 'zgarage_p2', 'zrooftop', 'zrooftop_p0', 'zservers', 'zservers_ha', 'zservers_nas', 'zservers_nvr', 'zservers_closets']) contents[n] = room.asRemote('10.0.1.103', () => room.screenContent(n));
+contents.zsettings = room.asRemote('10.0.1.103', () => room.screenContent('zsettings')); contents.zabout = room.asRemote('10.0.1.103', () => room.screenContent('zabout')); contents.zapps = room.asRemote('10.0.1.103', () => room.screenContent('zapps')); for (const n of ['ztesla', 'ztesla_charge', 'ztesla_climate', 'zliving_tv0_m0', 'zliving_tv0_m0_z', 'zliving_tv0_m0_zs', 'zkitchen_tv0_m0', 'zgarage', 'zgarage_p1', 'zgarage_p2', 'zrooftop', 'zrooftop_p0', 'zservers', 'zservers_ha', 'zservers_nas', 'zservers_nvr', 'zservers_closets', 'zliving_tv0', 'zliving_tv0_s0', 'zliving_tv0_s1']) contents[n] = room.asRemote('10.0.1.103', () => room.screenContent(n));
 room.asRemote('10.0.1.103', () => { room.uiAction('zzmu.prev.playlists'); contents.zmusic_playlists = room.screenContent('zmusic_playlists'); contents.zmusic_lib = room.screenContent('zmusic_lib'); contents.zmusic = room.screenContent('zmusic'); });
 // ── preview ──
 const cards = await import(pathToFileURL(join(tmp, 'src/cards.js')));
