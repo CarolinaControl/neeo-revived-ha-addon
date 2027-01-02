@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.81
+
+- Fifth remote, 10.0.1.107, set to the Garage: its top line and About page read "Garage Remote".
+
 ## 0.8.80
 
 - Living Room TV screen: Samsung and Denon side by side, and Zone 1 (tap: mute) and Zone 2 (tap: on / off) back at the bottom with their volumes.
